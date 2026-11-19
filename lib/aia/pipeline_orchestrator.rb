@@ -198,8 +198,9 @@ module AIA
     end
 
     # Check if concurrent MCP mode should be used
-    # :reek:TooManyStatements -- ordered eligibility gates (server count, auto/forced, discovery, grouping threshold) before the build
     def maybe_use_concurrent_mcp(prompt_text, config)
+      # Checked before the auto/forced gate so a forced request isn't cleared
+      # on a turn with too few servers to run concurrently.
       return nil unless (config.mcp_servers || []).size > 1
 
       turn_state  = AIA.turn_state
@@ -208,15 +209,8 @@ module AIA
 
       turn_state.clear_mode(:concurrent_mcp)
 
-      discovery         = MCPDiscovery.new
-      relevant_servers  = discovery.discover(config)
-      return nil if relevant_servers.size <= 1
-
-      grouper = MCPGrouper.new
-      groups  = grouper.group(relevant_servers)
-
-      threshold = concurrency.respond_to?(:threshold) ? (concurrency.threshold || 2) : 2
-      return nil if groups.size < threshold
+      groups = MCPGrouper.concurrent_groups(config)
+      return nil unless groups
 
       RobotFactory.build_concurrent_mcp_network(config, groups)
     rescue StandardError => e

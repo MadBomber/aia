@@ -29,6 +29,7 @@ require_relative 'config/mcp_parser'
 require_relative 'config/value_caster'
 
 module AIA
+  # :reek:TooManyMethods -- one small, separately tested helper per config source (file, CLI, env, extra -c file)
   class Config < MywayConfig::Base
     config_name :aia
     env_prefix :aia

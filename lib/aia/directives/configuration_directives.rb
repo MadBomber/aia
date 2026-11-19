@@ -1,6 +1,7 @@
 # lib/aia/directives/configuration_directives.rb
 
 module AIA
+  # :reek:TooManyMethods -- each config directive (/config, /model, /temperature, ...) plus its small value-parsing helpers
   class ConfigurationDirectives < Directive
     state_setting! :model
 

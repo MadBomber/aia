@@ -93,6 +93,10 @@ class MCPStdioStderrTest < Minitest::Test
   # ruby_llm 2.2 hands Stdio a lambda env (resolved by Stdio#environment) and
   # spawns with unsetenv_others:/pgroup:; the patch must keep that behavior.
   def test_lambda_env_child_starts_with_env_and_stderr_in_log
+    unless RubyLLM::MCP::Stdio.private_method_defined?(:environment)
+      skip "ruby_llm #{RubyLLM::VERSION} Stdio does not accept a lambda env (2.2+)"
+    end
+
     Dir.mktmpdir do |dir|
       log = File.join(dir, 'servers.log')
       Patch.stubs(:configured_setting).returns(log)

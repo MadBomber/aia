@@ -199,25 +199,15 @@ module AIA
       @ui_presenter.display_info(lines.join("\n"))
     end
 
-    # :reek:TooManyStatements -- ordered eligibility gates (server count, discovery, grouping) before the network run
     def handle_concurrent_mcp(prompt, _taken = nil)
-      cfg = AIA.config
-      return false unless (cfg.mcp_servers || []).size > 1
-
-      discovery = MCPDiscovery.new
-      relevant = discovery.discover(cfg)
-      return false if relevant.size <= 1
-
-      grouper = MCPGrouper.new
-      groups = grouper.group(relevant)
-      return false if groups.size < 2
+      cfg    = AIA.config
+      groups = MCPGrouper.concurrent_groups(cfg)
+      return false unless groups
 
       @ui_presenter.display_info("Running concurrent MCP across #{groups.size} server groups...")
 
       network = RobotFactory.build_concurrent_mcp_network(cfg, groups)
       result = @ui_presenter.with_spinner("Processing (concurrent)") { network.run(message: prompt) }
-      extract_content(result)
-
       present_result(result, prompt: prompt, ui_presenter: @ui_presenter, tracker: @tracker)
       true
     rescue StandardError => e

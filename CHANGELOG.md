@@ -1,8 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [2.2.0] - 2026-11-18
+
+Mostly bug fixes. Highlights: `--tokens`, `--cost` and `/cost` report real numbers again under ruby_llm 2, and stdio MCP servers start under ruby_llm 2.2. Each robot in a multi-model run gets settings for its own model. A prompt with parameters runs from cron or CI with no terminal. `/verify` takes an optional temperature delta. Two changes may affect scripts: the `aia` and `llm` logs now go to stderr by default, and the `recruit_robot` and `reskill_robot` tools refuse skill ids written as filesystem paths.
 
 ### Fixed
+
+- **Concurrent MCP in chat honors `concurrency.threshold`.** In chat, the concurrent MCP mode ran as soon as the selected servers formed two independent groups, whatever `concurrency.threshold` (`AIA_CONCURRENCY__THRESHOLD`) said; only prompt and pipeline runs read the setting. Both paths now decide through one `MCPGrouper.concurrent_groups`, so with `threshold: 3` a chat turn with two server groups runs normally, as a pipeline step already did.
+- **A failed MCP server is reported even when Ruby warnings are off.** When stderr is not a terminal, aia prints `WARNING: MCP server 'NAME' failed to connect: ...` because the connection spinner draws nothing. The message went through `Kernel#warn`, which prints nothing when `$VERBOSE` is nil, so with `RUBYOPT=-W0` (or `ruby -W0`) a server that failed to connect went unreported. It is now written to `$stderr` directly.
 
 - **A prompt with parameters runs with piped input and no terminal.** `ConfigValidator#process_stdin_content` reopened `$stdin` on `/dev/tty` after reading piped input; with no controlling terminal (cron, CI, `ssh host aia ...` without `-t`) the reopen failed and left `$stdin` unusable, so the parameter question crashed with `Errno::EBADF` and a backtrace. `/dev/tty` is now opened first and `$stdin` is reopened only if that works. With no terminal, `VariableInputCollector` uses each parameter's default and stops with `Parameter 'x' is required.` when there is none. Fixes #258.
 - **`/temperature`, `/top_p` and `/config` reject a value that isn't a number for a numeric key.** `typed_config_value` returned the raw string when `ValueCaster` couldn't parse it, so `/temperature hot` or `/config llm.max_tokens = lots` stored the string and sent it to the provider on every later turn (and `/verify 0.3` then failed with `undefined method '-'`). A numeric key now keeps its old value and aia prints `Warning: 'temperature' needs a number, got 'hot'`. Fixes #257.

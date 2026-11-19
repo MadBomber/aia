@@ -69,11 +69,12 @@ module AIA
       # Run the block with Open3.popen2 calls on this fiber sending the
       # child's stderr to +target+.
       def redirecting_stderr(target = spawn_target)
-        previous = Thread.current[REDIRECT_KEY]
-        Thread.current[REDIRECT_KEY] = target
+        thread   = Thread.current
+        previous = thread[REDIRECT_KEY]
+        thread[REDIRECT_KEY] = target
         yield
       ensure
-        Thread.current[REDIRECT_KEY] = previous
+        thread[REDIRECT_KEY] = previous
       end
 
       private
@@ -100,10 +101,11 @@ module AIA
     # Prepended onto Open3's singleton class. Only acts inside
     # MCPStdioStderr.redirecting_stderr, so other popen2 callers are untouched.
     module Open3Redirect
-      def popen2(*args, **options, &block)
+      # :reek:UncommunicativeMethodName -- must be named popen2 to override Open3.popen2
+      def popen2(*, **options, &)
         target = Thread.current[REDIRECT_KEY]
         options = MCPStdioStderr.spawn_options(options, target) if target && !options.key?(:err)
-        super(*args, **options, &block)
+        super
       end
     end
 

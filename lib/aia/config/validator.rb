@@ -77,12 +77,9 @@ module AIA
       # Open /dev/tty before touching $stdin: with no controlling terminal
       # (cron, CI, ssh without -t) a failed reopen leaves $stdin unusable.
       def reattach_stdin_to_terminal
-        tty = File.open('/dev/tty')
+        File.open('/dev/tty') { |tty| $stdin.reopen(tty) }
       rescue SystemCallError
         nil
-      else
-        $stdin.reopen(tty)
-        tty.close
       end
 
       def process_prompt_id_from_args(config, remaining_args)
