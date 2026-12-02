@@ -182,8 +182,11 @@ module AIA
     end
 
     # Render one crew member's reply on the main thread.
+    # A call that pushed the robot over its budget still answered (see
+    # GuardMonitor.answer_after): that answer is shown like any other.
     def render_member(prompt, bot, result, elapsed, error)
-      return report_error(bot, error) if error
+      result ||= GuardMonitor.answer_after(error, bot) if error
+      return report_error(bot, error) unless result
 
       content = extract_content(result)
       @ui_presenter.display_ai_response(reply_block(bot, content, elapsed))

@@ -11,8 +11,9 @@
 #                             exceeded: ..." -- the call that just finished
 #                             pushed usage over the budget
 #
-# RobotGuard recognizes these errors, describes them in one line, and repairs
-# the robot where it can. Other InferenceErrors are not guard errors.
+# RobotGuard recognizes these errors, describes them in one line, repairs the
+# robot where it can, and recovers the answer of the call that crossed a
+# budget. Other InferenceErrors are not guard errors.
 
 module AIA
   module RobotGuard
@@ -35,18 +36,66 @@ module AIA
       !kind(error).nil?
     end
 
-    # After a ToolLoopError the robot's chat ends in a tool call with no
-    # result, which most providers reject on the next request; clearing the
-    # history (system prompt kept) makes the robot usable again.
+    # True for the error robot_lab raises after a call that completed but
+    # pushed usage over the budget; the answer is in the robot's chat.
+    def overrun?(error)
+      error.is_a?(RobotLab::InferenceError) && error.message.match?(BUDGET_OVERRUN)
+    end
+
+    # After a ToolLoopError the robot's chat ends in tool calls with no
+    # result, which ruby_llm and the providers refuse; ToolRoundRepair drops
+    # that unfinished round.
     #
     # @param error [Exception]
     # @param robot [RobotLab::Robot, nil]
-    # @return [Object, nil] the robot when its history was cleared, else nil
+    # @return [Symbol, nil] what ToolRoundRepair.repair! did; nil when the
+    #   error is not a tool-call limit or there is no robot
     def recover!(error, robot)
-      return nil unless kind(error) == :tool_loop && robot.respond_to?(:clear_messages)
+      return nil unless kind(error) == :tool_loop && robot
 
-      robot.clear_messages
-      robot
+      ToolRoundRepair.repair!(robot)
+    end
+
+    # The answer of the call that pushed +robot+ over its budget, as a
+    # RobotLab::RobotResult with that call's token counts, so it can be shown
+    # and recorded like any other answer. nil for any other error, or when
+    # the robot's chat does not end with an assistant answer.
+    #
+    # @param error [Exception]
+    # @param robot [RobotLab::Robot, nil]
+    # @return [RobotLab::RobotResult, nil]
+    def completed_result(error, robot)
+      return nil unless overrun?(error)
+
+      answer = last_answer(robot)
+      answer && result_for(robot.name, answer)
+    end
+
+    # The robot's final assistant message with text, or nil.
+    def last_answer(robot)
+      last = robot.respond_to?(:messages) ? Array(robot.messages).last : nil
+      return nil unless last.respond_to?(:role) && last.role == :assistant
+
+      last.content.to_s.strip.empty? ? nil : last
+    end
+
+    # :reek:FeatureEnvy -- reads the answer's text and token counts to rebuild the result
+    def result_for(robot_name, answer)
+      input, output = token_counts(answer)
+      RobotLab::RobotResult.new(
+        robot_name: robot_name.to_s,
+        output: [RobotLab::TextMessage.new(role: 'assistant', content: answer.content.to_s)],
+        raw: answer, input_tokens: input, output_tokens: output
+      )
+    end
+
+    # [input, output] tokens of a RubyLLM::Message (ruby_llm 2 keeps them
+    # under #tokens).
+    def token_counts(message)
+      tokens = message.respond_to?(:tokens) ? message.tokens : nil
+      return [tokens.input.to_i, tokens.output.to_i] if tokens
+
+      [message.input_tokens.to_i, message.output_tokens.to_i]
     end
 
     # One line saying which guard stopped the robot and, for a budget, how
@@ -68,18 +117,24 @@ module AIA
     #
     # @param error [Exception]
     # @param robot [RobotLab::Robot, nil]
-    # @param cleared [Boolean] whether #recover! cleared the robot's history
+    # @param recovery [Symbol, nil] what #recover! did
     # @return [String]
-    def notice(error, robot, cleared:)
+    def notice(error, robot, recovery: nil)
       name = robot.respond_to?(:name) ? robot.name : 'A robot'
-      "#{name}: #{describe(error, robot)}. #{advice(error, name, cleared)}"
+      "#{name}: #{describe(error, robot)}. #{advice(error, name, recovery)}"
     end
 
-    def advice(error, name, cleared)
-      return "Raise robot.#{budget_key(error)} with /config, then /model to rebuild the crew." if kind(error) == :budget
-      return "#{name}'s conversation history was cleared so it can keep working." if cleared
+    RECOVERY_ADVICE = {
+      trimmed: "%s's unfinished tool calls were dropped from its conversation; the rest of the conversation is kept.",
+      intact:  "%s's conversation is unchanged.",
+      cleared: "%s's conversation history was cleared so it can keep working."
+    }.freeze
 
-      'Clear its conversation (/clear) before using it again.'
+    def advice(error, name, recovery)
+      return "Raise robot.#{budget_key(error)} with /config, then /model to rebuild the crew." if kind(error) == :budget
+
+      template = RECOVERY_ADVICE[recovery]
+      template ? format(template, name) : 'Clear its conversation (/clear) before using it again.'
     end
 
     # :tokens or :cost, from either form of budget message.

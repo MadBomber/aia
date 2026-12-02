@@ -73,6 +73,63 @@ class GuardMonitorTest < Minitest::Test
     assert_match(/\AA robot: Budget reached/, AIA::GuardMonitor.drain.first)
   end
 
+  def test_one_notice_per_robot_and_kind_until_drained
+    3.times { AIA::GuardMonitor.handled?(RobotLab::BudgetExceeded.new('budget exceeded for tokens: 30 > 10'), @robot) }
+    AIA::GuardMonitor.handled?(@loop, @robot)
+    AIA::GuardMonitor.handled?(RobotLab::BudgetExceeded.new('budget exceeded for tokens: 30 > 10'), nil)
+
+    notices = AIA::GuardMonitor.drain
+    assert_equal 3, notices.size
+    assert_match(/\ATobor: Budget reached/, notices[0])
+    assert_match(/\ATobor: Tool-call limit reached/, notices[1])
+    assert_match(/\AA robot: Budget reached/, notices[2])
+
+    AIA::GuardMonitor.handled?(RobotLab::BudgetExceeded.new('budget exceeded for tokens: 30 > 10'), @robot)
+    assert_equal 1, AIA::GuardMonitor.drain.size
+  end
+
+  def test_every_tool_loop_repairs_the_robot_even_when_the_notice_is_collapsed
+    2.times { AIA::GuardMonitor.handled?(RobotLab::ToolLoopError.new('Circuit breaker triggered'), @robot) }
+
+    assert_equal 2, @robot.cleared
+    assert_equal 1, AIA::GuardMonitor.drain.size
+  end
+
+  def test_stops_counts_every_guard_stop_and_survives_drain
+    before = AIA::GuardMonitor.stops
+    AIA::GuardMonitor.handled?(@loop, @robot)
+    AIA::GuardMonitor.handled?(@loop, @robot)
+    AIA::GuardMonitor.handled?(RuntimeError.new('no'), @robot)
+    AIA::GuardMonitor.drain
+
+    assert_equal before + 1, AIA::GuardMonitor.stops
+  end
+
+  def test_stopped_since
+    mark = AIA::GuardMonitor.stops
+    refute AIA::GuardMonitor.stopped_since?(mark)
+
+    AIA::GuardMonitor.handled?(@loop, @robot)
+    assert AIA::GuardMonitor.stopped_since?(mark)
+  end
+
+  def test_answer_after_recovers_an_overrun_answer_and_records_it
+    answer = RubyLLM::Message.new(role: :assistant, content: 'paid for', input_tokens: 20, output_tokens: 5)
+    @robot.define_singleton_method(:messages) { [answer] }
+    overrun = RobotLab::InferenceError.new('Token budget exceeded: 25 tokens used, budget is 10')
+
+    result = AIA::GuardMonitor.answer_after(overrun, @robot)
+
+    assert_equal 'paid for', result.reply
+    assert_match(/\ATobor: Budget reached/, AIA::GuardMonitor.drain.first)
+  end
+
+  def test_answer_after_is_nil_for_other_errors
+    assert_nil AIA::GuardMonitor.answer_after(@loop, @robot)
+    assert_nil AIA::GuardMonitor.answer_after(RuntimeError.new('x'), @robot)
+    assert_empty AIA::GuardMonitor.drain
+  end
+
   def test_drain_empties_the_queue
     AIA::GuardMonitor.handled?(@loop, @robot)
     AIA::GuardMonitor.drain

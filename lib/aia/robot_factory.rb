@@ -63,6 +63,7 @@ module AIA
       def rebuild(config = AIA.config, history_mode: :clean)
         old_robot = AIA.client
         new_robot = build(config)
+        reset_cached_robots
 
         case history_mode
         when :replay
@@ -72,6 +73,12 @@ module AIA
         end
 
         new_robot
+      end
+
+      # Robots aia keeps outside the client are rebuilt with it, so a new
+      # model or new robot: settings (and a fresh budget) reach them too.
+      def reset_cached_robots
+        DelegateToForemanTool.reset! if defined?(DelegateToForemanTool)
       end
 
       # Build a concurrent MCP network where independent server groups

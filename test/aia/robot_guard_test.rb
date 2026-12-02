@@ -47,10 +47,11 @@ class RobotGuardTest < Minitest::Test
     refute AIA::RobotGuard.guard_error?(OTHER)
   end
 
-  def test_recover_clears_history_after_a_tool_loop
+  def test_recover_repairs_the_robot_after_a_tool_loop
     robot = FakeRobot.new
 
-    assert_same robot, AIA::RobotGuard.recover!(TOOL_LOOP, robot)
+    # FakeRobot has no replace_messages, so the repair falls back to clearing.
+    assert_equal :cleared, AIA::RobotGuard.recover!(TOOL_LOOP, robot)
     assert_equal 1, robot.cleared
   end
 
@@ -89,24 +90,73 @@ class RobotGuardTest < Minitest::Test
     assert_equal "RobotLab::InferenceError: #{OTHER.message}", AIA::RobotGuard.describe(OTHER)
   end
 
-  def test_notice_after_a_tool_loop_says_history_was_cleared
-    notice = AIA::RobotGuard.notice(TOOL_LOOP, FakeRobot.new, cleared: true)
+  def test_notice_after_a_tool_loop_says_what_the_repair_did
+    trimmed = AIA::RobotGuard.notice(TOOL_LOOP, FakeRobot.new, recovery: :trimmed)
 
-    assert_match(/\ATobor: Tool-call limit reached/, notice)
-    assert_includes notice, "Tobor's conversation history was cleared"
-    refute_includes notice, "\n"
+    assert_match(/\ATobor: Tool-call limit reached/, trimmed)
+    assert_includes trimmed, "Tobor's unfinished tool calls were dropped from its conversation; the rest of the conversation is kept."
+    refute_includes trimmed, "\n"
+    assert_includes AIA::RobotGuard.notice(TOOL_LOOP, FakeRobot.new, recovery: :intact), "Tobor's conversation is unchanged."
+    assert_includes AIA::RobotGuard.notice(TOOL_LOOP, FakeRobot.new, recovery: :cleared),
+                    "Tobor's conversation history was cleared"
   end
 
   def test_notice_after_a_tool_loop_without_a_robot
-    notice = AIA::RobotGuard.notice(TOOL_LOOP, nil, cleared: false)
+    notice = AIA::RobotGuard.notice(TOOL_LOOP, nil)
 
     assert_match(/\AA robot: /, notice)
     assert_includes notice, '/clear'
   end
 
   def test_notice_for_a_budget_names_the_key_to_raise
-    assert_includes AIA::RobotGuard.notice(OVER_TOKENS, FakeRobot.new, cleared: false), 'robot.token_budget'
-    assert_includes AIA::RobotGuard.notice(OVER_COST, FakeRobot.new, cleared: false), 'robot.cost_budget'
+    assert_includes AIA::RobotGuard.notice(OVER_TOKENS, FakeRobot.new), 'robot.token_budget'
+    assert_includes AIA::RobotGuard.notice(OVER_COST, FakeRobot.new), 'robot.cost_budget'
+  end
+
+  # --- completed_result ---------------------------------------------------------
+
+  # A robot whose chat ends with +last+.
+  def robot_ending_with(last)
+    robot = FakeRobot.new
+    robot.define_singleton_method(:messages) { [RubyLLM::Message.new(role: :user, content: 'q'), last].compact }
+    robot
+  end
+
+  def test_overrun_is_only_the_post_call_budget_error
+    assert AIA::RobotGuard.overrun?(OVER_TOKENS)
+    assert AIA::RobotGuard.overrun?(OVER_COST)
+    refute AIA::RobotGuard.overrun?(REFUSED)
+    refute AIA::RobotGuard.overrun?(TOOL_LOOP)
+    refute AIA::RobotGuard.overrun?(OTHER)
+  end
+
+  def test_completed_result_recovers_the_answer_and_its_tokens
+    answer = RubyLLM::Message.new(role: :assistant, content: 'The answer.', input_tokens: 1400, output_tokens: 100)
+
+    result = AIA::RobotGuard.completed_result(OVER_TOKENS, robot_ending_with(answer))
+
+    assert_instance_of RobotLab::RobotResult, result
+    assert_equal 'Tobor', result.robot_name
+    assert_equal 'The answer.', result.reply
+    assert_equal [1400, 100], [result.input_tokens, result.output_tokens]
+    assert_same answer, result.raw
+    assert_equal({ input_tokens: 1400, output_tokens: 100, model_id: nil }, AIA::Utility.token_usage(result))
+  end
+
+  def test_completed_result_reads_duck_typed_token_counts
+    answer = Struct.new(:role, :content, :input_tokens, :output_tokens).new(:assistant, 'hi', 7, 3)
+
+    result = AIA::RobotGuard.completed_result(OVER_COST, robot_ending_with(answer))
+
+    assert_equal [7, 3], [result.input_tokens, result.output_tokens]
+  end
+
+  def test_completed_result_is_nil_without_an_answer
+    assert_nil AIA::RobotGuard.completed_result(OVER_TOKENS, robot_ending_with(nil))
+    assert_nil AIA::RobotGuard.completed_result(OVER_TOKENS, robot_ending_with(RubyLLM::Message.new(role: :assistant, content: ' ')))
+    assert_nil AIA::RobotGuard.completed_result(OVER_TOKENS, nil)
+    assert_nil AIA::RobotGuard.completed_result(REFUSED, robot_ending_with(RubyLLM::Message.new(role: :assistant, content: 'x')))
+    assert_nil AIA::RobotGuard.completed_result(OTHER, robot_ending_with(RubyLLM::Message.new(role: :assistant, content: 'x')))
   end
 
   def test_group_digits

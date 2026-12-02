@@ -14,11 +14,16 @@ module AIA
     extend HookInstaller
 
     # +detail+ is the error in one line (RobotGuard.describe): a guard error
-    # names the limit that stopped the robot and how much was used.
-    Entry = Data.define(:robot_name, :error, :detail) do
-      def initialize(robot_name:, error:, detail: nil)
+    # names the limit that stopped the robot and how much was used. +answer+
+    # is the answer of a call that completed but pushed the robot over its
+    # budget (RobotGuard.completed_result), recovered before robot_lab's
+    # Network replaced it with an "Error: ..." reply.
+    Entry = Data.define(:robot_name, :error, :detail, :answer) do
+      def initialize(robot_name:, error:, detail: nil, answer: nil)
         super
       end
+
+      def guard? = RobotGuard.guard_error?(error)
 
       def to_s
         prefix = robot_name.empty? ? '' : "#{robot_name}: "
@@ -37,7 +42,8 @@ module AIA
         robot = ctx.respond_to?(:robot) ? ctx.robot : nil
         error = ctx.error
         name  = robot.respond_to?(:name) ? robot.name.to_s : ''
-        entry = Entry.new(robot_name: name, error: error, detail: RobotGuard.describe(error, robot))
+        entry = Entry.new(robot_name: name, error: error, detail: RobotGuard.describe(error, robot),
+                          answer: RobotGuard.completed_result(error, robot))
         @mutex.synchronize { @errors << entry }
       end
 
@@ -55,12 +61,27 @@ module AIA
         !errors.empty?
       end
 
-      # One line naming the prompt and every distinct error it hit.
+      # One line naming the prompt and every distinct error in +entries+.
       #
       # @param prompt_id [String]
+      # @param entries [Array<Entry>] defaults to every recorded error
       # @return [String]
-      def message(prompt_id)
-        "LLM error in prompt '#{prompt_id}': #{errors.map(&:to_s).uniq.join('; ')}"
+      def message(prompt_id, entries = errors)
+        "LLM error in prompt '#{prompt_id}': #{entries.map(&:to_s).uniq.join('; ')}"
+      end
+
+      # The errors that are not robot guard stops (GuardMonitor reports those).
+      #
+      # @return [Array<Entry>]
+      def unguarded
+        errors.reject(&:guard?)
+      end
+
+      # The answers of calls that completed but crossed a budget.
+      #
+      # @return [Array<RobotLab::RobotResult>]
+      def answers
+        errors.filter_map(&:answer)
       end
     end
   end

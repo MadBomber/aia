@@ -47,6 +47,7 @@ module AIA
       @delegate_handler     = nil
       @spawn_handler        = nil
       @layered_orchestrator = nil
+      @guard_mark           = GuardMonitor.stops
     end
 
     # Update the robot reference (e.g., after a model switch).
@@ -67,6 +68,7 @@ module AIA
       taken = AIA.turn_state.consume!
       return false unless taken
 
+      @guard_mark = GuardMonitor.stops
       row = MODES.find { |m| m[:mode] == taken[:mode] }
       if row[:sub]
         run_sub_handler(row[:sub], prompt, taken)
@@ -94,11 +96,12 @@ module AIA
     # A failed mode normally falls back to a plain turn (returns false). A
     # robot guard error (tool-call limit, budget) ends the turn instead
     # (returns true): GuardMonitor reports it, and running the prompt again
-    # would only hit the same limit.
+    # would only hit the same limit. That includes a mode's own error
+    # (DebateError, DecomposeError) raised because its robots were stopped.
     #
     # @return [Boolean] whether the prompt was consumed
     def ends_turn?(label, error)
-      return true if GuardMonitor.handled?(error)
+      return true if GuardMonitor.handled?(error) || GuardMonitor.stopped_since?(@guard_mark)
 
       @ui_presenter.display_info("#{label} failed: #{error.message}. Falling back to normal mode.")
       false
@@ -127,6 +130,9 @@ module AIA
       subtasks, decompose_dur = Timing.timed { decomposer.decompose(prompt) }
 
       if subtasks.empty?
+        # A probe stopped by a robot guard ends the turn (GuardMonitor reports it).
+        return true if GuardMonitor.stopped_since?(@guard_mark)
+
         @ui_presenter.display_info("Prompt cannot be meaningfully decomposed. Running normally.")
         return false
       end
@@ -237,7 +243,8 @@ module AIA
 
       true  # always consume the prompt; never fall through to normal mode
     rescue StandardError => e
-      @ui_presenter.display_info("Orchestration failed: #{e.class}: #{e.message}") unless GuardMonitor.handled?(e)
+      guard_stop = GuardMonitor.handled?(e) || GuardMonitor.stopped_since?(@guard_mark)
+      @ui_presenter.display_info("Orchestration failed: #{e.class}: #{e.message}") unless guard_stop
       @ui_presenter.display_separator
       true
     end

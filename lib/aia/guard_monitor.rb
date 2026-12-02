@@ -12,7 +12,13 @@
 #
 # Call sites that rescue a guard error themselves pass it to .handled?, which
 # records it the same way; an error already seen by the hook is not
-# recorded twice.
+# recorded twice, and a robot stopped the same way again before the notices
+# are shown (a /debate runs each robot once per round) gets one notice.
+#
+# .stops counts every guard stop and is never reset, so a caller can tell
+# whether a guard stopped a robot while it ran: compare .stops before and
+# after. Special modes use that to end the turn rather than fall back to a
+# plain turn when their own error wraps the guard error.
 
 module AIA
   class GuardMonitor < RobotLab::Hook
@@ -20,6 +26,8 @@ module AIA
 
     @notices = []
     @seen    = {}.compare_by_identity
+    @noticed = {}
+    @stops   = 0
     @mutex   = Mutex.new
 
     class << self
@@ -43,23 +51,53 @@ module AIA
         true
       end
 
+      # The answer of the call that pushed +robot+ over its budget (see
+      # RobotGuard.completed_result), recording the guard stop. nil for any
+      # other error.
+      #
+      # @return [RobotLab::RobotResult, nil]
+      def answer_after(error, robot)
+        answer = RobotGuard.completed_result(error, robot)
+        handled?(error, robot) if answer
+        answer
+      end
+
+      # @return [Integer] guard stops recorded since aia started
+      def stops
+        @mutex.synchronize { @stops }
+      end
+
+      # True when a guard stopped a robot after .stops returned +mark+.
+      #
+      # @param mark [Integer] an earlier value of .stops
+      def stopped_since?(mark)
+        stops > mark
+      end
+
       # The notices recorded since the last drain, oldest first; forgets them.
       #
       # @return [Array<String>]
       def drain
         @mutex.synchronize do
           @seen.clear
+          @noticed.clear
           @notices.slice!(0..)
         end
       end
 
       private
 
-      # Caller holds @mutex.
+      # Caller holds @mutex. The robot is repaired every time; the notice is
+      # kept once per robot and kind of stop.
       def record(error, robot)
         @seen[error] = true
-        cleared = !RobotGuard.recover!(error, robot).nil?
-        @notices << RobotGuard.notice(error, robot, cleared: cleared)
+        @stops += 1
+        recovery = RobotGuard.recover!(error, robot)
+        key = [robot.respond_to?(:name) ? robot.name : nil, RobotGuard.kind(error)]
+        return if @noticed.key?(key)
+
+        @noticed[key] = true
+        @notices << RobotGuard.notice(error, robot, recovery: recovery)
       end
     end
   end

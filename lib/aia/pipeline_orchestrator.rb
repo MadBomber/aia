@@ -78,6 +78,7 @@ module AIA
       end
 
       result, content = compute_result(prompt_text, config)
+      present_overrun_answers(prompt_text, config)
       return if llm_errors_handled?(prompt_id, bridge)
 
       bridge&.update_step_status(prompt_id, :completed)
@@ -93,18 +94,36 @@ module AIA
     # failed LLM call comes back looking like an answer. The collector hook
     # saw the real exception. Outside chat the step fails and aia exits 1
     # (see AIA.run); in a chat session the error is shown and the session
-    # carries on. True when the step failed.
+    # carries on, with each failure shown once: a robot guard stop as
+    # GuardMonitor's notice, any other error in the "LLM error" line. True
+    # when the step failed.
     def llm_errors_handled?(prompt_id, bridge)
       return false unless LLMErrorCollector.errors?
 
       message = LLMErrorCollector.message(prompt_id)
       raise AIA::LLMError, message unless AIA.chat?
 
-      @ui.display_info(message)
-      GuardMonitor.drain.each { @ui.display_info(it) }
-      @ui.display_separator
+      report_step_errors(prompt_id)
       bridge&.update_step_status(prompt_id, :failed, reason: message)
       true
+    end
+
+    def report_step_errors(prompt_id)
+      unguarded = LLMErrorCollector.unguarded
+      @ui.display_info(LLMErrorCollector.message(prompt_id, unguarded)) unless unguarded.empty?
+      GuardMonitor.drain.each { @ui.display_info(it) }
+      @ui.display_separator
+    end
+
+    # A call that completed but pushed a robot over its budget was paid for:
+    # show, save and record its answer like any other before the step is
+    # reported as failed. (robot_lab's Network replaced it with an
+    # "Error: ..." reply; LLMErrorCollector recovered it.)
+    def present_overrun_answers(prompt_text, config)
+      LLMErrorCollector.answers.each do |answer|
+        @tracker.record_turn(model: config.models.first.name, input: prompt_text, result: answer)
+        present_result(extract_content(answer), answer, config)
+      end
     end
 
     # A directive in the prompt (/debate, /verify, /decompose, /delegate,
