@@ -9,6 +9,7 @@
 # first time one of those directives runs.
 
 require_relative 'audit_log'
+require_relative 'sandbox_setting'
 
 module AIA
   module ExtensionSetup
@@ -16,8 +17,11 @@ module AIA
 
     # @param config [AIA::Config]
     # @return [Array<Symbol>] the integrations now active
+    # @raise [AIA::ConfigurationError] sandbox.enabled without its gem
     def start(config)
       AuditLog.enable(config)
+      # Before skills: the skills note says whether scripts are confined.
+      SandboxSetting.enable(config)
       Extensions.active
     end
   end
