@@ -90,8 +90,8 @@ class LearningStoreTest < Minitest::Test
     assert_empty learnings.entries
     assert_empty learnings.entries
     assert_equal 1, @warnings.size
-    assert_match(/\AWarning: cannot read .*global\.md \(.+\); no learnings loaded from it, and aia will not write to it this session\.\z/,
-                 @warnings.first)
+    assert_match(/\AWarning: cannot read .*global\.md \(.+\); no learnings loaded from it, /, @warnings.first)
+    assert @warnings.first.end_with?('and aia will not write to it until it can be read.')
   end
 
   def test_a_file_with_a_bad_byte_is_never_overwritten
@@ -107,16 +107,31 @@ class LearningStoreTest < Minitest::Test
     assert_equal original, File.binread(learnings.path)
   end
 
-  def test_an_unreadable_file_is_not_written_even_once_it_reads_again
+  def test_a_repaired_file_is_used_again
     write_file("- keep me\n")
     File.chmod(0o000, File.join(@dir, 'global.md'))
     learnings = store
 
+    assert_empty learnings.entries
     assert_raises(AIA::LearningStoreError) { learnings.add('new one') }
     File.chmod(0o600, learnings.path)
 
-    assert_raises(AIA::LearningStoreError) { learnings.add('new one') }
-    assert_equal "- keep me\n", File.read(learnings.path)
+    assert_equal ['keep me'], learnings.entries
+    assert learnings.add('new one').stored
+    assert_equal ['keep me', 'new one'], learnings.entries
+  end
+
+  def test_a_new_failure_after_a_repair_warns_again
+    write_file("- keep me\n")
+    File.chmod(0o000, File.join(@dir, 'global.md'))
+    learnings = store
+    learnings.entries
+    File.chmod(0o600, learnings.path)
+    learnings.entries
+    File.chmod(0o000, learnings.path)
+    learnings.entries
+
+    assert_equal 2, @warnings.size
   end
 
   def test_invalid_utf8_warns_instead_of_raising
@@ -152,6 +167,28 @@ class LearningStoreTest < Minitest::Test
     store.add('one')
 
     assert_equal 0o700, File.stat(@dir).mode & 0o777
+  end
+
+  def test_a_read_only_directory_of_aias_own_is_not_made_writable
+    FileUtils.mkdir_p(@dir)
+    File.chmod(0o550, @dir)
+
+    assert_raises(Errno::EACCES) { store.add('one') }
+    assert_equal 0o500, File.stat(@dir).mode & 0o777
+  end
+
+  def test_orphaned_temp_files_of_gone_processes_are_removed
+    FileUtils.mkdir_p(@dir)
+    dead = fork { exit!(0) }
+    Process.wait(dead)
+    names = ["global.md.#{dead}.tmp", "global.md.#{Process.pid}.tmp", "global.md.#{Process.ppid}.tmp",
+             'global.md.notapid.tmp', "other.md.#{dead}.tmp"]
+    names.each { File.write(File.join(@dir, it), 'partial') }
+
+    store.add('one')
+
+    assert_equal ["global.md.#{Process.ppid}.tmp", 'global.md.notapid.tmp', "other.md.#{dead}.tmp"].sort,
+                 Dir.children(@dir).grep(/\.tmp\z/).sort
   end
 
   def test_an_existing_directory_named_by_the_user_is_left_as_it_is

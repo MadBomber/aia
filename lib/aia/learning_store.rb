@@ -26,16 +26,19 @@
 #
 # Safety:
 #   * A file that exists but cannot be read (permissions, invalid UTF-8) is
-#     never written: from then on #add and #remove raise LearningStoreError
-#     ("cannot read PATH (reason)") for the rest of the session.
+#     never written: #add and #remove raise LearningStoreError ("cannot
+#     read PATH (reason)") instead. The file is read again on each call, so
+#     once it is repaired the store works again.
 #   * Each read-change-write holds an exclusive lock (flock on PATH.lock),
 #     so two aia sessions on the same scope do not lose each other's
 #     learnings.
 #   * Writes go to a temp file that is fsynced and renamed over the old
 #     one; a symlinked file is written through to its target.
-#   * The file is created 0600. The directory is created 0700, and set to
-#     0700 on each write when it is aia's own (+dir_mode+ :private) and owned by
-#     the user.
+#   * The file is created 0600. The directory is created 0700; on each write
+#     aia's own directory (+dir_mode+ :private), when the user owns it, loses
+#     any group and other access (never gains any).
+#   * Temp files left by a session that crashed mid-write (PATH.PID.tmp for
+#     a process that is gone) are removed when the lock is taken.
 
 require 'fileutils'
 require_relative 'errors'
@@ -71,7 +74,6 @@ module AIA
       @warn       = warn
       @dir_mode   = dir_mode
       @warned     = false
-      @unreadable = nil # why the file could not be read; no writes after that
     end
 
     # Where the learnings are kept, for display.
@@ -82,13 +84,14 @@ module AIA
     end
 
     # The stored learnings, oldest first; the newest +max+ when the file
-    # holds more. An unreadable file warns once and reads as empty.
+    # holds more. An unreadable file warns (once until it reads again) and
+    # reads as empty.
     #
     # @return [Array<String>]
     def entries
       all_entries.last(@max)
     rescue LearningStoreError => e
-      warn_once("Warning: #{e.message}; no learnings loaded from it, and aia will not write to it this session.")
+      warn_once("Warning: #{e.message}; no learnings loaded from it, and aia will not write to it until it can be read.")
       []
     end
 
@@ -188,11 +191,10 @@ module AIA
     # Under the lock: read every entry, yield them, and write the list the
     # block returns (nil: write nothing). Returns the block's second value.
     def update
-      raise LearningStoreError, @unreadable if @unreadable
-
       prepare_dir
       File.open("#{@path}.lock", 'a', 0o600) do |lock|
         lock.flock(File::LOCK_EX)
+        remove_orphans
         list, result = yield all_entries
         write(list) if list
         result
@@ -203,7 +205,6 @@ module AIA
     #
     # @raise [LearningStoreError] when the file exists but cannot be read
     def all_entries
-      raise LearningStoreError, @unreadable if @unreadable
       return [] unless File.exist?(@path)
 
       self.class.parse(read_file)
@@ -213,24 +214,59 @@ module AIA
       text = File.read(@path, encoding: 'UTF-8')
       raise ArgumentError, 'invalid UTF-8' unless text.valid_encoding?
 
+      @warned = false # a later failure is worth a new warning
       text
     rescue SystemCallError, IOError, ArgumentError, EncodingError => e
-      @unreadable = "cannot read #{@path} (#{e.message})"
-      raise LearningStoreError, @unreadable
+      raise LearningStoreError, "cannot read #{@path} (#{e.message})"
     end
 
+    # Create the directory 0700, or take group and other access off aia's
+    # own (never adding any, so a read-only directory stays read-only).
     def prepare_dir
       dir     = @dir
       existed = Dir.exist?(dir)
       FileUtils.mkdir_p(dir, mode: 0o700)
-      File.chmod(0o700, dir) if (@dir_mode == :private || !existed) && File.owned?(dir)
+      return unless (@dir_mode == :private || !existed) && File.owned?(dir)
+
+      mode = File.stat(dir).mode & 0o777
+      File.chmod(mode & ~0o077, dir) unless mode.nobits?(0o077)
+    end
+
+    # The file writes go to: a symlink's target, so the link stays.
+    def target_path
+      path = @path
+      File.symlink?(path) ? File.realpath(path) : path
+    end
+
+    # Remove the temp files of writes that never finished: TARGET.PID.tmp
+    # for a process that is gone, or this one (no write of ours is running
+    # while we hold the lock).
+    def remove_orphans
+      target = target_path
+      Dir.glob("#{target}.*.tmp").each do |temp|
+        pid = temp.delete_prefix("#{target}.").delete_suffix('.tmp')
+        FileUtils.rm_f(temp) if pid.match?(/\A\d+\z/) && gone?(pid.to_i)
+      end
+    rescue SystemCallError
+      nil # best effort: a leftover temp file harms nothing
+    end
+
+    # True when no process +pid+ is running (or it is this one).
+    def gone?(pid)
+      return true if pid == Process.pid
+
+      Process.kill(0, pid)
+      false
+    rescue Errno::ESRCH
+      true
+    rescue Errno::EPERM
+      false
     end
 
     # Write +list+ through a synced temp file renamed over the file (over a
     # symlink's target, so the link stays).
     def write(list)
-      path   = @path
-      target = File.symlink?(path) ? File.realpath(path) : path
+      target = target_path
       temp   = "#{target}.#{Process.pid}.tmp"
       File.open(temp, 'w', 0o600) do |file|
         file.write(self.class.render(list, @title))
