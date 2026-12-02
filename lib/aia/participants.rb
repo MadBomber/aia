@@ -11,6 +11,11 @@
 #                     to local_tools, and skills: in skills.mode auto
 #   .attach        -- after the build: durable memory's hook on each robot
 #
+# Crew.recruit spawns recruits from the chief and adds the same itself: fresh
+# durable tools (DurableMemory.fresh) and SkillsAuto.build_options less the
+# recruit's own skills; a resumed session, /forget and /model recruit
+# through it, and rebuild the chief and roster through RobotFactory.build.
+#
 # With no extension turned on both change nothing.
 
 require_relative 'durable_memory'

@@ -18,6 +18,8 @@
 #     set to another directory, auto is not used: aia says why in one line
 #     and pastes skills inline as before.
 #   * It needs robot_lab-document_store; without it, one line and inline.
+#   * It offers all of a matched skill's scripts or none, so a skill with a
+#     script --allowed-tools or --rejected-tools removes is not offered.
 #
 # Skill scripts run code. Each script tool is declared as needing approval,
 # so tools.approval decides whether it runs (ask by default). robot_lab-
@@ -54,7 +56,7 @@ module AIA
       def start(config, notify: NOTE)
         return [] unless usable?(config, notify)
 
-        @ids = offer(Array(config.prompts.skills))
+        @ids = offer(Array(config.prompts.skills), config, notify)
         Extensions.activate(:document_store)
         notify.call(started_line(@ids.size, config))
         @ids
@@ -82,15 +84,41 @@ module AIA
         problem.nil?
       end
 
-      # Hand the catalog's skills, less the +inline+ ones, to robot_lab,
-      # each script needing approval; their names.
+      # Hand the catalog's skills, less the +inline+ ones and those whose
+      # scripts the tool filters remove, to robot_lab, each script needing
+      # approval; their names.
       #
       # @param inline [Array<String>] --skill ids
+      # @param config [AIA::Config]
+      # @param notify [#call]
       # @return [Array<String>]
-      def offer(inline)
-        skills = offered(catalog_reader.call.all, inline)
+      def offer(inline, config, notify)
+        skills = unfiltered(offered(catalog_reader.call.all, inline), config, notify)
         skills.each { require_approval(it) }
         skills.map(&:name)
+      end
+
+      # +skills+ less those with a script --allowed-tools or --rejected-tools
+      # removes. robot_lab offers all of a matched skill's scripts or none, so
+      # such a skill is withheld whole, and one line names it.
+      #
+      # @param skills [Array<RobotLab::AgentSkill>]
+      # @param config [AIA::Config]
+      # @param notify [#call]
+      # @return [Array<RobotLab::AgentSkill>]
+      def unfiltered(skills, config, notify)
+        held = skills.reject { |skill| skill.script_tools.all? { ToolLoader.name_passes?(it.name, config) } }
+        notify.call(withheld_line(held)) unless held.empty?
+        skills - held
+      end
+
+      # The line naming the skills withheld for their scripts' names.
+      #
+      # @param held [Array<RobotLab::AgentSkill>]
+      # @return [String]
+      def withheld_line(held)
+        names = held.map(&:name).join(', ')
+        "skills.mode auto: not offering #{names}, whose scripts --allowed-tools or --rejected-tools filter out."
       end
 
       # @return [Array<String>] the skill names handed to robot_lab ([] inline)
@@ -99,11 +127,16 @@ module AIA
       end
 
       # The RobotLab.build options for a robot that takes part in the
-      # conversation: skills: in auto mode, none otherwise.
+      # conversation: skills: in auto mode, none otherwise. +inline+ names
+      # skills that robot has pasted into its system prompt already (a
+      # recruit's own skills), which are left out.
       #
+      # @param inline [Array<String>] skill ids
       # @return [Hash]
-      def build_options
-        ids.empty? ? {} : { skills: ids }
+      def build_options(inline = [])
+        pasted = Array(inline).map { File.basename(it.to_s) }
+        offered = ids - pasted
+        offered.empty? ? {} : { skills: offered }
       end
 
       # Why robot_lab's catalog cannot read +dir+, or nil when it is the

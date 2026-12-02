@@ -91,6 +91,36 @@ class SkillsAutoTest < Minitest::Test
                   'their scripts run after tools.approval (ask), unconfined (see sandbox.enabled).'], @lines
   end
 
+  def test_a_rejected_script_withholds_its_skill_with_one_line
+    cfg = config('auto')
+    cfg.tools.rejected = ['FORE']
+
+    assert_equal ['haiku'], start(cfg)
+    assert_equal 'skills.mode auto: not offering weather, whose scripts --allowed-tools or --rejected-tools filter out.',
+                 @lines.first
+  end
+
+  def test_an_allowed_list_without_the_script_withholds_its_skill
+    cfg = config('auto')
+    cfg.tools.allowed = ['read_file']
+
+    assert_equal ['haiku'], start(cfg)
+    cfg.tools.allowed = ['forecast']
+    AIA::SkillsAuto.reset!
+    AIA::SkillsAuto.catalog_reader = -> { @catalog }
+    AIA::SkillsAuto.root_reader    = -> { @root }
+
+    assert_equal %w[haiku weather], start(cfg).sort
+  end
+
+  def test_build_options_leave_out_a_robots_own_skills
+    start(config('auto'))
+
+    assert_equal({ skills: ['weather'] }, AIA::SkillsAuto.build_options(['haiku']))
+    assert_equal({ skills: ['haiku'] }, AIA::SkillsAuto.build_options([File.join(@root, 'weather')]))
+    assert_empty AIA::SkillsAuto.build_options(%w[haiku weather])
+  end
+
   def test_inline_skills_are_matched_by_name_folder_or_path
     skills = @catalog.all
 
@@ -144,5 +174,32 @@ class SkillsAutoTest < Minitest::Test
     assert_equal %i[haiku weather], robot.skills.sort
     assert_equal %w[haiku weather], robot.instance_variable_get(:@pending_agent_skills).map(&:name).sort
     assert_empty robot.local_tools
+  end
+
+  # Recruits, and crewmates a resumed session recruits again, are built with
+  # the skills too, less the ones pasted into their own system prompt.
+  def test_recruits_and_resumed_crewmates_get_the_skills
+    require 'robot_lab/document_store'
+    aia_config = config('auto')
+    start(aia_config)
+    RobotLab::AgentSkillCatalog.stubs(:instance).returns(@catalog)
+    RobotLab::DocumentStore.any_instance.stubs(:store)
+    aia_config.models = AIA::Config::TO_MODEL_SPECS.call(['gpt-4o-mini'])
+    aia_config.flags.no_mcp = true
+    aia_config.loaded_tools = []
+    AIA.stubs(:config).returns(aia_config)
+    AIA.stubs(:mcp_manager).returns(nil)
+    AIA::ToolLoader.stubs(:filtered_tools).returns([])
+    RobotLab.stubs(:hooks).returns(RobotLab::HookRegistry.new)
+    AIA.client = AIA::RobotFactory.build(aia_config)
+
+    recruit = AIA::Crew.recruit(name: 'poet', skills: ['haiku'])
+    AIA::SessionRestorer.restore(AIA.client, { 'robots' => { 'Ada' => { 'model' => 'gpt-4o-mini', 'recruit' => true, 'messages' => [] } } })
+    ada = AIA.client.crew.find { it.name == 'Ada' }
+
+    assert_equal [:weather], recruit.skills
+    assert_equal %i[haiku weather], ada.skills.sort
+  ensure
+    AIA.client = nil
   end
 end

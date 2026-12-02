@@ -37,6 +37,33 @@ module AIA
       def activate_unbundled_gem(name)
         instance.activate_unbundled_gem(name)
       end
+
+      # Whether a tool named +name+ passes tools.allowed and tools.rejected
+      # (--allowed-tools, --rejected-tools): each entry matches any name
+      # containing it, ignoring case; an empty or unset list passes all.
+      #
+      # @param name [String]
+      # @param config [AIA::Config]
+      def name_passes?(name, config)
+        tools = config.tools
+        name  = name.to_s.downcase
+        allowed?(name, filter_list(tools&.allowed)) && !matches?(name, filter_list(tools&.rejected))
+      end
+
+      # Whether +name+ is on the +allowed+ list; an empty list allows all.
+      def allowed?(name, allowed)
+        allowed.empty? || matches?(name, allowed)
+      end
+
+      # Whether +name+ contains any entry of +list+.
+      def matches?(name, list)
+        list.any? { name.include?(it) }
+      end
+
+      # @return [Array<String>] the stripped, lowercase entries of +list+
+      def filter_list(list)
+        Array(list).map { it.to_s.strip.downcase }
+      end
     end
 
     def initialize
@@ -112,31 +139,11 @@ module AIA
       end
     end
 
-    # Filter tools based on allowed/rejected lists and KBS decisions.
-    # :reek:TooManyStatements -- allowed filter, rejected filter, then a name-dedup pass over the tool list
-    # :reek:DuplicateMethodCall -- tool_name(t) is applied per element inside three separate filter blocks; no shared scope to hoist into
+    # Filter tools based on allowed/rejected lists (see .name_passes?),
+    # then keep the first tool of each name.
+    # :reek:DuplicateMethodCall -- tool_name(t) is applied per element in two separate passes; no shared scope to hoist into
     def filtered_tools(config)
-      tools = config.loaded_tools || []
-      allowed = config.tools&.allowed
-      rejected = config.tools&.rejected
-
-      if allowed && !allowed.empty?
-        allowed_list = Array(allowed).map(&:strip).map(&:downcase)
-        tools = tools.select do |t|
-          name = ToolIntrospection.tool_name(t).downcase
-          # name is a String; Array#intersect? would raise TypeError
-          allowed_list.any? { |a| name.include?(a) }
-        end
-      end
-
-      if rejected && !rejected.empty?
-        rejected_list = Array(rejected).map(&:strip).map(&:downcase)
-        tools = tools.reject do |t|
-          name = ToolIntrospection.tool_name(t).downcase
-          # name is a String; Array#intersect? would raise TypeError
-          rejected_list.any? { |r| name.include?(r) }
-        end
-      end
+      tools = (config.loaded_tools || []).select { self.class.name_passes?(ToolIntrospection.tool_name(it), config) }
 
       seen = {}
       tools.select do |t|

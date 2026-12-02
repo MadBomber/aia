@@ -28,15 +28,7 @@ module AIA
       end
       raise CrewError, "A crewmate named '#{name}' already exists." if member?(crew, name)
 
-      robot = chief.spawn(
-        name:          name,
-        system_prompt: compose_system_prompt(spec),
-        local_tools:   DurableMemory.fresh(chief_local_tools(chief)),
-        **chief_mcp(chief),
-        **ToolApprover.options(AIA.config),
-        **RobotFactory.infra_options(AIA.config),
-        **model_opts(spec)
-      )
+      robot = chief.spawn(name: name, system_prompt: compose_system_prompt(spec), **recruit_options(chief, spec))
       Participants.attach(LearningReplay.load(robot))
       crew.add_robot(robot)
       robot
@@ -160,6 +152,20 @@ module AIA
     # sharing them across crew members is safe.
     #
     # @return [Array]
+    # The spawn options for a recruit of +chief+ beyond its name and system
+    # prompt: the chief's tools (with fresh durable-memory tools) and MCP
+    # servers, auto skills less its own, approval, infrastructure and model.
+    #
+    # @param chief [RobotLab::Robot]
+    # @param spec [Hash] the recruit spec
+    # @return [Hash]
+    def recruit_options(chief, spec)
+      config = AIA.config
+      { local_tools: DurableMemory.fresh(chief_local_tools(chief)),
+        **SkillsAuto.build_options(spec[:skills]), **chief_mcp(chief),
+        **ToolApprover.options(config), **RobotFactory.infra_options(config), **model_opts(spec) }
+    end
+
     def chief_local_tools(chief)
       chief.respond_to?(:local_tools) ? Array(chief.local_tools) : []
     end

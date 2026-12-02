@@ -306,4 +306,15 @@ class ToolLoaderTest < Minitest::Test
       output: OpenStruct.new(file: nil, append: false)
     )
   end
+
+  def test_name_passes_the_allowed_and_rejected_lists_by_substring
+    config = AIA::Config.new
+
+    assert AIA::ToolLoader.name_passes?('forecast', config)
+    config.tools.allowed = [' FORE ']
+    assert AIA::ToolLoader.name_passes?('forecast', config)
+    refute AIA::ToolLoader.name_passes?('read_file', config)
+    config.tools.rejected = ['cast']
+    refute AIA::ToolLoader.name_passes?('forecast', config)
+  end
 end
