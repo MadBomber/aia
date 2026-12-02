@@ -107,7 +107,7 @@ With [several models](../extending/multi-model.md), you get one row per model un
 
 ### A whole session as CSV: `/cost`
 
-In a chat, `/cost` prints one CSV row per turn so far (one per model in a multi-model turn, and one for each other robot that ran, such as a crewmate the chief asked or a `/debate` robot), plus a totals row, with the columns `model,input_tokens,output_tokens,total_tokens,cost,elapsed`. The CSV is also appended to the output file, so it's easy to pull into a spreadsheet.
+In a chat, `/cost` prints one CSV row per turn so far (one per model in a multi-model turn, and one for each other robot that ran, such as a crewmate the chief asked or a `/debate` robot), plus a totals row, with the columns `model,input_tokens,output_tokens,total_tokens,cost,elapsed` (and `purpose` when a row was not the conversation itself, such as `compaction` for `/compact`'s summaries). A resumed session starts these figures from zero. The CSV is also appended to the output file, so it's easy to pull into a spreadsheet.
 
 ## Logging and debugging
 

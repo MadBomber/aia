@@ -2,6 +2,8 @@
 
 AIA's robots are [robot_lab](https://github.com/MadBomber/robot_lab) robots, and robot_lab calls **hooks** around what a robot does: each run, each LLM call, each tool call. A hook handler is a Ruby class. Name it in the `hooks:` config list (or with `--hook`) and AIA registers it for every robot it runs: the chief, crewmates and recruits, `/spawn` specialists, the robots of `/verify`, `/debate` and the other special modes, and the robots of a multi-model turn.
 
+AIA registers the handlers once, at startup, on robot_lab's global hook registry rather than on the robots, so they keep working when the crew is rebuilt (`/model`, a `/config` change that needs new robots, `/forget`), for `/spawn` specialists that are spawned again, and after `/new` or a resumed session, without running twice.
+
 Use hooks to audit tool calls, trace or time runs, send metrics somewhere, or anything else that should happen around every robot.
 
 To watch what robots are doing without writing anything, run with `--verbose`: it turns on robot_lab's narrator, which prints a line before each LLM call and each tool call (see [`-v`, `--verbose`](../reference/cli.md#-v-no-verbose)).

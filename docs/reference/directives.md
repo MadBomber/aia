@@ -183,7 +183,7 @@ By default AIA compacts by relevance, using robot_lab's history compression. Eac
 
 With `--summary`, each robot's whole conversation is replaced by one summary message, written by the session's first model for the model to continue from: goals, decisions, constraints, your preferences, file paths and identifiers, open questions and next steps. The summary is followed by a short acknowledgement from the assistant, so the conversation still ends on an answer. The system prompt is kept. `FOCUS` words get extra attention in the summary.
 
-The summaries come from a separate short-lived robot with no tools and no MCP servers, so the requests don't appear in your conversation. It has the same [`robot`](config-keys.md#robot) budgets as any other robot, and what it spends is included in [`/cost`](#cost), as ordinary rows for the first model. If it can't be set up, the default mode drops the in-between messages instead and says so, and `--summary` stops with an error.
+The summaries come from a separate short-lived robot with no tools and no MCP servers, so the requests don't appear in your conversation. It has the same [`robot`](config-keys.md#robot) budgets as any other robot, and what it spends is included in [`/cost`](#cost), as rows for the first model labelled `compaction`; the requests are not counted as chat turns. If it can't be set up, the default mode drops the in-between messages instead and says so, and `--summary` stops with an error.
 
 Before changing anything, AIA saves the conversation as the checkpoint `pre-compact` (replacing an earlier one), so `/restore pre-compact` undoes the compaction. When there is nothing to compact, AIA says so and saves no checkpoint. If a summary request fails, nothing is changed and AIA prints one line saying why. When the request that crosses the summarizer's token or cost budget completes, its reply is still used, and the report says the budget is now spent:
 
@@ -278,12 +278,25 @@ Prints a CSV table of the session's turns. It shows the model, input, output and
 
 Every robot that ran is included, not only the one that answered you: a crewmate the chief asked through a tool, `/spawn` specialists, the robots of `/debate`, `/delegate`, `/decompose` and `/orchestrate`, their planning probes, the `/compact` summarizer and a `/model` history replay. A multi-model turn has a row per model. Runs that report no tokens are left out. A tool loop is counted by its last request (robot_lab reports the tokens of the final response), and `/compare` is not counted.
 
+When some row was not the conversation itself, a last `purpose` column says what it was for: `compaction` (the `/compact` summarizer), `model_summary` or `model_replay` (`/model` carrying the conversation over), `probe` (the planning probes of `/spawn` and `/decompose`), or the special mode that ran (`debate`, `delegate`, `decompose`, `orchestrate`, `spawn`, `verify`, `concurrent_mcp`). Rows of the conversation, including the answer a special mode gives you, leave it empty.
+
+`/cost` covers this run of AIA. A [resumed session](../everyday/chat.md#saving-and-resuming-conversations) starts from zero: the session file keeps the conversation, not what it cost.
+
 ```text
 /cost
 
 model,input_tokens,output_tokens,total_tokens,cost,elapsed
 gpt-4o-mini,412,256,668,$0.00022,2.1s
 TOTAL,412,256,668,$0.00022,2.1s
+```
+
+After a `/compact --summary`:
+
+```text
+model,input_tokens,output_tokens,total_tokens,cost,elapsed,purpose
+gpt-4o-mini,412,256,668,$0.00022,2.1s,
+gpt-4o-mini,1210,340,1550,$0.00039,3.4s,compaction
+TOTAL,1622,596,2218,$0.00061,3.4s,
 ```
 
 ## /debate

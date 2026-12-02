@@ -221,7 +221,7 @@ Some local models write their reasoning inside `<think>` tags. aia hides it by d
 
 ### How do I see what a run costs?
 
-`--tokens` shows tokens and elapsed time after each turn, `--cost` adds the price. In chat, `/cost` prints the session so far as CSV, including what crewmates, special-mode robots and helper robots (planning probes, the `/compact` summarizer) spent.
+`--tokens` shows tokens and elapsed time after each turn, `--cost` adds the price. In chat, `/cost` prints the session so far as CSV, including what crewmates, special-mode robots and helper robots (planning probes, the `/compact` summarizer) spent, with a `purpose` column saying what each of those rows was for.
 
 ### How do I see what the robots are doing, or log every tool call?
 
