@@ -36,6 +36,7 @@ module AIA
         **RobotFactory.infra_options(AIA.config),
         **model_opts(spec)
       )
+      LearningReplay.load(robot)
       crew.add_robot(robot)
       robot
     end

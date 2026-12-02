@@ -58,6 +58,10 @@ module AIA
       # Say when robot.auto_compact compacted a conversation.
       CompactionNotice.install!
 
+      # Saved learnings (learnings.enabled) for the robots built below;
+      # a one-shot run reads them but never writes.
+      Learnings.start(cfg, writable: AIA.chat?)
+
       coordinator = StartupCoordinator.new(robot: nil, ui_presenter: @ui_presenter, mcp_manager: @mcp_manager)
       coordinator.prepare_task_board
 
