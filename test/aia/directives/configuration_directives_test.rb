@@ -174,6 +174,54 @@ class ConfigurationDirectivesTest < Minitest::Test
     assert_includes stderr, "'llm.max_tokens' needs a number, got 'lots'"
   end
 
+  # --- robot: guards ---
+
+  def test_config_sets_a_robot_guard_and_says_when_it_applies
+    real_config = AIA::Config.new
+    AIA.stubs(:config).returns(real_config)
+
+    out, = capture_io { @instance.config(['robot.max_tool_rounds', '5']) }
+
+    assert_equal 5, real_config.robot.max_tool_rounds
+    assert_includes out, 'robot.max_tool_rounds applies to robots built from now on'
+  end
+
+  def test_config_flat_robot_key_is_typed
+    real_config = AIA::Config.new
+    AIA.stubs(:config).returns(real_config)
+
+    capture_io { @instance.config(%w[cost_budget 0.75]) }
+
+    assert_in_delta 0.75, real_config.robot.cost_budget
+  end
+
+  def test_config_rejects_an_invalid_robot_guard
+    real_config = AIA::Config.new
+    AIA.stubs(:config).returns(real_config)
+
+    out, err = capture_io { @instance.config(['robot.auto_compact', 'sometimes']) }
+
+    assert_equal 'none', real_config.robot.auto_compact
+    assert_includes err, 'Warning: robot.auto_compact must be none or context_window'
+    refute_includes out, 'applies to robots'
+  end
+
+  def test_config_rejects_a_negative_budget
+    real_config = AIA::Config.new
+    AIA.stubs(:config).returns(real_config)
+
+    _, err = capture_io { @instance.config(['robot.token_budget', '-5']) }
+
+    assert_nil real_config.robot.token_budget
+    assert_includes err, 'robot.token_budget must be a positive whole number'
+  end
+
+  def test_config_non_robot_key_prints_no_note
+    out, = capture_io { @instance.config(['llm.temperature', '0.2']) }
+
+    refute_includes out, 'applies to robots'
+  end
+
   def test_temperature_delegates_to_config
     # temperature prepends 'temperature' to args and calls config
     @instance.expects(:config).with(['temperature', '0.5'], nil)

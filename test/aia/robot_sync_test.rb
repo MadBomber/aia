@@ -87,4 +87,53 @@ class RobotSyncTest < Minitest::Test
     second.expects(:update).with(temperature: 0.1, provider_options: {})
     sync.call(crew)
   end
+
+  # --- robot: guards ---------------------------------------------------------
+
+  # A chief with (or without) a conversation, as HistoryTransfer reads it.
+  def chief_with(messages)
+    chief = OpenStruct.new(messages: messages)
+    OpenStruct.new(chief: chief, crew: [chief])
+  end
+
+  def turn(role, content) = OpenStruct.new(role: role, content: content)
+
+  def test_guard_change_rebuilds_a_fresh_client_cleanly
+    client = chief_with([turn(:system, 'You are Tobor.')])
+    sync   = AIA::RobotSync.new(@config, client, factory: @factory)
+    @config.robot = { max_tool_rounds: 5 }
+
+    refute_same client, sync.call(client)
+    assert_equal [:clean], @factory.rebuilds
+  end
+
+  def test_guard_change_keeps_a_client_that_has_a_conversation
+    client = chief_with([turn(:user, 'hi'), turn(:assistant, 'hello')])
+    sync   = AIA::RobotSync.new(@config, client, factory: @factory)
+    @config.robot = { token_budget: 1000 }
+
+    assert_same client, sync.call(client)
+    assert_same client, sync.call(client)
+    assert_empty @factory.rebuilds
+  end
+
+  def test_guard_change_keeps_a_client_with_recruits
+    client = chief_with([])
+    sync   = AIA::RobotSync.new(@config, client, factory: @factory)
+    client.crew << OpenStruct.new(messages: [])
+    @config.robot = { cost_budget: 1.0 }
+
+    assert_same client, sync.call(client)
+    assert_empty @factory.rebuilds
+  end
+
+  def test_guards_changed_and_fresh
+    client = chief_with([])
+    sync   = AIA::RobotSync.new(@config, client, factory: @factory)
+
+    refute sync.guards_changed?
+    assert sync.fresh?(client)
+    @config.robot = { doom_loop_threshold: 5 }
+    assert sync.guards_changed?
+  end
 end

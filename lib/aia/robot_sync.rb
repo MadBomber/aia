@@ -11,6 +11,14 @@
 #   * the model list changed  -> rebuild the client (as /model does), carrying
 #                                the conversation over per model_switch_history
 #   * only LLM settings changed -> retune every robot in place, keeping history
+#   * robot: guards changed     -> robot_lab offers no public way to change
+#                                  them on a running robot, so they reach the
+#                                  robots built from now on. A client with no
+#                                  conversation yet (and no recruits) is
+#                                  rebuilt right away, since nothing is lost:
+#                                  that is how a prompt's front matter, or a
+#                                  /config before the first turn, reaches the
+#                                  chief.
 #
 # A client replaced elsewhere (e.g. by /model) becomes the new baseline.
 
@@ -29,14 +37,24 @@ module AIA
     # @return [RobotLab::Robot, RobotLab::Network] the client to use from now on
     def call(client)
       return record(client) unless client.equal?(@client)
+      return rebuild if model_signature != @models
+      return rebuild(:clean) if guards_changed? && fresh?(client)
 
-      if model_signature != @models
-        rebuild
-      elsif @factory.llm_params(@config) != @params
-        retune(client)
-      else
-        client
-      end
+      @guards = RobotSettings.values(@config)
+      @factory.llm_params(@config) == @params ? client : retune(client)
+    end
+
+    # True when the robot: settings differ from those the client was built with.
+    def guards_changed?
+      RobotSettings.values(@config) != @guards
+    end
+
+    # True when rebuilding +client+ loses nothing: it has no conversation yet
+    # and no robot was recruited since it was built.
+    #
+    # @param client [RobotLab::Robot, RobotLab::Network]
+    def fresh?(client)
+      HistoryTransfer.conversation(client).empty? && HistoryTransfer.recipients(client).size == @crew_size
     end
 
     # The models (name, role) the client should be running.
@@ -57,8 +75,8 @@ module AIA
 
     private
 
-    def rebuild
-      client = @factory.rebuild(@config, history_mode: HistoryTransfer.mode_for(@config))
+    def rebuild(history_mode = HistoryTransfer.mode_for(@config))
+      client = @factory.rebuild(@config, history_mode: history_mode)
       AIA.client = client
       record(client)
     end
@@ -73,6 +91,8 @@ module AIA
       @client = client
       @models = model_signature
       @params = @factory.llm_params(@config)
+      @guards = RobotSettings.values(@config)
+      @crew_size = HistoryTransfer.recipients(client).size
       client
     end
   end
