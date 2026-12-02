@@ -461,6 +461,60 @@ A value that is not a number stops aia with an `invalid argument` error, for exa
 
 ---
 
+## Robot Guards
+
+Limits robot_lab applies to every robot aia builds. Each robot keeps its own count. All are off unless set. See [`robot` in Configuration Keys](config-keys.md#robot) for how each behaves and for the keys without an option.
+
+### `--auto-compact [MODE]`
+
+Compress older turns before a turn once the conversation fills `robot.compact_threshold` (default 80%) of the model's context window. `MODE` is `context_window` (the default when the option is given alone) or `none`.
+
+| Default | Config key | Env |
+|---|---|---|
+| `none` | `robot.auto_compact` | `AIA_ROBOT__AUTO_COMPACT` |
+
+```bash
+aia --chat --auto-compact
+```
+
+For a local model, also set `robot.context_window` to the window the model was loaded with; otherwise compaction measures against a 200,000-token window and never starts.
+
+### `--max-tool-rounds N`
+
+Stop a robot's turn after `N` tool calls. In chat, aia says so, clears that robot's conversation (the provider would reject the next request otherwise) and keeps the session open.
+
+| Default | Config key | Env |
+|---|---|---|
+| unset | `robot.max_tool_rounds` | `AIA_ROBOT__MAX_TOOL_ROUNDS` |
+
+### `--token-budget N`
+
+Input plus output tokens each robot may use. The call that crosses the budget completes; later calls are refused.
+
+| Default | Config key | Env |
+|---|---|---|
+| unset | `robot.token_budget` | `AIA_ROBOT__TOKEN_BUDGET` |
+
+### `--cost-budget DOLLARS`
+
+US dollars each robot may spend, from the model's pricing data.
+
+| Default | Config key | Env |
+|---|---|---|
+| unset | `robot.cost_budget` | `AIA_ROBOT__COST_BUDGET` |
+
+```bash
+aia --token-budget 200000 --cost-budget 0.50 summarize_logs app.log
+```
+
+When a budget runs out in chat, aia prints the amount used against the limit and keeps the session open. In a one-shot run it exits with status 1:
+
+```
+LLM error in prompt 'summarize_logs': Tobor: Token budget reached: 201,344 tokens used of 200,000
+```
+
+---
+
 ## Audio & Image Options
 
 See [Images & Speech](../extending/images-and-speech.md) for walkthroughs.

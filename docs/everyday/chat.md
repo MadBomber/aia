@@ -176,6 +176,29 @@ Context restored to checkpoint 'before_refactor' (position 6).
 
 Checkpoints live in memory only. They disappear when the chat ends.
 
+## Long conversations and runaway turns
+
+A long chat eventually outgrows the model's context window, and a model stuck calling tools can run up a large bill in one turn. The [`robot`](../reference/config-keys.md#robot) settings guard against both. They are off by default:
+
+```bash
+aia --chat --auto-compact --max-tool-rounds 25 --cost-budget 1.00
+```
+
+- **`--auto-compact`** compresses older turns before a turn once the conversation fills 80% (`robot.compact_threshold`) of the context window. For a local model, set `robot.context_window` to the window it was loaded with.
+- **`--max-tool-rounds N`** stops a turn after N tool calls. AIA tells you, clears that robot's conversation (the unanswered tool call would make the provider reject the next request) and carries on:
+
+  ```text
+  Tobor: Tool-call limit reached (Circuit breaker triggered: 26 tool calls exceeded max_tool_rounds (25)). Tobor's conversation history was cleared so it can keep working.
+  ```
+
+- **`--token-budget N`** and **`--cost-budget DOLLARS`** cap what each robot may use. When one runs out, AIA shows what was used and the session stays open; that robot refuses further requests:
+
+  ```text
+  Tobor: Cost budget reached: $1.0213 spent of $1.0000. Raise robot.cost_budget with /config, then /model to rebuild the crew.
+  ```
+
+These apply to every robot in the session: the chief, `@name` crewmates, recruits, `/spawn` specialists and the robots of the special modes, each with its own count. `/config robot.max_tool_rounds 10` changes the setting for robots built from then on; robots already in the conversation keep theirs, because robot_lab cannot change them on a running robot. `/model` rebuilds the crew with the new settings.
+
 ## Roles, skills and system prompts in chat
 
 In chat, a `--role` and any `--skill`s go into the **system prompt**, so they shape every answer rather than just the first one. You can also supply system prompt text directly:

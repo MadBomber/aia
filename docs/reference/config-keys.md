@@ -226,6 +226,26 @@ Each server has a `name` and either a `command` (with `args`, `env`) for a local
 | `concurrency.threshold` | integer | `2` | `AIA_CONCURRENCY__THRESHOLD` | — | Minimum number of independent server groups before running them in parallel. |
 | `concurrency.mcp_timeout` | integer (seconds) | `120` | `AIA_CONCURRENCY__MCP_TIMEOUT` | — | Overall time allowed for connecting to all MCP servers at startup. Servers not connected by then are reported as failed and left out. |
 
+## `robot` — robot guards {#robot}
+
+Limits that robot_lab applies to every robot aia builds: the chief, the robots of a multi-model session, recruits, `/spawn` specialists, and the robots that `/verify`, `/decompose`, `/orchestrate`, `/delegate` and `/debate` use. Each robot keeps its own count, so a budget limits each robot separately, not the session as a whole. Every key is off until you set it.
+
+| Key | Type | Default | Env | CLI | Meaning |
+|---|---|---|---|---|---|
+| `robot.auto_compact` | `none` \| `context_window` | `none` | `AIA_ROBOT__AUTO_COMPACT` | `--auto-compact [MODE]` | `context_window` compresses older turns before a turn once the conversation fills `compact_threshold` of the model's context window. Recent turns, the system prompt and tool traffic are kept. |
+| `robot.compact_threshold` | float (0–1) | `0.80` | `AIA_ROBOT__COMPACT_THRESHOLD` | — | Fraction of the context window that triggers compaction. Only used when `auto_compact` is `context_window`. |
+| `robot.context_window` | integer (tokens) | unset | `AIA_ROBOT__CONTEXT_WINDOW` | — | The context window to measure against. robot_lab takes the window from the model registry and assumes 200,000 tokens for a model it doesn't know, so a local model loaded with a small window (LM Studio, Ollama) never triggers compaction unless you set this. |
+| `robot.max_tool_rounds` | integer | unset | `AIA_ROBOT__MAX_TOOL_ROUNDS` | `--max-tool-rounds N` | Tool calls one robot may make in one turn. One more stops the turn; aia clears that robot's conversation, because the unanswered tool call would make the provider reject the next request. |
+| `robot.doom_loop_threshold` | integer | unset (robot_lab uses 3) | `AIA_ROBOT__DOOM_LOOP_THRESHOLD` | — | How many times a tool-call pattern may repeat before the model is warned, inside the tool result, to change approach. Detection is always on; this only tunes it. |
+| `robot.token_budget` | integer | unset | `AIA_ROBOT__TOKEN_BUDGET` | `--token-budget N` | Input plus output tokens one robot may use. |
+| `robot.cost_budget` | float (US dollars) | unset | `AIA_ROBOT__COST_BUDGET` | `--cost-budget DOLLARS` | Money one robot may spend. Needs pricing data for the model; a model with no pricing counts as free. |
+
+When a budget runs out, the call that crossed it completes and its answer is shown; after that the robot refuses further requests. In chat, aia prints what was used against the limit and the session stays open. In a one-shot run aia exits with status 1 and a one-line error.
+
+Invalid values (an unknown `auto_compact` mode, a threshold outside 0–1, a budget that is zero or negative) stop aia at startup with a one-line error. `/config robot.KEY VALUE` checks the value the same way and refuses a bad one.
+
+A changed `robot.*` key reaches robots built after the change. robot_lab offers no way to change these limits on a robot that is already running, so after `/config robot.token_budget 50000` the robots already in the conversation keep their old limit; use `/model` to rebuild the crew. A session that has no conversation yet is rebuilt straight away, which is how `robot:` settings in a prompt's front matter reach the chief.
+
 ## `context_files`
 
 | Key | Type | Default | Env |

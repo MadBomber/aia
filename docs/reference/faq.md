@@ -207,6 +207,14 @@ Some local models write their reasoning inside `<think>` tags. aia hides it by d
 
 `--tokens` shows tokens and elapsed time after each turn, `--cost` adds the price. In chat, `/cost` prints the session so far as CSV.
 
+### `Tool-call limit reached` / `Token budget reached` / `Cost budget reached`
+
+A [robot guard](config-keys.md#robot) stopped a robot: `robot.max_tool_rounds`, `robot.token_budget` or `robot.cost_budget`. In chat the session stays open; after a tool-call limit the robot's conversation is cleared, and after a budget the robot refuses further requests until you raise the limit (`/config robot.token_budget 500000`) and rebuild the crew with `/model`. In a one-shot run aia exits with status 1.
+
+### `robot.compact_threshold must be a number greater than 0 and at most 1, got 1.5`
+
+A `robot:` setting is out of range. `auto_compact` takes `none` or `context_window`; `compact_threshold` a fraction; the budgets, `max_tool_rounds`, `doom_loop_threshold` and `context_window` positive numbers.
+
 ### Switching models with `/model` kept the old conversation
 
 That's deliberate: the new model is given a summary of the conversation. Use `/clear` after switching if you want a fresh start.
