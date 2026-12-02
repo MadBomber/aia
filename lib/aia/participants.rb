@@ -8,12 +8,13 @@
 # /compact summarizer) are built elsewhere and get none of it.
 #
 #   .build_options -- RobotLab.build options: durable memory's tools added
-#                     to local_tools
+#                     to local_tools, and skills: in skills.mode auto
 #   .attach        -- after the build: durable memory's hook on each robot
 #
 # With no extension turned on both change nothing.
 
 require_relative 'durable_memory'
+require_relative 'skills_auto'
 require_relative 'history_transfer'
 
 module AIA
@@ -23,9 +24,9 @@ module AIA
     # The build options for a participating robot that would get +tools+.
     #
     # @param tools [Array] the local tools it gets without extensions
-    # @return [Hash] local_tools:
+    # @return [Hash] local_tools:, plus skills: in skills.mode auto
     def build_options(tools)
-      { local_tools: tools + DurableMemory.tools }
+      { local_tools: tools + DurableMemory.tools, **SkillsAuto.build_options }
     end
 
     # Set up each robot of +runnable+ for the extensions after it is built.

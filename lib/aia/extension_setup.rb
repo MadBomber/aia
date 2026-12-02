@@ -11,6 +11,7 @@
 require_relative 'audit_log'
 require_relative 'sandbox_setting'
 require_relative 'durable_memory'
+require_relative 'skills_auto'
 
 module AIA
   module ExtensionSetup
@@ -24,6 +25,7 @@ module AIA
       # Before skills: the skills note says whether scripts are confined.
       SandboxSetting.enable(config)
       DurableMemory.start(config)
+      SkillsAuto.start(config)
       Extensions.active
     end
   end
