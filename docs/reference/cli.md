@@ -693,6 +693,18 @@ Ruby libraries (gems) to load at startup, comma-separated. Use it to load tool g
 aia --rq shared_tools --chat
 ```
 
+### `--hook CLASS`
+
+Register a robot_lab hook handler class for every robot aia runs. Repeat the option or give a comma-separated list. The classes are looked up after the `--require` libraries are loaded, so load the file that defines a handler with `--require`. A name that doesn't resolve to a `RobotLab::Hook` subclass, or appears twice, stops aia with a one-line error. See [Hooks](../extending/hooks.md).
+
+| Default | Config key | Env |
+|---|---|---|
+| `[]` | `hooks` | `AIA_HOOKS` (comma-separated) |
+
+```bash
+aia --chat --require ./tool_audit.rb --hook MyHooks::ToolAudit
+```
+
 ### `--tools PATH_LIST`
 
 Load tools from Ruby files. Each entry is a `.rb` file or a directory (every `*.rb` file in it is loaded). aia stops if a path does not exist or a file is not `.rb`:
@@ -795,7 +807,13 @@ aia --debug --log-to /tmp/aia.log --chat
 
 ### `-v`, `--[no-]verbose`
 
-Print extra detail, such as the list of tools offered to the model on each turn.
+Print extra detail, such as the list of tools offered to the model on each turn, and narrate what robots do as they work: a line before each LLM call and each tool call, and one when a tool fails. Narration covers every robot (crewmates, `/spawn` specialists, the robots of the special modes) and is written to stderr, so piped output stays clean; it is printed above the spinner and on its own line, not into a streamed answer. It is turned on at startup: `/config verbose` in a chat doesn't start or stop it.
+
+```text
+  · Tobor: thinking…
+  · → read_file path="Gemfile"
+  · Tobor: thinking…
+```
 
 | Default | Config key | Env |
 |---|---|---|

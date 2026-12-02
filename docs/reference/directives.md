@@ -276,6 +276,8 @@ The change lasts for the rest of the session only. Model settings such as `tempe
 
 Prints a CSV table of the session's turns. It shows the model, input, output and total tokens, the cost and the elapsed time for each turn, followed by a `TOTAL` row. If an output file is set, the CSV is also appended to it.
 
+Every robot that ran is included, not only the one that answered you: a crewmate the chief asked through a tool, `/spawn` specialists, the robots of `/debate`, `/delegate`, `/decompose` and `/orchestrate`, their planning probes, the `/compact` summarizer and a `/model` history replay. A multi-model turn has a row per model. Runs that report no tokens are left out. A tool loop is counted by its last request (robot_lab reports the tokens of the final response), and `/compare` is not counted.
+
 ```text
 /cost
 
@@ -784,6 +786,8 @@ How many weekdays are there between 2026-11-02 and 2026-12-25 inclusive?
 With several models configured, the verifiers use the first and second models and the reconciler uses the third (or the first, if there are only two). With one model, all three use it.
 
 The optional `TEMPERATURE_DELTA` (a number of 0 or more) runs verifier A at the configured temperature minus the delta and verifier B at plus the delta, clamped to 0.0–1.0, so the two answers differ more. `/verify 0.3` with temperature 0.7 gives 0.4 and 1.0.
+
+When the two answers already say the same thing, there is nothing to reconcile: aia skips the reconciler's request, shows the first answer, and says so in one line, such as `The two answers agree (similarity 0.98); reconciliation skipped.` Agreement is judged strictly, since a missed disagreement is what `/verify` is for: the answers must score at least 0.95 on robot_lab's `Convergence.similarity` (stemmed word frequencies) and use the same words and numbers, so a paraphrase, or an answer that differs in one name or figure, is still reconciled. Without the `classifier` gem the reconciler always runs.
 
 ## /webpage
 

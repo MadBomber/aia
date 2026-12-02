@@ -107,7 +107,7 @@ With [several models](../extending/multi-model.md), you get one row per model un
 
 ### A whole session as CSV: `/cost`
 
-In a chat, `/cost` prints one CSV row per turn so far, plus a totals row, with the columns `model,input_tokens,output_tokens,total_tokens,cost,elapsed`. The CSV is also appended to the output file, so it's easy to pull into a spreadsheet.
+In a chat, `/cost` prints one CSV row per turn so far (one per model in a multi-model turn, and one for each other robot that ran, such as a crewmate the chief asked or a `/debate` robot), plus a totals row, with the columns `model,input_tokens,output_tokens,total_tokens,cost,elapsed`. The CSV is also appended to the output file, so it's easy to pull into a spreadsheet.
 
 ## Logging and debugging
 
@@ -127,7 +127,7 @@ By default all three go to standard output and only show warnings and errors.
 | `-d`, `--debug` | Shortcut for `--log-level debug` |
 | `--no-debug` | Turn debug off again (handy when your config file turns it on) |
 | `--log-to FILE` | Send all three logs to `FILE` instead of the terminal |
-| `-v`, `--verbose` | Show extra detail, such as which tools were picked for each chat turn |
+| `-v`, `--verbose` | Show extra detail, such as which tools were picked for each chat turn, and narrate each robot's LLM and tool calls on stderr |
 
 ```bash
 aia --debug --log-to /tmp/aia.log summarize report.txt
