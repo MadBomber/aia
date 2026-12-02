@@ -8,12 +8,13 @@
 # model loaded with a small window (LM Studio, Ollama) therefore never
 # triggers it. When robot.context_window is set, aia hands robot_lab a
 # compaction Proc built here instead: the same estimate robot_lab uses (total
-# message characters / 4), measured against the configured window.
+# message characters / 4, see ContextUsage), measured against the
+# configured window.
+
+require_relative 'context_usage'
 
 module AIA
   module AutoCompactor
-    CHARS_PER_TOKEN = 4
-
     module_function
 
     # A RunConfig auto_compact Proc for a fixed context window.
@@ -47,12 +48,12 @@ module AIA
       estimated_tokens(messages) >= window * threshold
     end
 
-    # robot_lab's token estimate: total content characters / 4.
+    # robot_lab's token estimate (see ContextUsage.estimated_tokens).
     #
     # @param messages [Array<#content>]
     # @return [Integer]
     def estimated_tokens(messages)
-      Array(messages).sum { it.content.to_s.length } / CHARS_PER_TOKEN
+      ContextUsage.estimated_tokens(messages)
     end
   end
 end

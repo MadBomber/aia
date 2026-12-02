@@ -112,9 +112,10 @@ module AIA
     end
 
     # Show what GuardMonitor recorded during the turn: a tool-call limit or a
-    # budget that stopped a robot. The session stays open.
+    # budget that stopped a robot. The session stays open. Also shows the
+    # CompactionNotice lines for conversations auto-compacted in the turn.
     def report_guard_notices
-      GuardMonitor.drain.each { @ui_presenter.display_info(it) }
+      [GuardMonitor, CompactionNotice].flat_map(&:drain).each { @ui_presenter.display_info(it) }
     end
 
     def should_exit_chat?(input)
