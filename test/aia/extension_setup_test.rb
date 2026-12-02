@@ -14,12 +14,12 @@ class ExtensionSetupTest < Minitest::Test
     @lines = []
     AIA::Extensions.reset!
     AIA::Extensions.notifier = ->(line) { @lines << line }
-    AIA::AuditLog.reset!
+    [AIA::AuditLog, AIA::DurableMemory].each(&:reset!)
   end
 
   def teardown
     AIA::Extensions.reset!
-    AIA::AuditLog.reset!
+    [AIA::AuditLog, AIA::DurableMemory].each(&:reset!)
   end
 
   def test_with_the_defaults_nothing_is_loaded_or_said
@@ -37,6 +37,7 @@ class ExtensionSetupTest < Minitest::Test
     order  = sequence('extensions')
     AIA::AuditLog.expects(:enable).with(config).in_sequence(order)
     AIA::SandboxSetting.expects(:enable).with(config).in_sequence(order)
+    AIA::DurableMemory.expects(:start).with(config).in_sequence(order)
 
     AIA::ExtensionSetup.start(config)
   end

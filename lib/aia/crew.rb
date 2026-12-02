@@ -31,13 +31,13 @@ module AIA
       robot = chief.spawn(
         name:          name,
         system_prompt: compose_system_prompt(spec),
-        local_tools:   chief_local_tools(chief),
+        local_tools:   DurableMemory.fresh(chief_local_tools(chief)),
         **chief_mcp(chief),
         **ToolApprover.options(AIA.config),
         **RobotFactory.infra_options(AIA.config),
         **model_opts(spec)
       )
-      LearningReplay.load(robot)
+      Participants.attach(LearningReplay.load(robot))
       crew.add_robot(robot)
       robot
     end

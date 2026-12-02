@@ -13,6 +13,7 @@ require_relative 'system_prompt_assembler'
 require_relative 'network_builder'
 require_relative 'history_transfer'
 require_relative 'learning_replay'
+require_relative 'participants'
 
 module AIA
   # :reek:TooManyMethods -- factory facade: every robot/network build variant plus its run-config helpers lives behind one entry point
@@ -48,8 +49,9 @@ module AIA
                  else
                    build_crew(build_single_robot(config, namer))
                  end
-        # Stored learnings (learnings.enabled) go into every robot of the crew.
-        LearningReplay.load(client)
+        # Stored learnings (learnings.enabled) go into every robot of the
+        # crew, and the extension gems' hooks onto them (see Participants).
+        Participants.attach(LearningReplay.load(client))
       rescue RubyLLM::ModelNotFoundError => e
         model_names = config.models.map(&:name).join(', ')
         raise AIA::ConfigurationError,

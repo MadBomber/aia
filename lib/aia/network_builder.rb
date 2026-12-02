@@ -108,7 +108,7 @@ module AIA
         spec,
         name:          entry[:name],
         system_prompt: system_prompt,
-        local_tools:   tools,
+        **Participants.build_options(tools),
         mcp:           mcp,
         config:        RobotFactory.build_run_config(aia_config, spec)
       )
