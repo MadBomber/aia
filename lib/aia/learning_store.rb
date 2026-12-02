@@ -15,13 +15,31 @@
 # A learning that spans lines continues on lines indented by two spaces.
 # Reading tolerates hand edits: blank lines, headings, "* " bullets, stray
 # whitespace, and a bare line of text (taken as a learning of its own).
+# Every learning is normalized (LearningText), so blank lines inside one are
+# dropped.
 #
 # The store de-duplicates the way robot_lab's Robot#learn does (a learning
-# contained in another is dropped in favour of the longer one) and keeps at
-# most +max+ entries, dropping the oldest. Writes are atomic (a temp file
-# renamed over the old one); the file is created 0600 in a 0700 directory.
+# contained in another is replaced by the longer one). Only the newest +max+
+# entries are loaded; a file edited to hold more keeps them until the next
+# saved learning, which trims the file to +max+ and names every entry it
+# drops. #remove never drops anything else.
+#
+# Safety:
+#   * A file that exists but cannot be read (permissions, invalid UTF-8) is
+#     never written: from then on #add and #remove raise LearningStoreError
+#     ("cannot read PATH (reason)") for the rest of the session.
+#   * Each read-change-write holds an exclusive lock (flock on PATH.lock),
+#     so two aia sessions on the same scope do not lose each other's
+#     learnings.
+#   * Writes go to a temp file that is fsynced and renamed over the old
+#     one; a symlinked file is written through to its target.
+#   * The file is created 0600. The directory is created 0700, and set to
+#     0700 on each write when it is aia's own (+dir_mode+ :private) and owned by
+#     the user.
 
 require 'fileutils'
+require_relative 'errors'
+require_relative 'learning_text'
 
 module AIA
   class LearningStore
@@ -29,24 +47,38 @@ module AIA
     INDENT      = '  '
     BULLET      = /\A[-*]\s+/
 
-    # The outcome of #add: whether the text was stored, and the entries
-    # dropped to make room (oldest first).
-    Change = Data.define(:stored, :dropped)
+    # The outcome of #add: whether the text was stored, the entries dropped
+    # to keep +max+ (oldest first), and those it replaced (it contains them).
+    Change = Data.define(:stored, :dropped, :replaced)
+
+    UNCHANGED = Change.new(stored: false, dropped: [], replaced: [])
 
     attr_reader :path, :max
 
     # @param dir [String] the directory holding the learnings files
     # @param key [String] the file's base name (see LearningScope)
-    # @param max [Integer] the most entries kept
+    # @param max [Integer] the most entries loaded and kept
     # @param title [String] the heading written at the top of the file
     # @param warn [#call] shows a one-line warning
-    def initialize(dir:, key:, max: DEFAULT_MAX, title: "aia learnings (#{key})", warn: ->(line) { $stderr.puts(line) })
-      @dir    = dir
-      @path   = File.join(dir, "#{key}.md")
-      @max    = max
-      @title  = title
-      @warn   = warn
-      @warned = false
+    # @param dir_mode [Symbol] :private sets +dir+ to 0700 on each write (aia's
+    #   own directory); :as_is leaves an existing one alone
+    def initialize(dir:, key:, max: DEFAULT_MAX, title: "aia learnings (#{key})",
+                   warn: ->(line) { $stderr.puts(line) }, dir_mode: :private)
+      @dir        = dir
+      @path       = File.join(dir, "#{key}.md")
+      @max        = max
+      @title      = title
+      @warn       = warn
+      @dir_mode   = dir_mode
+      @warned     = false
+      @unreadable = nil # why the file could not be read; no writes after that
+    end
+
+    # Where the learnings are kept, for display.
+    #
+    # @return [String]
+    def location
+      @path
     end
 
     # The stored learnings, oldest first; the newest +max+ when the file
@@ -54,62 +86,55 @@ module AIA
     #
     # @return [Array<String>]
     def entries
-      return [] unless File.exist?(@path)
-
-      self.class.parse(File.read(@path, encoding: 'UTF-8')).last(@max)
-    rescue SystemCallError, IOError, ArgumentError, EncodingError => e
-      warn_once("Warning: cannot read learnings file #{@path} (#{e.message}); no learnings loaded from it.")
+      all_entries.last(@max)
+    rescue LearningStoreError => e
+      warn_once("Warning: #{e.message}; no learnings loaded from it, and aia will not write to it this session.")
       []
     end
 
-    # @param text [String]
-    def include?(text)
-      entries.include?(text.to_s.strip)
+    # How many stored learnings are not loaded because the file holds more
+    # than +max+.
+    #
+    # @return [Integer]
+    def unloaded
+      [all_entries.size - @max, 0].max
+    rescue LearningStoreError
+      0
     end
 
-    # Store +text+, dropping any entry it contains, unless an entry already
-    # contains it; then drop the oldest entries beyond +max+.
+    # Store +text+ (normalized), replacing any entry it contains, unless an
+    # entry already contains it; then drop the oldest entries beyond +max+.
     #
     # @param text [String]
     # @return [Change]
+    # @raise [LearningStoreError] when the file cannot be read
     def add(text)
-      list, stored = self.class.merge(entries, text.to_s.strip)
-      return Change.new(stored: false, dropped: []) unless stored
+      text = LearningText.normalize(text)
+      return UNCHANGED if text.empty?
 
-      dropped = list.size > @max ? list.shift(list.size - @max) : []
-      write(list)
-      Change.new(stored: true, dropped: dropped)
+      update { |list| added(list, text) }
     end
 
-    # Remove +text+ (an exact entry).
+    # Remove +text+ (an exact entry, after normalizing).
     #
     # @param text [String]
     # @return [String, nil] the removed entry; nil when it was not stored
+    # @raise [LearningStoreError] when the file cannot be read
     def remove(text)
-      list    = entries
-      removed = list.delete(text.to_s.strip)
-      write(list) if removed
-      removed
-    end
-
-    # Remove every entry.
-    #
-    # @return [Integer] how many there were
-    def clear
-      count = entries.size
-      write([]) if count.positive?
-      count
+      target = LearningText.normalize(text)
+      update { |list| list.include?(target) ? [list - [target], target] : [nil, nil] }
     end
 
     # +list+ with +text+ learned the way Robot#learn does it: entries that
     # +text+ contains are dropped, and +text+ is appended unless a remaining
-    # entry contains it.
+    # entry contains it. An exact entry is not stored again (Robot#learn
+    # moves it to the end; the file keeps its order).
     #
     # @param list [Array<String>]
     # @param text [String] stripped learning text
     # @return [Array(Array<String>, Boolean)] the new list and whether text was stored
     def self.merge(list, text)
-      return [list, false] if text.empty?
+      return [list, false] if text.empty? || list.include?(text)
 
       kept = list.reject { text.include?(it) }
       return [list, false] if kept.any? { it.include?(text) }
@@ -117,25 +142,23 @@ module AIA
       [kept << text, true]
     end
 
-    # The learnings in a learnings file's text, oldest first.
+    # The learnings in a learnings file's text, oldest first, normalized.
     #
     # @param content [String]
     # @return [Array<String>]
     def self.parse(content)
       items = []
       content.each_line(chomp: true) { |line| parse_line(items, line) }
-      items.map { |lines| lines.join("\n").strip }.reject(&:empty?)
+      items.map { LearningText.normalize(it.join("\n")) }.reject(&:empty?)
     end
 
-    # Fold one line into +items+ (each an Array of the item's lines). A blank
-    # line stays with the item only when an indented line follows it.
+    # Fold one line into +items+ (each an Array of the item's lines). Blank
+    # lines and headings are skipped; an indented line continues the item.
     def self.parse_line(items, line)
       current = items.last
-      if line.strip.empty?
-        current&.push('')
-      elsif line.match?(/\A\s/) && current
+      if line.match?(/\A\s+\S/) && current
         current.push(line.delete_prefix(INDENT))
-      elsif !line.start_with?('#')
+      elsif !line.strip.empty? && !line.start_with?('#')
         items << [line.strip.sub(BULLET, '')]
       end
     end
@@ -153,11 +176,67 @@ module AIA
 
     private
 
+    # [new list, Change] for adding normalized +text+ to the full +list+.
+    def added(list, text)
+      merged, stored = self.class.merge(list, text)
+      return [nil, UNCHANGED] unless stored
+
+      dropped = merged.size > @max ? merged.shift(merged.size - @max) : []
+      [merged, Change.new(stored: true, dropped: dropped, replaced: list - merged - dropped)]
+    end
+
+    # Under the lock: read every entry, yield them, and write the list the
+    # block returns (nil: write nothing). Returns the block's second value.
+    def update
+      raise LearningStoreError, @unreadable if @unreadable
+
+      prepare_dir
+      File.open("#{@path}.lock", 'a', 0o600) do |lock|
+        lock.flock(File::LOCK_EX)
+        list, result = yield all_entries
+        write(list) if list
+        result
+      end
+    end
+
+    # Every entry in the file, oldest first.
+    #
+    # @raise [LearningStoreError] when the file exists but cannot be read
+    def all_entries
+      raise LearningStoreError, @unreadable if @unreadable
+      return [] unless File.exist?(@path)
+
+      self.class.parse(read_file)
+    end
+
+    def read_file
+      text = File.read(@path, encoding: 'UTF-8')
+      raise ArgumentError, 'invalid UTF-8' unless text.valid_encoding?
+
+      text
+    rescue SystemCallError, IOError, ArgumentError, EncodingError => e
+      @unreadable = "cannot read #{@path} (#{e.message})"
+      raise LearningStoreError, @unreadable
+    end
+
+    def prepare_dir
+      dir     = @dir
+      existed = Dir.exist?(dir)
+      FileUtils.mkdir_p(dir, mode: 0o700)
+      File.chmod(0o700, dir) if (@dir_mode == :private || !existed) && File.owned?(dir)
+    end
+
+    # Write +list+ through a synced temp file renamed over the file (over a
+    # symlink's target, so the link stays).
     def write(list)
-      FileUtils.mkdir_p(@dir, mode: 0o700)
-      temp = "#{@path}.#{Process.pid}.tmp"
-      File.open(temp, 'w', 0o600) { it.write(self.class.render(list, @title)) }
-      File.rename(temp, @path)
+      path   = @path
+      target = File.symlink?(path) ? File.realpath(path) : path
+      temp   = "#{target}.#{Process.pid}.tmp"
+      File.open(temp, 'w', 0o600) do |file|
+        file.write(self.class.render(list, @title))
+        file.fsync
+      end
+      File.rename(temp, target)
     ensure
       FileUtils.rm_f(temp) if temp && File.exist?(temp)
     end

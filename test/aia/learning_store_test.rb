@@ -22,8 +22,13 @@ class LearningStoreTest < Minitest::Test
     FileUtils.rm_rf(@root)
   end
 
-  def store(max: 20, key: 'global')
-    AIA::LearningStore.new(dir: @dir, key: key, max: max, warn: ->(line) { @warnings << line })
+  def store(max: 20, key: 'global', dir_mode: :private)
+    AIA::LearningStore.new(dir: @dir, key: key, max: max, warn: ->(line) { @warnings << line }, dir_mode: dir_mode)
+  end
+
+  # The files in the learnings directory, without the lock file.
+  def files
+    Dir.children(@dir).reject { it.end_with?('.lock') }.sort
   end
 
   def write_file(text, key: 'global')
@@ -58,14 +63,24 @@ class LearningStoreTest < Minitest::Test
   end
 
   def test_multi_line_learnings_round_trip
-    texts = ["Line one\nline two", "Has a blank\n\ninside it", "- looks like a bullet\n# looks like a heading"]
+    texts = ["Line one\nline two", "- looks like a bullet\n# looks like a heading", "Indented\n    continuation"]
     texts.each { store.add(it) }
 
     assert_equal texts, store.entries
   end
 
+  def test_blank_and_whitespace_only_lines_are_normalized_away_on_both_sides
+    learnings = store
+    learnings.add("Has a blank\n\ninside it")
+    learnings.add("Whitespace-only\n   \t\nline  ")
+    write_file(File.read(learnings.path) + "- Hand edit\n\n  with a gap  \n  and trailing spaces\n")
+
+    assert_equal ["Has a blank\ninside it", "Whitespace-only\nline", "Hand edit\nwith a gap\nand trailing spaces"], learnings.entries
+    assert_equal(learnings.entries, learnings.entries.map { AIA::LearningText.normalize(it) })
+  end
+
   def test_render_indents_continuation_lines
-    assert_equal "# t\n\n- a\n  b\n\n  c\n", AIA::LearningStore.render(["a\nb\n\nc"], 't')
+    assert_equal "# t\n\n- a\n  b\n  c\n", AIA::LearningStore.render(["a\nb\nc"], 't')
   end
 
   def test_an_unreadable_file_warns_once_and_reads_empty
@@ -75,7 +90,33 @@ class LearningStoreTest < Minitest::Test
     assert_empty learnings.entries
     assert_empty learnings.entries
     assert_equal 1, @warnings.size
-    assert_match(/\AWarning: cannot read learnings file .*global\.md \(.+\); no learnings loaded from it\.\z/, @warnings.first)
+    assert_match(/\AWarning: cannot read .*global\.md \(.+\); no learnings loaded from it, and aia will not write to it this session\.\z/,
+                 @warnings.first)
+  end
+
+  def test_a_file_with_a_bad_byte_is_never_overwritten
+    FileUtils.mkdir_p(@dir)
+    original = "- broken \xE9 byte\n- keep me\n".b
+    File.binwrite(File.join(@dir, 'global.md'), original)
+    learnings = store
+
+    assert_empty learnings.entries
+    error = assert_raises(AIA::LearningStoreError) { learnings.add('new one') }
+    assert_match(/\Acannot read .*global\.md \(invalid UTF-8\)\z/, error.message)
+    assert_raises(AIA::LearningStoreError) { learnings.remove('keep me') }
+    assert_equal original, File.binread(learnings.path)
+  end
+
+  def test_an_unreadable_file_is_not_written_even_once_it_reads_again
+    write_file("- keep me\n")
+    File.chmod(0o000, File.join(@dir, 'global.md'))
+    learnings = store
+
+    assert_raises(AIA::LearningStoreError) { learnings.add('new one') }
+    File.chmod(0o600, learnings.path)
+
+    assert_raises(AIA::LearningStoreError) { learnings.add('new one') }
+    assert_equal "- keep me\n", File.read(learnings.path)
   end
 
   def test_invalid_utf8_warns_instead_of_raising
@@ -102,7 +143,61 @@ class LearningStoreTest < Minitest::Test
     assert_equal 0o700, File.stat(@dir).mode & 0o777
     assert_equal 0o600, File.stat(store.path).mode & 0o777
     assert_equal "# aia learnings (global)\n\n- Answer in metric units.\n", File.read(store.path)
-    assert_equal ['global.md'], Dir.children(@dir), 'no temp file is left behind'
+    assert_equal ['global.md'], files, 'no temp file is left behind'
+  end
+
+  def test_an_existing_directory_of_aias_own_is_made_private
+    FileUtils.mkdir_p(@dir, mode: 0o755)
+    File.chmod(0o755, @dir)
+    store.add('one')
+
+    assert_equal 0o700, File.stat(@dir).mode & 0o777
+  end
+
+  def test_an_existing_directory_named_by_the_user_is_left_as_it_is
+    FileUtils.mkdir_p(@dir)
+    File.chmod(0o755, @dir)
+    store(dir_mode: :as_is).add('one')
+
+    assert_equal 0o755, File.stat(@dir).mode & 0o777
+  end
+
+  def test_a_directory_named_by_the_user_is_created_private
+    store(dir_mode: :as_is).add('one')
+
+    assert_equal 0o700, File.stat(@dir).mode & 0o777
+  end
+
+  def test_the_write_is_synced_before_the_rename
+    File.any_instance.expects(:fsync).once
+
+    store.add('one')
+  end
+
+  def test_a_symlinked_file_is_written_through_to_its_target
+    target = File.join(@root, 'elsewhere.md')
+    File.write(target, "- one\n")
+    FileUtils.mkdir_p(@dir)
+    File.symlink(target, File.join(@dir, 'global.md'))
+
+    store.add('two')
+
+    assert File.symlink?(File.join(@dir, 'global.md'))
+    assert_equal %w[one two], AIA::LearningStore.parse(File.read(target))
+  end
+
+  def test_two_sessions_writing_at_once_keep_every_learning
+    store.add('seed')
+    pids = Array.new(2) do |worker|
+      fork do
+        mine = store(max: 50)
+        10.times { mine.add("worker #{worker} learning #{it}") }
+        exit!(0)
+      end
+    end
+    pids.each { Process.wait(it) }
+
+    assert_equal 21, store(max: 50).entries.size
   end
 
   def test_add_deduplicates_like_robot_lab
@@ -130,28 +225,41 @@ class LearningStoreTest < Minitest::Test
     assert_equal %w[two three], learnings.entries
   end
 
-  def test_remove_and_include
+  def test_add_names_the_entries_it_replaces
+    learnings = store
+    learnings.add('metric')
+    change = learnings.add('always use metric units')
+
+    assert_equal ['metric'], change.replaced
+    assert_empty change.dropped
+  end
+
+  def test_remove
     learnings = store
     learnings.add('one')
     learnings.add('two')
 
-    assert learnings.include?('one ')
-    assert_equal 'one', learnings.remove('one')
+    assert_equal 'one', learnings.remove('one ')
     assert_nil learnings.remove('one')
-    refute learnings.include?('one')
     assert_equal ['two'], learnings.entries
   end
 
-  def test_clear
-    learnings = store
-    assert_equal 0, learnings.clear
-    refute File.exist?(learnings.path)
+  # --- a file holding more than max ------------------------------------------------
 
-    learnings.add('one')
-    learnings.add('two')
+  def test_extra_entries_are_kept_until_a_save_and_then_each_is_named
+    write_file("- one\n- two\n- three\n- four\n")
+    learnings = store(max: 2)
 
-    assert_equal 2, learnings.clear
-    assert_empty learnings.entries
+    assert_equal %w[three four], learnings.entries
+    assert_equal 2, learnings.unloaded
+    assert_equal 'three', learnings.remove('three')
+    assert_equal %w[one two four], AIA::LearningStore.parse(File.read(learnings.path)), 'remove drops nothing else'
+
+    change = learnings.add('five')
+
+    assert_equal %w[one two], change.dropped
+    assert_equal %w[four five], AIA::LearningStore.parse(File.read(learnings.path))
+    assert_equal 0, learnings.unloaded
   end
 
   def test_a_failed_write_leaves_the_old_file_and_no_temp_file
@@ -161,7 +269,7 @@ class LearningStoreTest < Minitest::Test
 
     assert_raises(Errno::EACCES) { learnings.add('two') }
     assert_equal ['one'], learnings.entries
-    assert_equal ['global.md'], Dir.children(@dir)
+    assert_equal ['global.md'], files
   end
 
   # --- merge -------------------------------------------------------------------------

@@ -60,7 +60,7 @@ module AIA
 
       def write(store, text)
         store.add(text)
-      rescue SystemCallError, IOError => e
+      rescue *Learnings.write_errors => e
         e
       end
 

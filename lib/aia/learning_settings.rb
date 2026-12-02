@@ -52,8 +52,9 @@ module AIA
       values(config)[:max] || LearningStore::DEFAULT_MAX
     end
 
-    # The directory holding the learnings files: learnings.dir, else
-    # <paths.aia_dir>/learnings.
+    # The directory holding the learnings files: learnings.dir (a relative
+    # one is taken from the current directory, as the other path settings
+    # are), else <paths.aia_dir>/learnings.
     #
     # @param config [AIA::Config]
     # @return [String]
@@ -82,14 +83,21 @@ module AIA
       LearningScope.resolve(scope(config), cwd: cwd, role: role(config))
     end
 
-    # The store for +config+'s scope.
+    # The store for +config+'s scope. aia keeps its own directory 0700; a
+    # directory named with learnings.dir is created 0700 but an existing one
+    # is left as it is.
     #
     # @param config [AIA::Config]
     # @param resolved [LearningScope::Resolved]
     # @return [LearningStore]
     def store_for(config, resolved = resolve_scope(config))
       LearningStore.new(dir: dir(config), key: resolved.key, max: max(config),
-                        title: "aia learnings (#{resolved.label})")
+                        title: "aia learnings (#{resolved.label})", dir_mode: own_dir?(config) ? :private : :as_is)
+    end
+
+    # True when the learnings directory is aia's default one.
+    def own_dir?(config)
+      values(config)[:dir].to_s.strip.empty?
     end
 
     # @param config [AIA::Config]

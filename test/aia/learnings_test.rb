@@ -108,7 +108,7 @@ class LearningsTest < Minitest::Test
     robot.learn('Answer in metric units.')
 
     assert_equal "# aia learnings (global)\n\n- Answer in metric units.\n", saved
-    assert_equal [AIA::LearningStore::Change.new(stored: true, dropped: [])], AIA::LearningRecorder.drain
+    assert_equal [AIA::LearningStore::Change.new(stored: true, dropped: [], replaced: [])], AIA::LearningRecorder.drain
   end
 
   def test_a_duplicate_is_not_saved_again
@@ -137,6 +137,59 @@ class LearningsTest < Minitest::Test
     robot.learn('x')
 
     assert_kind_of Errno::EACCES, AIA::LearningRecorder.drain.first
+  end
+
+  def test_a_store_that_will_not_write_is_reported_and_left_alone
+    File.binwrite(File.join(@dir, 'global.md'), "- broken \xE9 byte\n".b)
+    start
+
+    robot.learn('x')
+
+    error = AIA::LearningRecorder.drain.first
+    assert_kind_of AIA::LearningStoreError, error
+    assert_equal "- broken \xE9 byte\n".b, File.binread(File.join(@dir, 'global.md'))
+  end
+
+  def test_another_store_can_be_put_in_place
+    fake = Class.new do
+      attr_reader :added
+
+      def initialize = @added = []
+      def entries = ['from the other store']
+      def add(text) = @added << text
+      def unloaded = 0
+    end.new
+    original = AIA::Learnings.store_builder
+    AIA::Learnings.store_builder = ->(_config, _scope) { fake }
+    start
+    robot.learn('new one')
+
+    assert_same fake, AIA::Learnings.store
+    assert_equal ['from the other store'], AIA::Learnings.stored
+    assert_equal ['new one'], fake.added
+  ensure
+    AIA::Learnings.store_builder = original
+  end
+
+  def test_without_hides_learnings_only_inside_the_block
+    File.write(File.join(@dir, 'global.md'), "- one\n- two\n")
+    start
+
+    inside = AIA::Learnings.without(['two']) { AIA::Learnings.stored }
+
+    assert_equal ['one'], inside
+    assert_equal %w[one two], AIA::Learnings.stored
+  end
+
+  def test_a_file_holding_more_than_max_says_so_once_at_start
+    File.write(File.join(@dir, 'global.md'), "- one\n- two\n- three\n")
+    cfg = config
+    cfg.learnings.max = 2
+    AIA::Learnings.start(cfg, writable: true, cwd: @dir, notify: ->(line) { @notes << line })
+
+    assert_equal 'Loaded 2 learnings (scope: global)', @notes.first
+    assert_match(/\ANote: .*global\.md holds 1 more than learnings\.max \(2\); the oldest 1 are not loaded/, @notes.last)
+    assert_equal 2, @notes.size
   end
 
   def test_quietly_restores_the_flag
@@ -185,8 +238,27 @@ class LearningsTest < Minitest::Test
   end
 
   def test_teach_skips_objects_that_cannot_learn
-    AIA::LearningReplay.teach([Object.new], ['x'])
+    learner = robot
+    AIA::LearningReplay.teach([Object.new, learner], ['x'])
 
-    pass
+    assert_equal ['x'], learner.learnings
+  end
+
+  def test_teach_normalizes_the_text
+    learner = robot
+    AIA::LearningReplay.teach([learner], ["  one\n\n   \ntwo  ", "   "])
+
+    assert_equal ["one\ntwo"], learner.learnings
+  end
+
+  def test_quietly_restores_the_flag_when_the_block_raises
+    assert_raises(RuntimeError) { AIA::LearningRecorder.quietly { raise 'boom' } }
+
+    refute_predicate AIA::LearningRecorder, :quiet?
+    AIA::LearningRecorder.quietly do
+      assert_raises(RuntimeError) { AIA::LearningRecorder.quietly { raise 'inner' } }
+
+      assert_predicate AIA::LearningRecorder, :quiet?, 'an outer quietly stays quiet'
+    end
   end
 end

@@ -12,6 +12,21 @@
 # .start runs once per session, after the config is checked. In a one-shot
 # run the store is read but never written. With learnings.enabled false
 # there is no store at all: nothing is read, written or printed.
+#
+# The store is whatever .store_builder returns (LearningSettings.store_for,
+# a LearningStore file, by default), so an extension can supply another
+# backend by setting .store_builder once, before the session starts. A store
+# needs only what aia calls:
+#
+#   entries     -> Array<String>  the learnings to load, oldest first
+#   add(text)   -> #stored, #dropped, #replaced (LearningStore::Change)
+#   remove(text)-> the removed String, or nil
+#   location    -> String         where they are kept, for /learnings
+#   max         -> Integer        the most kept, for /learn's report
+#   unloaded    -> Integer        how many are kept but not loaded
+#
+# add and remove report a refusal or failure by raising LearningStoreError
+# (or SystemCallError / IOError); aia shows it as "not saved: ...".
 
 require_relative 'learning_settings'
 
@@ -23,6 +38,16 @@ module AIA
 
       # @return [LearningScope::Resolved, nil]
       attr_reader :scope
+
+      # Builds the session's store: (config, scope) -> store.
+      #
+      # @return [#call]
+      attr_accessor :store_builder
+
+      # The errors a store's add and remove raise when they do not write.
+      def write_errors
+        [LearningStoreError, SystemCallError, IOError]
+      end
 
       # Set up learnings for this session and, when any were stored, say how
       # many and from which scope.
@@ -37,7 +62,7 @@ module AIA
         return 0 unless LearningSettings.enabled?(config)
 
         @scope    = LearningSettings.resolve_scope(config, cwd: cwd)
-        @store    = LearningSettings.store_for(config, @scope)
+        @store    = store_builder.call(config, @scope)
         @writable = writable
         LearningRecorder.install!
         announce(notify)
@@ -49,6 +74,7 @@ module AIA
         @scope    = nil
         @writable = false
         @noted    = false
+        @hidden   = []
       end
 
       # The store new learnings are written to: none in a one-shot run or
@@ -63,7 +89,19 @@ module AIA
       #
       # @return [Array<String>]
       def stored
-        @store ? @store.entries : []
+        found = store ? store.entries : []
+        @hidden.empty? ? found : found - @hidden
+      end
+
+      # Run the block with +texts+ left out of .stored, so robots built
+      # inside it (the crew /forget rebuilds) do not get them, though they
+      # are still saved.
+      def without(texts)
+        previous = @hidden
+        @hidden  = previous + Array(texts)
+        yield
+      ensure
+        @hidden = previous
       end
 
       # LearningSettings::DISABLED_NOTE the first time a learning is not
@@ -84,10 +122,22 @@ module AIA
         notify.call(@scope.note) if @scope.note
         count = stored.size
         notify.call("Loaded #{count} #{count == 1 ? 'learning' : 'learnings'} (scope: #{@scope.label})") if count.positive?
+        note_unloaded(notify)
         count
+      end
+
+      # One line when the store keeps more learnings than learnings.max.
+      def note_unloaded(notify)
+        store  = @store
+        extra  = store.unloaded
+        return unless extra.positive?
+
+        notify.call("Note: #{store.location} holds #{extra} more than learnings.max (#{store.max}); the oldest #{extra} " \
+                    'are not loaded, and the next saved learning removes them (naming each).')
       end
     end
 
     reset!
+    self.store_builder = LearningSettings.method(:store_for)
   end
 end
