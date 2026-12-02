@@ -181,7 +181,7 @@ Checkpoints live in memory and disappear when the chat ends, unless the chat is 
 
 ## Saving and resuming conversations
 
-A chat is lost when AIA exits, unless you give it a session name. With `--session NAME`, AIA saves the conversation after every answer and every directive, and the next `--session NAME` picks it up where you left off:
+A chat is lost when AIA exits, unless you give it a session name. With `--session NAME`, AIA saves the conversation after every answer and every directive (so `/compact`, `/restore`, `/learn` and `/forget` are saved too), and the next `--session NAME` picks it up where you left off:
 
 ```bash
 aia --chat --session refactor          # starts the session, or continues it if it exists
@@ -207,7 +207,9 @@ What a session keeps and what it doesn't:
 
 - **The conversation**, including tool calls and their results, for every robot in the crew, plus your [checkpoints](#checkpoints-undo-for-conversations).
 - **Not the system prompt.** The role, skills and `--system-prompt` you start with this time are used, and the saved messages are put back behind them. So you can resume a session with a different role.
-- **A different model gets the text only.** If a robot now runs a different model or provider than when it was saved, only your messages and its text answers are restored, because tool-call formats differ between providers. AIA prints a one-line note when this happens.
+- **A different model gets the text only.** If a robot now runs a different model or provider than when it was saved, only your messages and its text answers are carried over, as `/model` does, because tool-call formats differ between providers. AIA prints a one-line note when this happens.
+- **Your [learnings](#learnings-things-the-robots-should-keep-in-mind) for this session.** Learnings marked `[this session only]` are saved with the session and come back when you resume it; they are still not written to the learnings file. A learning you removed with `/forget` before the session was saved stays forgotten.
+- **Not the robot guards.** `robot:` settings such as `max_tool_rounds` and the budgets come from your config and command line this time, not from the file.
 - **Robots are matched by name.** In an ordinary chat the lead robot is always `Tobor`. Crewmates you added with `/add_recruit` are recruited again with their saved model and role. In a multi-model chat each robot is matched by its model, so a robot whose model is no longer in `--model` is skipped, with a note.
 
 With a prompt ID, the prompt runs first, on top of the restored conversation, and then the chat continues:

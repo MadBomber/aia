@@ -80,6 +80,28 @@ class ChatLoopSessionTest < Minitest::Test
     chat('hello', '/unknown')
   end
 
+  def test_a_directive_that_changes_state_is_saved_without_a_turn
+    @directive_processor.stubs(:directive?).returns(true)
+    @chat_loop.stubs(:process_directive).with { @chief.messages.pop(2) || true }.returns(nil)
+    recorder = mock('recorder')
+    sizes = []
+    recorder.stubs(:save).with { sizes << @chief.messages.size }
+    AIA::SessionRecorder.current = recorder
+
+    chat('hello', '/restore')
+    assert_equal [1, 3, 1], sizes
+  end
+
+  def test_a_directive_that_returns_a_prompt_saves_once_after_the_turn
+    @directive_processor.stubs(:directive?).returns(true)
+    @chat_loop.stubs(:process_directive).returns('included text')
+    recorder = mock('recorder')
+    recorder.expects(:save).twice
+    AIA::SessionRecorder.current = recorder
+
+    chat('/include notes.md')
+  end
+
   def test_a_failed_save_does_not_end_the_chat
     recorder = AIA::SessionRecorder.new(name: 'work', store: AIA::SessionStore.new(dir: '/unused'),
                                         checkpoints: -> {}, warn_io: StringIO.new)

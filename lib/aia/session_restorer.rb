@@ -9,17 +9,32 @@
 # Robot#replace_messages. Robots are matched by the name the crew
 # knows them by (see robots_of). A saved robot that now
 # runs a different model or provider gets only its user/assistant text
-# turns, because tool-call formats differ between providers. Crewmates added
-# with /add_recruit are recruited again through Crew.recruit with their saved
-# model and role.
+# turns, carried over the way HistoryTransfer.carry_turns does after a
+# /model switch, because tool-call formats differ between providers.
+# Crewmates added with /add_recruit are recruited again through Crew.recruit
+# with their saved model and role. Each robot is taught its session-only
+# learnings again, quietly (they are not written to the LearningStore). The
+# robot guards (robot: settings) are never read from the file: the fresh
+# robots were built from the current config.
 
 require_relative 'session_serializer'
+require_relative 'session_checkpoints'
+require_relative 'history_transfer'
+require_relative 'learning_replay'
+require_relative 'errors'
+require_relative 'compaction_summarizer'
 
 module AIA
   module SessionRestorer
     # +restored+ is the number of messages put back; +notes+ are one-line
     # remarks for the user (model changes, robots that could not be matched).
     Result = Data.define(:restored, :notes)
+
+    # Robots aia builds for one job and never makes session members: the
+    # /compact summarizer and the --decompose probe (PromptDecomposer, loaded
+    # only when used). They live outside the client, as do the --verify
+    # networks; this keeps one from being saved should it ever join it.
+    THROWAWAY_NAMES = [CompactionSummarizer::NAME, 'decompose-probe'].freeze
 
     module_function
 
@@ -31,9 +46,8 @@ module AIA
     # @param runnable [RobotLab::Robot, RobotLab::Network]
     # @return [Hash{String => RobotLab::Robot}]
     def robots_of(runnable)
-      return runnable.robots.transform_keys(&:to_s) if network?(runnable)
-
-      { runnable.name.to_s => runnable }
+      members = network?(runnable) ? runnable.robots.transform_keys(&:to_s) : { runnable.name.to_s => runnable }
+      members.except(*THROWAWAY_NAMES)
     end
 
     # The names of the robots the runnable was built with. A crewmate added
@@ -71,10 +85,22 @@ module AIA
     # @return [Integer] messages restored
     def restore_robot(robot, entry, notes)
       text_only = model_changed?(entry, robot)
-      notes << model_note(robot, entry) if text_only
-      messages = SessionSerializer.messages_from_a(entry['messages'], text_only: text_only)
-      robot.replace_messages(SessionSerializer.system_messages(robot) + messages)
+      messages  = SessionSerializer.messages_from_a(entry['messages'], text_only: text_only)
+      if text_only
+        HistoryTransfer.carry_turns(robot, messages)
+        notes << model_note(robot, entry, messages.size)
+      else
+        robot.replace_messages(SessionSerializer.system_messages(robot) + messages)
+      end
+      teach_learnings(robot, entry['learnings'])
       messages.size
+    end
+
+    # Teach +robot+ the saved session-only learnings it does not have yet,
+    # without writing them to the LearningStore.
+    def teach_learnings(robot, saved)
+      known = robot.respond_to?(:learnings) ? Array(robot.learnings) : []
+      LearningReplay.teach([robot], Array(saved) - known)
     end
 
     # Whether +robot+ runs a different model, or a different provider when
@@ -90,9 +116,9 @@ module AIA
     end
 
     # @return [String]
-    def model_note(robot, entry)
+    def model_note(robot, entry, count)
       "Note: #{robot.name} was saved on #{entry['model']} and now runs #{robot.model}; " \
-        "restored its text turns only (tool calls left out)."
+        "carried the #{count} earlier messages over as text (tool calls left out)."
     end
 
     # Recruit a saved crewmate again, or note why its messages were skipped.
@@ -111,24 +137,31 @@ module AIA
       nil
     end
 
-    # Load the saved /checkpoint entries into ContextDirectives.
+    # Load the saved /checkpoint entries into ContextDirectives, in saved
+    # order with sequence numbers 1..n.
     #
     # @param directives [AIA::ContextDirectives, nil]
     # @param data [Hash] a loaded session
     # @param runnable [RobotLab::Robot, RobotLab::Network]
-    # :reek:FeatureEnvy -- fills the directive's three checkpoint fields from the session
+    # :reek:FeatureEnvy -- fills the directive's checkpoint fields from the session
     def restore_checkpoints(directives, data, runnable)
       return unless directives
 
-      robots  = robots_of(runnable)
+      directives.checkpoint_store = saved_checkpoints(data, robots_of(runnable))
+      order = directives.names_in_saved_order
+      directives.checkpoint_store     = SessionCheckpoints.renumber(directives.checkpoint_store, order)
+      directives.checkpoint_sequence  = order.size
+      directives.checkpoint_counter   = data['checkpoint_counter'].to_i
+      directives.last_checkpoint_name = order.include?(data['last_checkpoint']) ? data['last_checkpoint'] : nil
+    end
+
+    # The session's checkpoints rebuilt for +robots+.
+    #
+    # @return [Hash{String => Hash}]
+    def saved_checkpoints(data, robots)
       entries = Hash(data['robots'])
       changed = ->(name) { entries.key?(name) && model_changed?(entries[name], robots[name]) }
-      store   = SessionSerializer.checkpoints_from_h(data['checkpoints'], robots, changed)
-      last    = data['last_checkpoint']
-
-      directives.checkpoint_store     = store
-      directives.checkpoint_counter   = data['checkpoint_counter'].to_i
-      directives.last_checkpoint_name = store.key?(last) ? last : nil
+      SessionCheckpoints.from_h(data['checkpoints'], robots, changed)
     end
   end
 end

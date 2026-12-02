@@ -102,7 +102,7 @@ A session saves a chat so you can continue it later. See [Saving and resuming co
 
 ### `--session NAME`
 
-Save the chat as session NAME, in `sessions.dir` (default `~/.config/aia/sessions/NAME.json`). If the session exists, its conversation and checkpoints are restored first. The conversation is saved after every answer and directive. Needs `--chat`. A name may use letters, digits, `.`, `_` and `-`, must start with a letter or digit, and is at most 64 characters.
+Save the chat as session NAME, in `sessions.dir` (default `~/.config/aia/sessions/NAME.json`). If the session exists, its conversation, checkpoints and session-only learnings are restored first; the `robot:` guards (`--max-tool-rounds`, `--token-budget`, ...) come from this command line and config, not the file. Notes about the resume go to stderr. The conversation is saved after every answer and directive. Needs `--chat`. A name may use letters, digits, `.`, `_` and `-`, must start with a letter or digit, and is at most 64 characters.
 
 | Default | Config key | Env |
 |---|---|---|

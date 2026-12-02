@@ -123,40 +123,22 @@ class SessionSerializerTest < Minitest::Test
     assert_equal 'You review code.', recruit['system_prompt']
   end
 
-  def checkpoint_store
-    sys = RubyLLM::Message.new(role: :system, content: 'old system')
-    { '1' => { messages: { 'Tobor' => [sys, *tool_conversation] }, position: 5,
-               created_at: Time.utc(2026, 12, 1, 9), topic_preview: 'list the files' } }
+  def test_messages_from_a_strips_the_learnings_block
+    hashes = [{ 'role' => 'user', 'content' => "#{AIA::LearningsBlock::HEADER}- Use metric.\n\nHow far is Lyon?" },
+              { 'role' => 'assistant', 'content' => 'About 460 km.' }]
+    assert_equal ['How far is Lyon?', 'About 460 km.'], S.messages_from_a(hashes).map(&:content)
+    assert_equal ['How far is Lyon?', 'About 460 km.'], S.messages_from_a(hashes, text_only: true).map(&:content)
   end
 
-  def test_checkpoints_to_h
-    saved = S.checkpoints_to_h(checkpoint_store)
-    entry = saved['1']
-    assert_equal 5, entry['position']
-    assert_equal '2026-12-01T09:00:00Z', entry['created_at']
-    assert_equal 'list the files', entry['topic_preview']
-    assert_equal 4, entry['messages']['Tobor'].size
-  end
-
-  def test_checkpoints_from_h_puts_current_system_prompt_first
-    robot = build_robot(system_prompt: 'new system')
-    store = S.checkpoints_from_h(S.checkpoints_to_h(checkpoint_store), { 'Tobor' => robot }, ->(_) { false })
-    messages = store['1'][:messages]['Tobor']
-    assert_equal 'new system', messages.first.content
-    assert_equal %i[system user assistant tool assistant], messages.map(&:role)
-    assert_equal 5, store['1'][:position]
-    assert_equal Time.utc(2026, 12, 1, 9), store['1'][:created_at]
-  end
-
-  def test_checkpoints_from_h_text_only_recounts_position
+  def test_robot_entry_keeps_only_session_learnings
     robot = build_robot
-    store = S.checkpoints_from_h(S.checkpoints_to_h(checkpoint_store), { 'Tobor' => robot }, ->(_) { true })
-    assert_equal 3, store['1'][:position]
+    AIA::LearningRecorder.quietly { %w[stored-one session-one].each { robot.learn(it) } }
+    assert_equal ['session-one'], S.robot_entry(robot, stored: ['stored-one'])['learnings']
+    assert_equal %w[stored-one session-one], S.robot_entry(robot)['learnings']
   end
 
-  def test_checkpoints_from_h_drops_checkpoints_without_a_matching_robot
-    store = S.checkpoints_from_h(S.checkpoints_to_h(checkpoint_store), {}, ->(_) { false })
-    assert_empty store
+  def test_session_learnings_for_a_robot_without_learnings
+    assert_empty S.session_learnings(Object.new, [])
   end
 
   def test_parse_time

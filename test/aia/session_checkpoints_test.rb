@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+# test/aia/session_checkpoints_test.rb
+
+require_relative '../test_helper'
+require_relative 'support/session_doubles'
+
+class SessionCheckpointsTest < Minitest::Test
+  include SessionDoubles
+
+  C = AIA::SessionCheckpoints
+
+  def store
+    sys = RubyLLM::Message.new(role: :system, content: 'old system')
+    { '1' => { messages: { 'Tobor' => [sys, *tool_conversation] }, position: 5, sequence: 2,
+               created_at: Time.utc(2026, 12, 1, 9), topic_preview: 'list the files' },
+      'pre-compact' => { messages: { 'Tobor' => [sys, tool_conversation.first] }, position: 2, sequence: 1,
+                         created_at: Time.utc(2026, 12, 1, 8), topic_preview: 'list the files' } }
+  end
+
+  def test_to_h
+    entry = C.to_h(store)['1']
+    assert_equal 5, entry['position']
+    assert_equal 2, entry['sequence']
+    assert_equal '2026-12-01T09:00:00Z', entry['created_at']
+    assert_equal 'list the files', entry['topic_preview']
+    assert_equal 4, entry['messages']['Tobor'].size
+  end
+
+  def test_from_h_puts_current_system_prompt_first_and_keeps_sequence
+    robot = build_robot(system_prompt: 'new system')
+    restored = C.from_h(C.to_h(store), { 'Tobor' => robot }, ->(_) { false })
+    messages = restored['1'][:messages]['Tobor']
+    assert_equal 'new system', messages.first.content
+    assert_equal %i[system user assistant tool assistant], messages.map(&:role)
+    assert_equal 5, restored['1'][:position]
+    assert_equal 2, restored['1'][:sequence]
+    assert_equal Time.utc(2026, 12, 1, 9), restored['1'][:created_at]
+  end
+
+  def test_pre_compact_round_trips
+    restored = C.from_h(C.to_h(store), { 'Tobor' => build_robot }, ->(_) { false })
+    assert_equal 1, restored['pre-compact'][:sequence]
+    assert_equal 2, restored['pre-compact'][:position]
+  end
+
+  def test_from_h_text_only_recounts_position
+    restored = C.from_h(C.to_h(store), { 'Tobor' => build_robot }, ->(_) { true })
+    assert_equal 3, restored['1'][:position]
+  end
+
+  def test_from_h_drops_checkpoints_without_a_matching_robot
+    assert_empty C.from_h(C.to_h(store), {}, ->(_) { false })
+  end
+
+  def test_from_h_leaves_a_missing_sequence_nil
+    saved = C.to_h(store)
+    saved['1'].delete('sequence')
+    assert_nil C.from_h(saved, { 'Tobor' => build_robot }, ->(_) { false })['1'][:sequence]
+  end
+
+  def test_renumber_orders_and_numbers_from_one
+    renumbered = C.renumber({ 'a' => { sequence: 7 }, 'b' => { sequence: nil } }, %w[b a])
+    assert_equal %w[b a], renumbered.keys
+    assert_equal([1, 2], renumbered.values.map { it[:sequence] })
+  end
+end

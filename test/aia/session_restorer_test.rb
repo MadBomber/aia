@@ -80,6 +80,35 @@ class SessionRestorerTest < Minitest::Test
     assert_equal %i[system user assistant], chief.messages.map(&:role)
     assert_equal 1, result.notes.size
     assert_includes result.notes.first, 'saved on claude-sonnet-4 and now runs gpt-4o'
+    assert_includes result.notes.first, 'carried the 2 earlier messages over as text'
+  end
+
+  def test_restore_strips_the_saved_learnings_block
+    block = "#{AIA::LearningsBlock::HEADER}- Forgotten rule.\n\n"
+    saved = [{ 'role' => 'user', 'content' => "#{block}hi" }, { 'role' => 'assistant', 'content' => 'hello' }]
+    chief = build_robot
+    R.restore(chief, saved_session('Tobor' => entry(messages: saved)))
+    assert_equal 'hi', chief.messages[1].content
+  end
+
+  def test_restore_teaches_session_learnings_quietly_without_duplicates
+    chief = build_robot
+    AIA::LearningRecorder.quietly { chief.learn('stored rule') }
+    AIA::LearningRecorder.expects(:on_learn).never
+    R.restore(chief, saved_session('Tobor' => entry.merge('learnings' => ['session rule', 'stored rule'])))
+    assert_equal ['stored rule', 'session rule'], chief.learnings
+  end
+
+  def test_restore_leaves_the_current_guards_alone
+    chief = build_robot
+    config = chief.config.to_h
+    R.restore(chief, saved_session('Tobor' => entry.merge('robot' => { 'max_tool_rounds' => 1 })))
+    assert_equal config, chief.config.to_h
+  end
+
+  def test_robots_of_leaves_out_throwaway_robots
+    crew = build_crew(build_robot, build_robot(name: AIA::CompactionSummarizer::NAME))
+    assert_equal ['Tobor'], R.robots_of(crew).keys
   end
 
   def test_model_changed_compares_provider_only_when_both_known
@@ -136,7 +165,7 @@ class SessionRestorerTest < Minitest::Test
                         created_at: Time.now, topic_preview: 'list the files' } }
     {
       'robots' => { 'Tobor' => entry(model: model) },
-      'checkpoints' => S.checkpoints_to_h(store),
+      'checkpoints' => AIA::SessionCheckpoints.to_h(store),
       'checkpoint_counter' => 3,
       'last_checkpoint' => 'cp'
     }
@@ -151,6 +180,31 @@ class SessionRestorerTest < Minitest::Test
     assert_equal 5, directives.checkpoint_store['cp'][:position]
     assert_equal 3, directives.checkpoint_counter
     assert_equal 'cp', directives.last_checkpoint_name
+  end
+
+  def test_restore_checkpoints_renumbers_in_saved_order
+    directives = AIA::ContextDirectives.new
+    data = checkpoints_data
+    first = data['checkpoints']['cp']
+    data['checkpoints'] = { 'later' => first.merge('sequence' => 9), 'pre-compact' => first.merge('sequence' => 4),
+                            'cp' => first.merge('sequence' => nil) }
+    R.restore_checkpoints(directives, data, build_robot)
+
+    assert_equal %w[cp pre-compact later], directives.names_in_saved_order
+    assert_equal([1, 2, 3], directives.checkpoint_store.values.map { it[:sequence] })
+    assert_equal 3, directives.checkpoint_sequence
+  end
+
+  def test_a_checkpoint_made_after_resume_comes_last
+    directives = AIA::ContextDirectives.new
+    robot = build_robot
+    R.restore_checkpoints(directives, checkpoints_data, robot)
+    AIA.stubs(:client).returns(robot)
+    $stdout.stubs(:puts)
+    directives.checkpoint(['next'])
+    assert_equal %w[cp next], directives.names_in_saved_order
+  ensure
+    AIA.unstub(:client)
   end
 
   def test_restore_checkpoints_after_model_change_keeps_text_only

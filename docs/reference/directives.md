@@ -126,7 +126,7 @@ Lists models with their provider, input price per million tokens, context window
 /checkpoint [NAME]
 ```
 
-Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. The name `pre-compact` is reserved for the checkpoint [`/compact`](#compact) saves. Checkpoints last only for the current chat, unless the chat is saved as a [session](#session): then they are saved with it and come back when you resume it.
+Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. The name `pre-compact` is reserved for the checkpoint [`/compact`](#compact) saves. Checkpoints last only for the current chat, unless the chat is saved as a [session](#session): then they are saved with it, `pre-compact` included, and come back in the same order when you resume it.
 
 ```text
 /checkpoint before_refactor
@@ -405,7 +405,7 @@ Learned by Tobor and critic: "Answer in metric units." -- saved.
 
 **Use in:** Chat · **Chat output:** Shown
 
-Lists the learnings, numbered for [`/forget`](#forget). When more than one robot holds learnings, they are listed per robot, and a learning keeps the same number under each robot. Each is marked `[saved]` or `[this session only]`, and the last line says where they are saved.
+Lists the learnings, numbered for [`/forget`](#forget). When more than one robot holds learnings, they are listed per robot, and a learning keeps the same number under each robot. Each is marked `[saved]` or `[this session only]`, and the last line says where they are saved. In a chat saved as a [session](#session), the `[this session only]` learnings are saved with the session and come back when you resume it.
 
 ```text
 /learnings

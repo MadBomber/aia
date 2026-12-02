@@ -71,6 +71,20 @@ class SessionRecorderTest < Minitest::Test
     end
   end
 
+  def test_resume_notes_go_to_stderr_only
+    with_tmpdir do |dir|
+      recorder_in(dir).save(converse(build_robot(model: 'gpt-4o')))
+      presenter = AIA::UIPresenter.new
+      out, err = capture_io do
+        AIA::SessionRecorder.activate(config_for(dir, name: 'work'), client: build_robot, presenter: presenter)
+      end
+
+      assert_empty out
+      assert_includes err, "Resumed session 'work'"
+      assert_includes err, 'carried the'
+    end
+  end
+
   def test_activate_raises_one_line_error_for_a_corrupt_file
     with_tmpdir do |dir|
       File.write(File.join(dir, 'work.json'), 'garbage')
@@ -154,6 +168,64 @@ class SessionRecorderTest < Minitest::Test
     snapshot = recorder.snapshot(build_robot)
     assert_equal({}, snapshot['checkpoints'])
     assert_equal 0, snapshot['checkpoint_counter']
+  end
+
+  def test_snapshot_keeps_session_learnings_but_not_stored_ones
+    robot = build_robot
+    AIA::LearningRecorder.quietly { %w[kept-in-store session-only].each { robot.learn(it) } }
+    AIA::Learnings.stubs(:stored).returns(['kept-in-store'])
+    assert_equal ['session-only'], recorder_in('/unused').snapshot(robot)['robots']['Tobor']['learnings']
+  end
+
+  def test_session_learnings_round_trip_without_the_store_or_a_doubled_block
+    with_tmpdir do |dir|
+      old = build_robot
+      AIA::LearningRecorder.quietly { old.learn('Answer in metric units.') }
+      old.messages << RubyLLM::Message.new(role: :user, content: "#{AIA::LearningsBlock::HEADER}- Answer in metric units.\n\nHow far?")
+      old.messages << RubyLLM::Message.new(role: :assistant, content: '460 km')
+      recorder_in(dir).save(old)
+
+      AIA::LearningRecorder.expects(:on_learn).never
+      fresh = build_robot
+      recorder_in(dir).resume(fresh, AIA::SessionStore.new(dir: dir).load('work'))
+
+      assert_equal ['Answer in metric units.'], fresh.learnings
+      assert_equal 'How far?', fresh.messages[1].content
+    end
+  end
+
+  def test_a_forgotten_learning_does_not_come_back_on_resume
+    with_tmpdir do |dir|
+      old = build_robot
+      old.messages << RubyLLM::Message.new(role: :user, content: "#{AIA::LearningsBlock::HEADER}- Forgotten.\n\nhi")
+      recorder_in(dir).save(old)
+
+      fresh = build_robot
+      recorder_in(dir).resume(fresh, AIA::SessionStore.new(dir: dir).load('work'))
+
+      assert_empty fresh.learnings
+      refute_includes fresh.messages.map(&:content).join, 'Forgotten'
+    end
+  end
+
+  def test_checkpoint_order_and_pre_compact_round_trip
+    with_tmpdir do |dir|
+      robot = converse(build_robot)
+      AIA.stubs(:client).returns(robot)
+      $stdout.stubs(:puts)
+      @directives.checkpoint(['first'])
+      @directives.save_checkpoint(AIA::ContextCompactor::CHECKPOINT, { 'Tobor' => robot.chat })
+      @directives.checkpoint(['second'])
+      recorder_in(dir).save(robot)
+
+      @directives = AIA::ContextDirectives.new
+      recorder_in(dir).resume(robot, AIA::SessionStore.new(dir: dir).load('work'))
+
+      assert_equal ['first', AIA::ContextCompactor::CHECKPOINT, 'second'], @directives.names_in_saved_order
+      assert_equal 'first', @directives.find_previous_checkpoint
+    ensure
+      AIA.unstub(:client)
+    end
   end
 
   def test_saving_twice_updates_the_same_file

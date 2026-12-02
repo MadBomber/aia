@@ -90,7 +90,6 @@ module AIA
         break if should_exit_chat?(follow_up_prompt)
 
         process_input(follow_up_prompt)
-        persist_session
       end
     end
 
@@ -98,20 +97,26 @@ module AIA
     # Settings a directive changed (/config robot.*, /temperature ...) are
     # applied straight away, and any robot guard that stopped a robot while
     # a directive ran (e.g. /model summarizing the conversation) is reported
-    # now rather than after the next turn.
+    # now rather than after the next turn. With a saved session active, the
+    # session is saved once per input: after the turn, or here when there is
+    # no turn (a directive such as /compact, /restore, /clear, /checkpoint,
+    # /model, /learn or /forget changes what a resumed session holds).
     def process_input(input)
       log_user_input(input)
       processed_prompt = resolve_input(input)
       sync_robot_settings
       report_guard_notices
-      run_turn(processed_prompt) if processed_prompt
+      processed_prompt ? run_turn(processed_prompt) : persist_session
     end
 
     # Route one prompt (special mode, @mention, or a plain turn), then report
-    # any robot guard that stopped a robot along the way.
+    # any robot guard that stopped a robot along the way, and save the
+    # session (the turn may also have had a tool loop repaired or the
+    # conversation auto-compacted).
     def run_turn(processed_prompt)
       execute_and_present(processed_prompt, @robot) unless special_routing_handled?(processed_prompt, @robot)
       report_guard_notices
+      persist_session
     end
 
     # Show what GuardMonitor recorded during the turn: a tool-call limit or a

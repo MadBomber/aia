@@ -15,6 +15,8 @@ require 'time'
 require_relative 'session_store'
 require_relative 'session_serializer'
 require_relative 'session_restorer'
+require_relative 'session_checkpoints'
+require_relative 'learnings'
 require_relative 'history_transfer'
 require_relative 'version'
 
@@ -133,7 +135,7 @@ module AIA
     def robot_entries(runnable)
       roster = SessionRestorer.roster_names(runnable)
       SessionRestorer.robots_of(runnable).to_h do |robot_name, robot|
-        [robot_name, SessionSerializer.robot_entry(robot, recruit: !roster.include?(robot_name))]
+        [robot_name, SessionSerializer.robot_entry(robot, recruit: !roster.include?(robot_name), stored: Learnings.stored)]
       end
     end
 
@@ -142,7 +144,7 @@ module AIA
       return { 'checkpoints' => {}, 'checkpoint_counter' => 0, 'last_checkpoint' => nil } unless directives
 
       {
-        'checkpoints'        => SessionSerializer.checkpoints_to_h(directives.checkpoint_store),
+        'checkpoints'        => SessionCheckpoints.to_h(directives.checkpoint_store),
         'checkpoint_counter' => directives.checkpoint_counter.to_i,
         'last_checkpoint'    => directives.last_checkpoint_name
       }
