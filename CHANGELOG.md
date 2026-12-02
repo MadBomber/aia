@@ -68,6 +68,7 @@ Mostly bug fixes. Highlights: `--tokens`, `--cost` and `/cost` report real numbe
 
 - **The test suite no longer warns about a redefined `AIA.config`.** `test/aia/utility_test.rb` swapped `AIA.config` with `define_singleton_method` and restored it the same way, so `ruby -w` printed two "method redefined" warnings. It now uses a mocha stub, which mocha removes after the test. Fixes #192.
 - **`--tools` files load once.** `ConfigValidator#require_tool_files` and `ToolLoader#load_tools` each required every `--tools` file, so a file that failed to load ran twice and printed its warning twice. The loop now lives only in `ToolLoader#require_tool_files`, which the validator calls, and each path is attempted once. Fixes #191.
+- **`/restore` keeps thinking signatures.** `/checkpoint` copied each message field by field and left out the thinking text and signature, the provider call id, the finish reason and the raw reasoning and content blocks, so after `/restore` a provider that needs the signed reasoning of an earlier turn (Anthropic extended thinking with tool use) could reject the next request. Checkpoints now copy messages through ruby_llm's `Message#to_h`, which keeps them all.
 
 ### Changed
 

@@ -11,7 +11,7 @@ module AIA
   class ContextDirectives < Directive
     state_setting! :clear, :checkpoint, :ckp, :cp, :restore, :review, :context, :compact, :search, :find
 
-    attr_accessor :checkpoint_store, :checkpoint_counter, :last_checkpoint_name
+    attr_accessor :checkpoint_store, :checkpoint_counter, :checkpoint_sequence, :last_checkpoint_name
 
     def initialize
       super
@@ -319,24 +319,13 @@ module AIA
       robots.transform_values(&:chat)
     end
 
+    # A copy of +msg+ built from its #to_h, which ruby_llm 2.x round-trips:
+    # tool calls, the tool-result id, thinking text and signature, token
+    # counts, finish reason and the provider's raw reasoning and content
+    # blocks all survive, so a provider that needs the signed reasoning of
+    # an earlier turn (Anthropic extended thinking) accepts a /restore.
     def deep_copy_message(msg)
-      attrs = {
-        role: msg.role,
-        content: msg.content,
-        tool_calls: msg.tool_calls&.transform_values { |tc| tc.dup rescue tc },
-        tool_call_id: msg.tool_call_id
-      }
-
-      if msg.respond_to?(:tokens) # ruby_llm >= 2.0 moved token counts into #tokens
-        attrs[:tokens] = msg.tokens
-        attrs[:model]  = msg.model
-      else # ruby_llm 1.x exposes them directly on the message
-        attrs[:input_tokens]  = msg.input_tokens
-        attrs[:output_tokens] = msg.output_tokens
-        attrs[:model_id]      = msg.model_id
-      end
-
-      RubyLLM::Message.new(**attrs)
+      RubyLLM::Message.new(msg.to_h)
     end
 
     def format_message_content(msg)
