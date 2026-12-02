@@ -127,6 +127,21 @@ class SessionRecorderTest < Minitest::Test
     end
   end
 
+  def test_a_resumed_session_names_the_files_it_had_indexed
+    with_tmpdir do |dir|
+      AIA::DocumentIndex.instance_variable_set(:@sources, { '/docs/a.md' => ['/docs/a.md#1'] })
+      recorder_in(dir).save(converse(build_robot))
+      AIA::DocumentIndex.reset!
+
+      recorder, data = AIA::SessionRecorder.prepare('work', AIA::SessionStore.new(dir: dir))
+
+      assert_equal ['/docs/a.md'], data['indexed_files']
+      assert recorder.start(build_robot, data).end_with?('/index its 1 file again to /recall from them: /docs/a.md')
+    end
+  ensure
+    AIA::DocumentIndex.reset!
+  end
+
   # --- save / snapshot ---
 
   def test_save_writes_the_session_document

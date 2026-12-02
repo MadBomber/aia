@@ -269,4 +269,22 @@ class DocumentIndexTest < Minitest::Test
     assert_equal 'x/a.md', AIA::DocumentReport.shown('/w/x/a.md', '/w')
     assert_equal '/v/a.md', AIA::DocumentReport.shown('/v/a.md', '/w')
   end
+
+  def test_a_saved_session_records_only_the_indexed_paths
+    assert_empty AIA::DocumentIndex.session_fields
+
+    AIA::DocumentIndex.index([write('a.md', 'Redis is configured with REDIS_URL.')])
+
+    assert_equal({ 'indexed_files' => [File.join(@dir, 'a.md')] }, AIA::DocumentIndex.session_fields)
+  end
+
+  def test_resuming_says_which_files_to_index_again
+    assert_nil AIA::DocumentIndex.resume_note({})
+    assert_nil AIA::DocumentIndex.resume_note({ 'indexed_files' => 'not a list' })
+    assert_equal 'Note: the document index is not saved with the session; /index its 1 file again to /recall from them: /a.md',
+                 AIA::DocumentIndex.resume_note({ 'indexed_files' => ['/a.md', 7] })
+
+    many = (1..7).map { "/f#{it}.md" }
+    assert AIA::DocumentIndex.resume_note({ 'indexed_files' => many }).end_with?('/f5.md and 2 more')
+  end
 end

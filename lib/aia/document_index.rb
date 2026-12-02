@@ -16,6 +16,10 @@
 # first /index or /recall says which, in one line.
 #
 # Without the gem, /index and /recall say in one line how to install it.
+#
+# A saved session (--session) records only which files were indexed, under
+# "indexed_files" (a key older aia versions ignore), so that resuming it can
+# say in one line that they must be indexed again.
 
 require_relative 'extensions'
 require_relative 'document_sources'
@@ -24,6 +28,7 @@ require_relative 'narration'
 module AIA
   module DocumentIndex
     SETTING = '/index and /recall'
+    SESSION_KEY = 'indexed_files'
     OUTCOME = 'The document index is not available.'
 
     # One passage /recall found.
@@ -100,6 +105,37 @@ module AIA
         return [] if @sources.empty?
 
         store.search(query, limit: limit).map { hit(it) }
+      end
+
+      # What a saved session records of the index: the indexed paths, or
+      # nothing when the index is empty.
+      #
+      # @return [Hash]
+      def session_fields
+        @sources.empty? ? {} : { SESSION_KEY => @sources.keys }
+      end
+
+      # The line that says a resumed session's indexed files are not in the
+      # index, or nil when it had none.
+      #
+      # @param data [Hash] the saved session
+      # @return [String, nil]
+      def resume_note(data)
+        saved = data[SESSION_KEY]
+        paths = saved.is_a?(Array) ? saved.grep(String) : []
+        return nil if paths.empty?
+
+        "Note: the document index is not saved with the session; /index its #{paths.size} " \
+          "#{paths.size == 1 ? 'file' : 'files'} again to /recall from them: #{listed(paths)}"
+      end
+
+      # The first five of +paths+, and how many more.
+      #
+      # @param paths [Array<String>]
+      # @return [String]
+      def listed(paths)
+        more = paths.size - 5
+        [*paths.first(5), ("and #{more} more" if more.positive?)].compact.join(' ')
       end
 
       # The one line that says how passages are embedded.
