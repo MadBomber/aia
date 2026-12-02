@@ -136,6 +136,34 @@ class DurableMemoryTest < Minitest::Test
     assert_equal 1, recruit.hooks.registrations.size
   end
 
+  def test_a_resumed_crewmate_gets_them_like_a_fresh_recruit
+    turn_on!
+    AIA.client = AIA::RobotFactory.build(@config)
+    saved = { 'model' => 'gpt-4o-mini', 'recruit' => true, 'messages' => [] }
+
+    AIA::SessionRestorer.restore(AIA.client, { 'robots' => { 'Ada' => saved } })
+    ada = AIA.client.crew.find { it.name == 'Ada' }
+
+    assert_equal [DurableFixtures::RecallKnowledge, DurableFixtures::RecordKnowledge], tool_classes(ada)
+    assert(ada.local_tools.all? { it.robot.equal?(ada) })
+    assert_equal 1, ada.hooks.registrations.size
+  end
+
+  def test_forget_rebuilds_the_chief_and_recruits_with_them
+    turn_on!
+    AIA.client = AIA::RobotFactory.build(@config)
+    AIA::Crew.recruit(name: 'helper')
+
+    fresh = AIA::LearningRefresh.new.call(@config, AIA.client, forget: []).client
+
+    fresh.crew.each do |robot|
+      assert_equal [DurableFixtures::RecallKnowledge, DurableFixtures::RecordKnowledge], tool_classes(robot), robot.name
+      assert(robot.local_tools.all? { it.robot.equal?(robot) })
+      assert_equal 1, robot.hooks.registrations.size
+    end
+    assert_includes fresh.crew.map(&:name), 'helper'
+  end
+
   def test_a_rebuild_keeps_them_and_attaching_twice_registers_once
     turn_on!
     AIA.client = AIA::RobotFactory.build(@config)
