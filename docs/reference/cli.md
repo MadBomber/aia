@@ -96,6 +96,50 @@ aia --chat --no-auto-tool-filter --tools ~/my_tools
 
 ---
 
+## Session Options
+
+A session saves a chat so you can continue it later. See [Saving and resuming conversations](../everyday/chat.md#saving-and-resuming-conversations).
+
+### `--session NAME`
+
+Save the chat as session NAME, in `sessions.dir` (default `~/.config/aia/sessions/NAME.json`). If the session exists, its conversation and checkpoints are restored first. The conversation is saved after every answer and directive. Needs `--chat`. A name may use letters, digits, `.`, `_` and `-`, must start with a letter or digit, and is at most 64 characters.
+
+| Default | Config key | Env |
+|---|---|---|
+| none | - | - |
+
+```bash
+aia --chat --session refactor
+aia --chat --session refactor code_review lib/order.rb   # the prompt runs on top of the restored chat
+```
+
+```console
+$ aia --session refactor
+--session and --resume continue a chat; add --chat
+```
+
+### `--resume`
+
+Continue the most recently saved session. Needs `--chat`. Stops with `No saved session to resume in DIR` when there is none.
+
+| Default | Config key | Env |
+|---|---|---|
+| off | - | - |
+
+```bash
+aia --chat --resume
+```
+
+### `--list-sessions`
+
+List the saved sessions, newest first, with when each was last saved, its message count and its model(s), and exit. A file aia cannot read is listed as `(unreadable: REASON)`.
+
+```bash
+aia --list-sessions
+```
+
+---
+
 ## Model Options
 
 ### `--available-models [QUERY]`

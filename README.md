@@ -306,6 +306,9 @@ aia --fuzzy
 | Option | Description | Example |
 |--------|-------------|---------|
 | `--chat` | Start interactive chat session | `aia --chat` |
+| `--session NAME` | Save the chat as session NAME and continue it next time (needs `--chat`) | `aia --chat --session refactor` |
+| `--resume` | Continue the most recently saved chat session (needs `--chat`) | `aia --chat --resume` |
+| `--list-sessions` | List saved chat sessions and exit | `aia --list-sessions` |
 | `--model MODEL` | Specify AI model(s) to use. Supports `MODEL[=ROLE]` syntax. A bare provider name (`claude_code`) means that provider's default model | `aia --model gpt-4o-mini,gpt-3.5-turbo` or `aia --model gpt-4o=architect,claude=security` |
 | `--provider SLUG` | Provider for models named without a `provider/` prefix. Also re-points models from `AIA_MODEL` or the config file at this provider, keeping their names. Scopes `--list-models` | `aia --provider ollama -m llama3.2` |
 | `--consensus` | Enable consensus mode for multi-model | `aia --consensus` |
@@ -466,6 +469,7 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | `output.append` | `-a`, `--[no-]append` | `false` | `AIA_OUTPUT__APPEND` |
 | `output.history_file` | `--history-file` | `~/.prompts/_prompts.log` | `AIA_OUTPUT__HISTORY_FILE` |
 | `paths.aia_dir` | | `~/.config/aia` | `AIA_PATHS__AIA_DIR` |
+| `sessions.dir` | | `~` (`<paths.aia_dir>/sessions`) | `AIA_SESSIONS__DIR` |
 | | `-c`, `--config-file` | | |
 
 **Audio & Image:**
@@ -514,6 +518,7 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | `--completion SHELL` | Generate shell completion script (bash/zsh/fish) and exit |
 | `--available-models [QUERY]` | List available models and exit |
 | `--list-roles` | List available role files and exit |
+| `--list-sessions` | List saved chat sessions and exit |
 | `--list-tools` | List available tools and exit |
 | `--version` | Show version and exit |
 | `-h`, `--help` | Show help and exit |
@@ -583,6 +588,8 @@ Prompt sequencing is not driven by chat directives. Chain prompts with the
 | `/clear` | | Clear conversation history and checkpoints | `/clear` |
 | `/compact` | | Drop or condense less relevant turns; `--summary` replaces the conversation with one summary | `/compact --summary` |
 | `/search` | `/find` | Find earlier messages matching a query | `/search retry backoff` |
+| `/session` | | Show the saved session: file, message counts, checkpoints, last save | `/session` |
+| `/new` | | Start a fresh conversation saved as a new session | `/new parser-rewrite` |
 
 #### Learnings
 
@@ -703,6 +710,7 @@ Checkpoints: ruby_basics, oop_concepts
 - **Clean slate**: `/clear` removes all context and checkpoints
 - **Compaction**: `/compact` shrinks a long conversation (`--summary` replaces it with one summary); it saves a `pre-compact` checkpoint first, so `/restore pre-compact` undoes it
 - **Search**: `/search QUERY` lists the earlier messages that best match a query
+- **Saved with the session**: in a chat started with `--session NAME`, checkpoints are saved with the conversation and come back when you resume it
 
 #### Custom Directive Examples
 

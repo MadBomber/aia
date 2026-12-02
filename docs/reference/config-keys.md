@@ -136,6 +136,12 @@ Turning image generation on is a flag: `flags.paint` (`--paint`). See [Images & 
 |---|---|---|---|---|
 | `tool_filter.timeout_s` | number | `10` | `AIA_TOOL_FILTER__TIMEOUT_S` | Seconds the chat tool filter may take per turn before it is skipped. |
 
+## `sessions` — saved chats
+
+| Key | Type | Default | Env | CLI | Meaning |
+|---|---|---|---|---|---|
+| `sessions.dir` | path | unset (`<paths.aia_dir>/sessions`) | `AIA_SESSIONS__DIR` | — | Directory of saved chat sessions, one `<name>.json` file each. Used by `--session`, `--resume`, `--list-sessions` and `/new`. See [Saving and resuming conversations](../everyday/chat.md#saving-and-resuming-conversations). |
+
 ## `logger` — log destinations and levels {#logger}
 
 aia keeps three logs: `aia` (aia itself), `llm` (requests to the model) and `mcp` (MCP connections).
@@ -208,7 +214,7 @@ Each server has a `name` and either a `command` (with `args`, `env`) for a local
 
 | Key | Type | Default | Env | CLI | Meaning |
 |---|---|---|---|---|---|
-| `paths.aia_dir` | path | `~/.config/aia` | `AIA_PATHS__AIA_DIR` | — | aia's own directory. It holds the model list (`models.json`). Chat history falls back to `<aia_dir>/chat_history` when `output.history_file` is unset. |
+| `paths.aia_dir` | path | `~/.config/aia` | `AIA_PATHS__AIA_DIR` | — | aia's own directory. It holds the model list (`models.json`) and, unless `sessions.dir` is set, saved chat sessions (`sessions/`). Chat history falls back to `<aia_dir>/chat_history` when `output.history_file` is unset. |
 | `paths.plugins_dir` | path | unset | `AIA_PLUGINS_DIR` | `--plugins-dir` | Directory of Ruby plugin files. See [Plugins](../prompts/plugins.md). |
 
 ## `model_aliases`, `model_switch_history`

@@ -126,8 +126,9 @@ A few directives send data to other services:
 | `~/.prompts/_prompts.log` | Lines you type at the chat prompt | `--history-file FILE`, `--no-history-file` |
 | Log files you configure | Activity; requests at `debug` level | `logger.*`, `--log-to` |
 | `~/.config/aia/learnings/*.md` (mode 0600, directory 0700; a directory named with `learnings.dir` that already exists keeps its mode) | The learnings you teach with `/learn`, which are also sent with every message; only when saving is turned on | `learnings.enabled` (off by default), `--[no-]learnings`, `learnings.dir`; edit or delete the files by hand, or `/forget` |
+| `~/.config/aia/sessions/NAME.json` (only with `--session`, `--resume` or `/new`) | The whole conversation of every robot, including tool calls and tool results, plus checkpoints. Created mode `0600` in a `0700` directory | `sessions.dir`; delete the file to forget the session |
 
-If you discuss sensitive material, turn the output and history files off or point them somewhere private.
+If you discuss sensitive material, turn the output and history files off or point them somewhere private. A session file holds everything a tool returned during the chat (file contents, command output, web pages), so don't save a session you wouldn't want on disk.
 
 ## A short checklist
 
