@@ -428,7 +428,7 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 
 | Config Path | CLI Options | Default | Environment Variable |
 |-------------|-------------|---------|---------------------|
-| `robot.auto_compact` | `--auto-compact [MODE]` | `none` | `AIA_ROBOT__AUTO_COMPACT` |
+| `robot.auto_compact` | `--[no-]auto-compact` | `none` | `AIA_ROBOT__AUTO_COMPACT` |
 | `robot.compact_threshold` | | `0.80` | `AIA_ROBOT__COMPACT_THRESHOLD` |
 | `robot.context_window` | | `~` (unset) | `AIA_ROBOT__CONTEXT_WINDOW` |
 | `robot.max_tool_rounds` | `--max-tool-rounds` | `~` (unset) | `AIA_ROBOT__MAX_TOOL_ROUNDS` |

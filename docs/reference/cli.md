@@ -465,9 +465,9 @@ A value that is not a number stops aia with an `invalid argument` error, for exa
 
 Limits robot_lab applies to every robot aia builds. Each robot keeps its own count. All are off unless set. See [`robot` in Configuration Keys](config-keys.md#robot) for how each behaves and for the keys without an option.
 
-### `--auto-compact [MODE]`
+### `--[no-]auto-compact`
 
-Compress older turns before a turn once the conversation fills `robot.compact_threshold` (default 80%) of the model's context window. `MODE` is `context_window` (the default when the option is given alone) or `none`.
+Compress older turns before a turn once the conversation fills `robot.compact_threshold` (default 80%) of the model's context window: `--auto-compact` sets `robot.auto_compact` to `context_window`, `--no-auto-compact` to `none`. The option takes no value, so `aia --auto-compact my_prompt` runs `my_prompt`.
 
 | Default | Config key | Env |
 |---|---|---|
@@ -481,7 +481,7 @@ For a local model, also set `robot.context_window` to the window the model was l
 
 ### `--max-tool-rounds N`
 
-Stop a robot's turn after `N` tool calls. In chat, aia says so, clears that robot's conversation (the provider would reject the next request otherwise) and keeps the session open.
+Stop a robot's turn after `N` tool calls. In chat, aia says so, drops that robot's unfinished tool round (the calls without a result, which would make the next request fail) while keeping the rest of its conversation, and keeps the session open.
 
 | Default | Config key | Env |
 |---|---|---|
@@ -489,7 +489,7 @@ Stop a robot's turn after `N` tool calls. In chat, aia says so, clears that robo
 
 ### `--token-budget N`
 
-Input plus output tokens each robot may use. The call that crosses the budget completes; later calls are refused.
+Input plus output tokens each robot may use. The call that crosses the budget completes and its answer is shown and recorded; later calls are refused.
 
 | Default | Config key | Env |
 |---|---|---|
@@ -507,7 +507,7 @@ US dollars each robot may spend, from the model's pricing data.
 aia --token-budget 200000 --cost-budget 0.50 summarize_logs app.log
 ```
 
-When a budget runs out in chat, aia prints the amount used against the limit and keeps the session open. In a one-shot run it exits with status 1:
+When a budget runs out in chat, aia prints the amount used against the limit and keeps the session open. In a one-shot run it shows and saves the answer of the call that crossed the budget, then exits with status 1:
 
 ```
 LLM error in prompt 'summarize_logs': Tobor: Token budget reached: 201,344 tokens used of 200,000
