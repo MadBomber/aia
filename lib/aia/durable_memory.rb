@@ -58,14 +58,13 @@ module AIA
       # Turn durable memory on when memory.durable is true and the gem loads.
       #
       # @param config [AIA::Config]
-      # @return [Boolean] whether it is on
-      def start(config) # rubocop:disable Naming/PredicateMethod -- turns it on; the Boolean says whether it did
-        return false unless ExtensionSettings.durable?(config)
-        return false unless Extensions.require!(:durable, setting: 'memory.durable', outcome: OUTCOME)
+      # @return [Api, nil] the gem's hook and tools, or nil when it is off
+      def start(config)
+        return nil unless ExtensionSettings.durable?(config)
+        return nil unless Extensions.require!(:durable, setting: 'memory.durable', outcome: OUTCOME)
 
-        @api = api_reader.call
         Extensions.activate(:durable)
-        true
+        @api = api_reader.call
       end
 
       def active?

@@ -46,7 +46,7 @@ class ExtensionsTest < Minitest::Test
     @loaded << :audit
     installed
 
-    assert AIA::Extensions.require!(:audit, setting: 'audit.db', outcome: 'x')
+    assert_equal 'robot_lab-audit', AIA::Extensions.require!(:audit, setting: 'audit.db', outcome: 'x').name
     assert_empty @require
     assert_empty @lines
   end
@@ -63,7 +63,7 @@ class ExtensionsTest < Minitest::Test
     installed
 
     gemfile = ENV.delete('BUNDLE_GEMFILE')
-    2.times { refute AIA::Extensions.require!(:audit, setting: 'audit.db', outcome: 'Continuing without the audit log.') }
+    2.times { assert_nil AIA::Extensions.require!(:audit, setting: 'audit.db', outcome: 'Continuing without the audit log.') }
     ENV['BUNDLE_GEMFILE'] = gemfile if gemfile
 
     assert_equal ['audit.db needs the robot_lab-audit gem, which could not be loaded: gem install robot_lab-audit. ' \

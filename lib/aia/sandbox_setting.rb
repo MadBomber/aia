@@ -32,18 +32,18 @@ module AIA
     #
     # @param config [AIA::Config]
     # @param lab_config [#sandbox] robot_lab's config
-    # @return [Boolean] whether the sandbox is on
+    # @return [Extensions::OptionalGem, nil] the gem, or nil when the sandbox is off
     # @raise [AIA::ConfigurationError] when it is asked for and the gem is missing
-    def enable(config, lab_config: RobotLab.config) # rubocop:disable Naming/PredicateMethod -- turns it on; the Boolean says whether it did
+    def enable(config, lab_config: RobotLab.config)
       section = lab_config.respond_to?(:sandbox) ? lab_config.sandbox : nil
-      return false unless ExtensionSettings.sandbox?(config) || section&.enabled == true
+      return nil unless ExtensionSettings.sandbox?(config) || section&.enabled == true
 
       problem = Extensions.problem(:sandbox, setting: 'sandbox.enabled', outcome: OUTCOME)
       raise ConfigurationError, problem if problem
 
       section&.enabled = true
       Extensions.activate(:sandbox)
-      true
+      Extensions.entry(:sandbox)
     end
   end
 end

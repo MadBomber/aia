@@ -86,13 +86,13 @@ module AIA
       # @param key [Symbol]
       # @param setting [String] what asked for it ("audit.db", "/index")
       # @param outcome [String] e.g. "Continuing without the audit log."
-      # @return [Boolean] whether the gem is loaded
-      def require!(key, setting:, outcome:) # rubocop:disable Naming/PredicateMethod -- loads the gem; the Boolean says whether it did
+      # @return [OptionalGem, nil] the gem, or nil when it could not be loaded
+      def require!(key, setting:, outcome:)
         line = problem(key, setting:, outcome:)
-        return true unless line
+        return entry(key) unless line
 
         note_missing(key, line)
-        false
+        nil
       end
 
       # Load the gem a setting needs: the line saying it could not be
