@@ -242,7 +242,7 @@ aia -m gpt-4o,claude-sonnet-4-6,gemini-2.5-pro --consensus architecture_question
 
 ### `--list-roles`
 
-List the role files in your roles directory, with each role's front matter, and exit. Hidden files and directories whose names start with `_` are skipped.
+List the role files in your roles directory, with each role's front matter, and exit. Hidden files and directories whose names start with `_` are skipped. Add [`--json`](#-json) for a machine-readable list.
 
 ```bash
 aia --list-roles
@@ -394,7 +394,7 @@ aia -s ./skills/house_style summarize notes.md
 
 ### `--list-skills`
 
-List the skills in the skills directory and exit.
+List the skills in the skills directory and exit. Folders that won't load cleanly follow under **Problems**: a folder without a `SKILL.md`, a `SKILL.md` whose front matter is missing or isn't valid YAML, or one without a `name` or `description`. The section appears only when there are problems. Add [`--json`](#-json) for a machine-readable list.
 
 ```bash
 aia --list-skills
@@ -817,6 +817,8 @@ aia --tools ~/my_tools --list-tools
 aia --list-tools --mcp-list > tools.md
 ```
 
+Add [`--json`](#-json) for a machine-readable list that includes each tool's parameters.
+
 ---
 
 ## Utility Options
@@ -952,6 +954,37 @@ $ aia --completion tcsh
 ERROR: The shell 'tcsh' is not supported or the completion script is missing.
 ```
 
+### `--json`
+
+Print the output of `--list-skills`, `--list-roles`, `--list-tools` or `--mcp-list` (including `--list-tools --mcp-list`) as one JSON document instead of text. The document is an object that starts with `schema_version` (`1`), `command` (for example `"list-skills"`) and `ok` (`true`); the fields that follow depend on the listing. Standard output carries only the document; progress messages and warnings go to stderr. If gathering the listing fails, AIA prints `{"schema_version": 1, "command": …, "ok": false, "error": "…"}` and exits with status 1.
+
+```console
+$ aia --list-roles --json
+{
+  "schema_version": 1,
+  "command": "list-roles",
+  "ok": true,
+  "dir": "/Users/you/.prompts/roles",
+  "dir_exists": true,
+  "extname": ".md",
+  "roles": [
+    {
+      "id": "editor",
+      "path": "/Users/you/.prompts/roles/editor.md",
+      "front_matter": {
+        "description": "Tightens prose"
+      }
+    }
+  ]
+}
+```
+
+`--json` on its own is an error, and so is `--json` with `--list-providers` or `--list-models`, which have no JSON form. The fields of each listing are described in [Scripting with `--json`](../everyday/context-and-piping.md#scripting-with-json).
+
+| Default | Config key | Env |
+|---|---|---|
+| off | — | — |
+
 ### `--mcp FILE`
 
 Add MCP servers from a JSON file. Repeat it to load several files. The file can describe a single server (named after the file) or hold an `mcpServers` object, the format used by Claude Desktop and other MCP clients. A missing or malformed file produces a warning and is skipped. See [MCP Servers](../extending/mcp.md).
@@ -974,7 +1007,7 @@ Don't connect to any MCP server, even ones in your config file.
 
 ### `--mcp-list`
 
-List the configured MCP servers (after `--mcp-use` / `--mcp-skip` filtering) and exit. Combine with `--list-tools` to also list each server's tools.
+List the configured MCP servers (after `--mcp-use` / `--mcp-skip` filtering) and exit. Combine with `--list-tools` to also list each server's tools. Add [`--json`](#-json) for a machine-readable list; it never includes the servers' environment values.
 
 ```console
 $ aia --mcp-list

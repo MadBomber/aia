@@ -55,7 +55,7 @@ description: Strict code reviewer, bugs first
 You are a meticulous senior code reviewer. ...
 ```
 
-Files and folders whose names start with `_` are left out of the list, which is a convenient way to hide drafts.
+Files and folders whose names start with `_` are left out of the list, which is a convenient way to hide drafts. `aia --list-roles --json` gives the same list as JSON; see [Scripting with `--json`](context-and-piping.md#scripting-with-json).
 
 ### A different role per model
 
@@ -144,6 +144,25 @@ aia --list-skills
 ```
 
 lists every skill folder that has a `SKILL.md`, with a table of its front matter.
+
+When a folder in the skills directory won't load cleanly, a **Problems** section follows the list:
+
+```markdown
+## Problems
+
+- drafts: no SKILL.md; AIA cannot load this folder as a skill
+- pdf: front matter has no description
+```
+
+It reports:
+
+- a folder with no `SKILL.md`. AIA can't load it as a skill.
+- a `SKILL.md` with no front matter, front matter that isn't valid YAML, or front matter that isn't a list of `key: value` pairs.
+- front matter without a `name` or without a `description`, or with a `name` that isn't text.
+
+AIA itself loads any folder that has a `SKILL.md`, so `-s` still works for the last two kinds. But the listing says less about such a skill, and robot_lab's skill catalog skips it without telling you. When there are no problems, there is no section.
+
+`aia --list-skills --json` gives the same list and problems as JSON; see [Scripting with `--json`](context-and-piping.md#scripting-with-json).
 
 Inside a chat, `/skills` lists skills with their name and description, and takes search terms that are matched against each skill's front matter (case doesn't matter):
 

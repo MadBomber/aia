@@ -130,6 +130,8 @@ To see each server's **tools**, add `--list-tools`:
 aia --list-tools --mcp-list
 ```
 
+Add `--json` to either command for output a script can read; servers' environment values are left out. See [Scripting with `--json`](../everyday/context-and-piping.md#scripting-with-json).
+
 The config file equivalents are `mcp_use`, `mcp_skip` and `flags.no_mcp`.
 
 ## What happens at startup

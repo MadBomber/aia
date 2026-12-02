@@ -128,6 +128,8 @@ On a terminal the list is plain text. When you pipe it or redirect it to a file,
 aia --list-tools --mcp-list > tools.md
 ```
 
+For scripts, `--json` prints the list as JSON, with each tool's source and parameters: `aia --list-tools --json`. See [Scripting with `--json`](../everyday/context-and-piping.md#scripting-with-json).
+
 Inside a chat, `/tools` lists every loaded tool, local and MCP. Give it a word to filter by name or description:
 
 ```text
