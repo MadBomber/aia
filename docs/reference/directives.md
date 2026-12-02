@@ -335,7 +335,7 @@ Dropped 'critic' from the crew.
 
 Removes learning `N` (as numbered by [`/learnings`](#learnings)) from every robot that holds it and, when learnings are saved, from the learnings file. `/forget all` removes every learning.
 
-robot_lab cannot take a learning out of a running robot, so when a robot holds it AIA rebuilds the crew without it, as [`/model`](#model) does. Each robot's conversation and the recruits are carried over, with the old learnings taken off the front of each message, and no model is asked anything; token counts and budgets start again.
+robot_lab cannot take a learning out of a running robot, so when a robot holds it AIA rebuilds the crew without it, as [`/model`](#model) does. The new crew takes over only once it is complete, and the learning leaves the saved file only after that: if the rebuild fails, AIA says so and nothing changes. A recruit that cannot be recruited again is named, one line each. Each robot's conversation and the recruits are carried over, with the old learnings taken off the front of each message, and no model is asked anything; token counts and budgets start again.
 
 ```text
 /forget 2
@@ -390,9 +390,9 @@ Review this code:
 /learn @crew TEXT
 ```
 
-Teaches the chief a learning: a note robot_lab adds to the front of every message the robot is sent. `@NAME` teaches that crew member instead, and `@crew` teaches every member. A learning that one the robot already holds covers (the same text, or text contained in it) is reported as a duplicate; a longer learning that contains an existing one replaces it.
+Teaches the chief a learning: a note robot_lab adds to the front of every message the robot is sent. `@NAME` teaches that crew member instead, and `@crew` teaches every member. A leading `@word` that names no robot is part of the text, as with [`/search`](#search): `/learn @param tags are required` teaches the chief that sentence. A learning that one the robot already holds covers (the same text, or text contained in it) is reported as a duplicate; a longer learning that contains an existing one replaces it.
 
-With [`learnings.enabled`](config-keys.md#learnings) the learning is also saved, and the reply ends with `-- saved.`; when the list is full the oldest saved learning is dropped and named. Without it, the first `/learn` of the session says the learnings will not be saved. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind).
+With [`learnings.enabled`](config-keys.md#learnings) the learning is also saved, and the reply ends with `-- saved.`, naming any saved learning it replaced; when the list is full the oldest saved learning is dropped and named. It ends with `-- already saved.` when the saved file already holds it (or a learning that covers it), and with `-- not saved: REASON` when it could not be written. Without it, the first `/learn` of the session says the learnings will not be saved. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind).
 
 ```text
 /learn @crew Answer in metric units.

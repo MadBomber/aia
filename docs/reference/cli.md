@@ -533,7 +533,7 @@ aia --chat --learnings
 
 ### `--learnings-scope SCOPE`
 
-Which saved learnings to use: `global` (one file for every session), `project` (one per git top-level directory, or per current directory outside a repository) or `role` (one per `--role`). Any other value stops aia with an `invalid argument` error.
+Which saved learnings to use: `global` (one file for every session), `project` (one per directory holding `.git`, so each git worktree and submodule is its own project, or per current directory outside a repository) or `role` (one per `--role`). Any other value stops aia with an `invalid argument` error.
 
 | Default | Config key | Env |
 |---|---|---|

@@ -286,17 +286,17 @@ learnings:
   scope: project     # global | project | role
 ```
 
-AIA then saves each new learning and loads the saved ones into every robot that takes part in the conversation (the chief, the models of a multi-model chat, recruits and `/spawn` specialists) when it starts, with a line such as `Loaded 3 learnings (scope: global)` (on stderr, and only when there are any). The throwaway robots of the other special modes (`/verify`, `/decompose`, `/orchestrate` and the like) and the summarizer `/compact` uses don't get them. A one-shot run (`aia my_prompt`) with saving turned on uses the saved learnings but never adds to them.
+AIA then saves each new learning and loads the saved ones into every robot that takes part in the conversation (the chief, the models of a multi-model chat, and recruits) when it starts, with a line such as `Loaded 3 learnings (scope: global)` (on stderr, and only when there are any). The throwaway robots of the other special modes (`/verify`, `/decompose`, `/orchestrate` and the like) and the summarizer `/compact` uses don't get them. A `/spawn` specialist gets the learnings its chief holds, saved or taught this session; after a `/learn` or `/forget` that changes them, the next `/spawn` makes the specialist again. A one-shot run (`aia my_prompt`) with saving turned on uses the saved learnings but never adds to them.
 
 The `scope` decides which file is used:
 
 | Scope | File | Used by |
 |-------|------|---------|
 | `global` (default) | `global.md` | every session |
-| `project` | `project-NAME-HASH.md` | sessions started inside the same project: the git top-level directory, or the current directory outside a repository |
-| `role` | `role-ID.md` | sessions with the same `--role`; without a role, AIA notes that it is using `global.md` |
+| `project` | `project-NAME-HASH.md` | sessions started inside the same project: the nearest directory holding `.git` (each git worktree and submodule counts as its own project), or the current directory outside a repository |
+| `role` | `role-ID.md` (`role-ID-HASH.md` for a role id with uppercase or unusual characters) | sessions with the same `--role`; without a role, AIA notes that it is using `global.md` |
 
-The files live in `~/.config/aia/learnings/` (change it with `learnings.dir`). Each is plain Markdown, one `- ` bullet per learning, with a continuation line indented by two spaces, so you can read and edit it by hand:
+The files live in `~/.config/aia/learnings/` (change it with `learnings.dir`; a relative path is taken from the current directory). Each is plain Markdown, one `- ` bullet per learning, with a continuation line indented by two spaces, so you can read and edit it by hand:
 
 ```markdown title="~/.config/aia/learnings/global.md"
 # aia learnings (global)

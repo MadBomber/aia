@@ -223,6 +223,10 @@ The conversation may have been compacted: aia prints `conversation compacted aut
 
 `/learn` taught the robot, but learnings are not saved because `learnings.enabled` is `false` (the default). Start with `--learnings`, or set `learnings: { enabled: true }` in the config file, to keep them for later sessions. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind).
 
+### `/learn` says `not saved: cannot read …`
+
+The learnings file exists but aia could not read it: its permissions, or bytes in it that are not UTF-8 (a hand edit in another encoding, for example). aia does not write to a file it cannot read, so nothing in it is lost; it says so once at startup and on each `/learn`. Fix or move the file and start a new session.
+
 ### How do I make aia stop using something it learned?
 
 `/learnings` lists them with numbers; `/forget N` removes one from the running robots and from the saved file, and `/forget all` removes them all. You can also edit or delete the file in `~/.config/aia/learnings/` by hand between sessions.
