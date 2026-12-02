@@ -9,6 +9,7 @@ class SessionOptionsTest < Minitest::Test
   include SessionDoubles
 
   O = AIA::SessionOptions
+  MESSAGE = { 'role' => 'user', 'content' => 'hi' }.freeze
 
   def config_for(dir, chat: true, **runtime)
     OpenStruct.new(sessions: OpenStruct.new(dir: dir), paths: OpenStruct.new(aia_dir: '/unused'),
@@ -18,7 +19,7 @@ class SessionOptionsTest < Minitest::Test
   def save(dir, name, updated_at, model: 'gpt-4o')
     AIA::SessionStore.new(dir: dir).save(name, {
       'schema_version' => 1, 'updated_at' => updated_at,
-      'robots' => { 'Tobor' => { 'model' => model, 'messages' => [{}, {}] } }
+      'robots' => { 'Tobor' => { 'model' => model, 'messages' => [MESSAGE, MESSAGE] } }
     })
   end
 
@@ -70,6 +71,18 @@ class SessionOptionsTest < Minitest::Test
     end
   end
 
+  def test_resume_says_on_stderr_when_it_skips_a_newer_unreadable_file
+    with_tmpdir do |dir|
+      save(dir, 'older', '2026-01-01T00:00:00Z')
+      File.write(File.join(dir, 'broken.json'), 'nope')
+      config = config_for(dir, resume_session: true)
+      out, err = capture_io { O.prepare!(config) }
+      assert_equal 'older', config.session_name
+      assert_empty out
+      assert_match(/\ANote: skipped 1 newer session file\(s\) that could not be read: broken/, err)
+    end
+  end
+
   def test_resume_with_nothing_saved
     with_tmpdir do |dir|
       error = assert_raises(AIA::SessionError) { O.prepare!(config_for(dir, resume_session: true)) }
@@ -92,8 +105,8 @@ class SessionOptionsTest < Minitest::Test
 
       lines = io.string.lines
       assert_match(/\ANAME\s+UPDATED\s+MESSAGES\s+MODELS/, lines[0])
-      assert_match(/\Awork\s+\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\s+2\s+gpt-4o/, lines[1])
-      assert_match(/\Abroken\s+\(unreadable: .*not valid JSON/, lines[2])
+      assert_match(/\Abroken\s+\(unreadable: .*not valid JSON/, lines[1]) # its mtime (now) is newer
+      assert_match(/\Awork\s+\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\s+2\s+gpt-4o/, lines[2])
     end
   end
 

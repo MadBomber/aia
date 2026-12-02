@@ -588,7 +588,7 @@ Prompt sequencing is not driven by chat directives. Chain prompts with the
 | `/clear` | | Clear conversation history and checkpoints | `/clear` |
 | `/compact` | | Drop or condense less relevant turns; `--summary` replaces the conversation with one summary | `/compact --summary` |
 | `/search` | `/find` | Find earlier messages matching a query | `/search retry backoff` |
-| `/session` | | Show the saved session: file, message counts, checkpoints, last save | `/session` |
+| `/session` | | Show the saved session: file, message counts, checkpoints, last save; `/session save NAME` saves this conversation as a new session | `/session save refactor-b` |
 | `/new` | | Start a fresh conversation saved as a new session | `/new parser-rewrite` |
 
 #### Learnings

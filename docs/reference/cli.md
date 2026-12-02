@@ -102,7 +102,7 @@ A session saves a chat so you can continue it later. See [Saving and resuming co
 
 ### `--session NAME`
 
-Save the chat as session NAME, in `sessions.dir` (default `~/.config/aia/sessions/NAME.json`). If the session exists, its conversation, checkpoints and session-only learnings are restored first; the `robot:` guards (`--max-tool-rounds`, `--token-budget`, ...) come from this command line and config, not the file. Notes about the resume go to stderr. The conversation is saved after every answer and directive. Needs `--chat`. A name may use letters, digits, `.`, `_` and `-`, must start with a letter or digit, and is at most 64 characters.
+Save the chat as session NAME, in `sessions.dir` (default `~/.config/aia/sessions/NAME.json`). If the session exists, its conversation, checkpoints and session-only learnings are restored first; the `robot:` guards (`--max-tool-rounds`, `--token-budget`, ...) come from this command line and config, not the file. Notes about the resume go to stderr. Context files and a prompt ID are sent as a new turn on top of the restored conversation; `--tokens` and `--cost` totals count this run only. The conversation is saved after every answer and directive. Needs `--chat`. A name may use letters, digits, `.`, `_` and `-`, must start with a letter or digit, and is at most 64 characters.
 
 | Default | Config key | Env |
 |---|---|---|
@@ -120,7 +120,7 @@ $ aia --session refactor
 
 ### `--resume`
 
-Continue the most recently saved session. Needs `--chat`. Stops with `No saved session to resume in DIR` when there is none.
+Continue the most recently saved session (by its saved time, then by name). Needs `--chat`. Stops with `No saved session to resume in DIR` when there is none. When newer session files cannot be read, it names them in one line on stderr and resumes the newest readable one.
 
 | Default | Config key | Env |
 |---|---|---|
@@ -132,7 +132,7 @@ aia --chat --resume
 
 ### `--list-sessions`
 
-List the saved sessions, newest first, with when each was last saved, its message count and its model(s), and exit. A file aia cannot read is listed as `(unreadable: REASON)`.
+List the saved sessions, newest first (by the saved time, or the file's modification time when that is missing or not a time; ties by name), with when each was last saved, its message count and its model(s), and exit. A file aia cannot read (not JSON, not UTF-8, the wrong structure, a newer `schema_version`) is listed as `(unreadable: REASON)`.
 
 ```bash
 aia --list-sessions

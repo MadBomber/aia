@@ -8,7 +8,6 @@
 # recently updated session.
 
 require_relative 'session_store'
-require_relative 'session_serializer'
 
 module AIA
   module SessionOptions
@@ -22,7 +21,7 @@ module AIA
     def handle_list(config, io = $stdout)
       return nil unless config.respond_to?(:list_sessions) && config.list_sessions
 
-      store = SessionStore.new(dir: SessionStore.dir_for(config))
+      store = SessionStore.for(config)
       io.puts listing(store.summaries, store.dir)
       :early_exit
     end
@@ -46,9 +45,9 @@ module AIA
 
     # @return [String] the most recently updated session's name
     # @raise [AIA::SessionError] when there is none
-    def most_recent!(config)
-      store = SessionStore.new(dir: SessionStore.dir_for(config))
-      store.most_recent || raise(SessionError, "No saved session to resume in #{store.dir}")
+    def most_recent!(config, notify: ->(line) { $stderr.puts(line) })
+      store = SessionStore.for(config)
+      store.most_recent(notify: notify) || raise(SessionError, "No saved session to resume in #{store.dir}")
     end
 
     # The --list-sessions table.
@@ -72,7 +71,7 @@ module AIA
       name = summary.name.ljust(width)
       return "#{name}  (unreadable: #{summary.error})" if summary.error
 
-      updated = SessionSerializer.parse_time(summary.updated_at)&.localtime&.strftime('%Y-%m-%d %H:%M:%S').to_s
+      updated = summary.updated_at.localtime.strftime('%Y-%m-%d %H:%M:%S')
       format("%s  %-19s  %8d  %s", name, updated, summary.message_count, summary.models.join(', '))
     end
   end

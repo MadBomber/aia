@@ -19,6 +19,9 @@ class SessionRecorderTest < Minitest::Test
     super
     AIA::SessionRecorder.current = nil
     @directives = AIA::ContextDirectives.new
+    # activate builds recorders that use ContextDirectives.instance; keep
+    # their checkpoints out of the shared instance
+    AIA::ContextDirectives.stubs(:instance).returns(@directives)
   end
 
   def teardown
@@ -135,7 +138,7 @@ class SessionRecorderTest < Minitest::Test
       assert_equal 1, data['schema_version']
       assert_equal 'work', data['name']
       assert_equal AIA::VERSION, data['aia_version']
-      assert_equal 'Tobor', data['chief']
+      refute data.key?('chief')
       assert_equal 4, data['robots']['Tobor']['messages'].size
       refute data['robots']['Tobor']['recruit']
       refute_nil recorder.last_saved_at
@@ -285,7 +288,7 @@ class SessionRecorderTest < Minitest::Test
     end
   end
 
-  def test_failed_save_warns_once_and_returns_false
+  def test_failed_save_warns_on_the_first_failure_and_returns_false
     with_tmpdir do |dir|
       io = StringIO.new
       recorder = recorder_in(dir, warn_io: io)
@@ -318,6 +321,50 @@ class SessionRecorderTest < Minitest::Test
 
       refute recorder.save(build_robot)
       assert_includes io.string, 'changed on disk'
+      assert_includes io.string, 'Use /session save NAME to keep this conversation under another name.'
+      assert_equal 1, recorder.failure.count
+    end
+  end
+
+  def test_the_warning_repeats_every_few_failed_saves
+    with_tmpdir do |dir|
+      io = StringIO.new
+      recorder = recorder_in(dir, warn_io: io)
+      AIA::SessionStore.any_instance.stubs(:save).raises(Errno::ENOSPC)
+      (2 * AIA::SessionRecorder::WARN_EVERY).times { recorder.save(build_robot) }
+
+      lines = io.string.lines
+      assert_equal 3, lines.size
+      assert_includes lines[1], "session 'work' is still not saved (#{AIA::SessionRecorder::WARN_EVERY} saves failed)"
+      assert_equal 2 * AIA::SessionRecorder::WARN_EVERY, recorder.failure.count
+    end
+  end
+
+  def test_a_successful_save_clears_the_failure
+    with_tmpdir do |dir|
+      recorder = recorder_in(dir)
+      AIA::SessionStore.any_instance.stubs(:save).raises(Errno::ENOSPC).then.returns([0, 1])
+      recorder.save(build_robot)
+      recorder.save(build_robot)
+      assert_nil recorder.failure
+    end
+  end
+
+  def test_save_as_writes_a_new_file_and_carries_the_kept_robots
+    with_tmpdir do |dir|
+      kept = AIA::SessionKept.new({ 'Spark' => { 'messages' => [] } })
+      recorder = AIA::SessionRecorder.new(name: 'work', store: AIA::SessionStore.new(dir: dir), kept: kept,
+                                          checkpoints: -> { @directives })
+      copy = recorder.save_as('copy', converse(build_robot))
+      assert_equal 'copy', copy.name
+      assert_equal %w[Spark Tobor], AIA::SessionStore.new(dir: dir).load('copy')['robots'].keys.sort
+    end
+  end
+
+  def test_save_as_refuses_an_existing_file
+    with_tmpdir do |dir|
+      recorder_in(dir, name: 'taken').save(build_robot)
+      assert_raises(AIA::SessionError) { recorder_in(dir).save_as('taken', build_robot) }
     end
   end
 
@@ -333,5 +380,116 @@ class SessionRecorderTest < Minitest::Test
 
   def test_name_is_validated
     assert_raises(AIA::SessionError) { recorder_in('/unused', name: '../etc') }
+  end
+
+  # --- kept robots ---
+
+  def resumed_with_spark(dir)
+    store = AIA::SessionStore.new(dir: dir)
+    spark = { 'model' => 'gpt-4o-mini', 'recruit' => false, 'messages' => [{ 'role' => 'user', 'content' => 'old' }] }
+    recorder_in(dir).save(converse(build_robot))
+    data = store.load('work').tap { it['robots']['Spark'] = spark }
+    data['checkpoints'] = { 'cp' => { 'position' => 5, 'sequence' => 1,
+                                      'messages' => { 'Tobor' => { 'prefix' => 4 }, 'Spark' => { 'prefix' => 1 } } } }
+    recorder = recorder_in(dir)
+    robot = build_robot
+    recorder.resume(robot, data)
+    recorder.instance_variable_set(:@stamp, store.stamp('work'))
+    [recorder, robot, store, spark]
+  end
+
+  def test_a_kept_robot_keeps_its_checkpoint_slices
+    with_tmpdir do |dir|
+      recorder, robot, store = resumed_with_spark(dir)
+      recorder.save(robot)
+      assert_equal({ 'prefix' => 1 }, store.load('work')['checkpoints']['cp']['messages']['Spark'])
+      assert_equal({ 'prefix' => 4 }, store.load('work')['checkpoints']['cp']['messages']['Tobor'])
+    end
+  end
+
+  def test_a_kept_robot_replaced_by_a_live_one_does_not_come_back_after_it_is_dropped
+    with_tmpdir do |dir|
+      recorder, robot, store = resumed_with_spark(dir)
+      crew = build_crew(robot, build_robot(name: 'Spark'))
+      recorder.save(crew)
+      crew.remove_robot('Spark')
+      recorder.save(crew)
+
+      refute store.load('work')['robots'].key?('Spark')
+      refute store.load('work')['checkpoints']['cp']['messages'].key?('Spark')
+    end
+  end
+
+  def test_clear_forgets_kept_robots
+    with_tmpdir do |dir|
+      recorder, robot, store = resumed_with_spark(dir)
+      AIA::SessionRecorder.current = recorder
+      AIA.stubs(:client).returns(robot)
+      @directives.clear([])
+      recorder.save(robot)
+      assert_equal ['Tobor'], store.load('work')['robots'].keys
+    ensure
+      AIA.unstub(:client)
+    end
+  end
+
+  # --- resume errors ---
+
+  def test_a_file_that_cannot_be_restored_is_a_one_line_session_error
+    data = { 'robots' => { 'Tobor' => { 'model' => 'gpt-4o-mini', 'messages' => [{ 'role' => 'user', 'content' => 5 }] } } }
+    error = assert_raises(AIA::SessionError) { recorder_in('/unused').resume(build_robot, data) }
+    assert_match(/\ASession file .*work\.json could not be restored: Message content must be a String/, error.message)
+    assert_equal 1, error.message.lines.size
+  end
+
+  def test_activate_reports_a_bad_structure_in_one_line
+    with_tmpdir do |dir|
+      File.write(File.join(dir, 'work.json'), '{"schema_version":1,"robots":"x"}')
+      error = assert_raises(AIA::SessionError) do
+        AIA::SessionRecorder.activate(config_for(dir, name: 'work'), client: build_robot, presenter: Presenter.new)
+      end
+      assert_includes error.message, 'has the wrong structure: "robots" is not an object'
+    end
+  end
+
+  def test_a_message_field_of_the_wrong_type_is_a_one_line_session_error
+    data = { 'robots' => { 'Tobor' => { 'model' => 'gpt-4o-mini',
+                                        'messages' => [{ 'role' => 'assistant', 'content' => '', 'tool_calls' => 'x' }] } } }
+    error = assert_raises(AIA::SessionError) { recorder_in('/unused').resume(build_robot, data) }
+    assert_match(/could not be restored: /, error.message)
+  end
+
+  def test_version_note
+    recorder = recorder_in('/unused')
+    assert_match(/\ANote: this session was saved by aia 999\.0\.0, newer than this aia/, recorder.version_note('999.0.0'))
+    assert_nil recorder.version_note(AIA::VERSION)
+    assert_nil recorder.version_note('not a version')
+    assert_nil recorder.version_note(nil)
+  end
+
+  # --- what is written ---
+
+  def test_a_checkpoint_of_the_current_conversation_is_saved_as_a_prefix
+    with_tmpdir do |dir|
+      robot = converse(build_robot)
+      AIA.stubs(:client).returns(robot)
+      $stdout.stubs(:puts)
+      @directives.checkpoint(['cp'])
+      robot.messages << RubyLLM::Message.new(role: :user, content: 'more')
+      recorder_in(dir).save(robot)
+
+      assert_equal({ 'prefix' => 4 }, AIA::SessionStore.new(dir: dir).load('work')['checkpoints']['cp']['messages']['Tobor'])
+    ensure
+      AIA.unstub(:client)
+    end
+  end
+
+  def test_binary_tool_output_does_not_stop_saving
+    with_tmpdir do |dir|
+      robot = converse(build_robot, [RubyLLM::Message.new(role: :tool, content: "\xFF\xD8 jpeg".b.force_encoding('UTF-8'),
+                                                          tool_call_id: 'c')])
+      assert recorder_in(dir).save(robot)
+      assert_equal "�� jpeg", AIA::SessionStore.new(dir: dir).load('work')['robots']['Tobor']['messages'][0]['content']
+    end
   end
 end

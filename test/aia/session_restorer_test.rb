@@ -237,4 +237,61 @@ class SessionRestorerTest < Minitest::Test
   def test_restore_checkpoints_without_directives_is_a_no_op
     assert_nil R.restore_checkpoints(nil, checkpoints_data, build_robot)
   end
+
+  # --- review fixes ---
+
+  def test_a_recruit_failing_with_a_non_aia_error_is_noted_and_kept
+    crew = build_crew(build_robot)
+    error = RubyLLM::ModelNotFoundError.new("Unknown model: gone-model\nmore detail")
+    recruiter = FakeRecruiter.new(crew, self, error: error)
+    result = R.restore(crew, saved_session('Tobor' => entry, 'Ada' => entry(recruit: true)), recruiter: recruiter)
+
+    assert_equal 4, result.restored
+    assert_equal ['Ada'], result.kept.keys
+    assert_equal ['Note: could not restore crewmate Ada (kept in the session file): Unknown model: gone-model'], result.notes
+  end
+
+  def test_a_dangling_tool_call_is_repaired_with_a_note
+    chief = build_robot
+    dangling = S.conversation_to_a(tool_conversation.first(2)) # the call never got a result
+    result = R.restore(chief, saved_session('Tobor' => entry(messages: dangling)))
+
+    assert_equal %i[system], chief.messages.map(&:role)
+    assert_equal 0, result.restored
+    assert_equal ["Note: Tobor's saved conversation ended in an unfinished tool round; that last request was dropped."],
+                 result.notes
+  end
+
+  def test_a_complete_conversation_is_not_repaired
+    result = R.restore(build_robot, saved_session('Tobor' => entry))
+    assert_empty result.notes
+  end
+
+  def test_a_model_change_carries_alternating_turns
+    hashes = S.conversation_to_a([RubyLLM::Message.new(role: :user, content: 'q1'), *tool_conversation])
+    chief  = build_robot(model: 'gpt-4o')
+    result = R.restore(chief, saved_session('Tobor' => entry(model: 'claude-sonnet-4', messages: hashes)))
+
+    assert_equal %i[system user assistant], chief.messages.map(&:role)
+    assert_equal 'list the files', chief.messages[1].content
+    assert_includes result.notes.first, 'carried the 2 earlier messages over as text'
+  end
+
+  def test_throwaway_robots_are_named_by_their_owners
+    assert_equal [AIA::CompactionSummarizer::NAME, AIA::PromptDecomposer::PROBE_NAME], R::THROWAWAY_NAMES
+    assert_equal 'decompose-probe', AIA::PromptDecomposer::PROBE_NAME
+  end
+
+  def test_a_restored_robot_accepts_a_new_request
+    chief = build_robot
+    dangling = S.conversation_to_a(tool_conversation + tool_conversation.first(2))
+    R.restore(chief, saved_session('Tobor' => entry(messages: dangling)))
+    RubyLLM::Provider.any_instance.stubs(:ensure_configured!)
+    RubyLLM::Provider.any_instance.stubs(:complete).returns(RubyLLM::Message.new(role: :assistant, content: 'Sure.'))
+
+    reply = chief.run('and the next one?', mcp: :none, tools: :none)
+
+    assert_equal 'Sure.', reply.respond_to?(:reply) ? reply.reply.to_s : reply.to_s
+    assert_equal %i[system user assistant tool assistant user assistant], chief.messages.map(&:role)
+  end
 end

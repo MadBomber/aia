@@ -77,6 +77,8 @@ class SessionDirectivesTest < Minitest::Test
       assert_equal %i[system], @chief.messages.map(&:role)
       store = AIA::SessionStore.new(dir: dir)
       assert_equal 4, store.load('old')['robots']['Tobor']['messages'].size
+      refute store.exist?('fresh'), 'the first save is the post-directive save in ChatLoop'
+      AIA::SessionRecorder.current.save(@crew)
       assert_empty store.load('fresh')['robots']['Tobor']['messages']
     end
   end
@@ -87,7 +89,7 @@ class SessionDirectivesTest < Minitest::Test
       result = @instance.new(['first'])
 
       assert_equal "Started new session 'first' (#{File.join(dir, 'first.json')}).", result
-      assert File.exist?(File.join(dir, 'first.json'))
+      assert_equal File.join(dir, 'first.json'), AIA::SessionRecorder.current.path
     end
   end
 
@@ -121,6 +123,74 @@ class SessionDirectivesTest < Minitest::Test
       AIA::SessionRecorder.current = recorder_in(dir)
       assert_match(/\AError: Invalid session name/, @instance.new(['../x']))
       assert_equal 5, @chief.messages.size
+    end
+  end
+
+  # --- /session save NAME ---
+
+  def test_session_save_keeps_the_conversation_under_a_new_name
+    with_tmpdir do |dir|
+      old = recorder_in(dir, 'old')
+      old.save(@crew)
+      AIA::SessionRecorder.current = old
+
+      result = @instance.session(%w[save copy])
+
+      assert_equal "Saved this conversation as session 'copy' (#{File.join(dir, 'copy.json')}); it is saved there from now on.", result
+      assert_equal 'copy', AIA::SessionRecorder.current.name
+      assert_equal 5, @chief.messages.size
+      assert_equal 4, AIA::SessionStore.new(dir: dir).load('copy')['robots']['Tobor']['messages'].size
+    end
+  end
+
+  def test_session_save_after_a_conflict_saves_what_the_stale_session_could_not
+    with_tmpdir do |dir|
+      store = AIA::SessionStore.new(dir: dir)
+      old = AIA::SessionRecorder.new(name: 'old', store: store, warn_io: StringIO.new)
+      old.save(@crew)
+      File.write(store.path_for('old'), File.read(store.path_for('old')) + ' ')
+      AIA::SessionRecorder.current = old
+      refute old.save(@crew)
+
+      assert_includes @instance.session([]), 'NOT SAVED: the last 1 save(s) failed'
+      @instance.session(%w[save rescued])
+      assert_equal 4, store.load('rescued')['robots']['Tobor']['messages'].size
+      assert AIA::SessionRecorder.current.save(@crew)
+    end
+  end
+
+  def test_session_save_without_an_active_session_starts_one
+    with_tmpdir do |dir|
+      AIA.stubs(:config).returns(OpenStruct.new(sessions: OpenStruct.new(dir: dir)))
+      @instance.session(%w[save first])
+      assert_equal 'first', AIA::SessionRecorder.current.name
+      assert_equal 4, AIA::SessionStore.new(dir: dir).load('first')['robots']['Tobor']['messages'].size
+    end
+  end
+
+  def test_session_save_refuses_an_existing_name
+    with_tmpdir do |dir|
+      recorder_in(dir, 'taken').save(@crew)
+      AIA::SessionRecorder.current = recorder_in(dir)
+      assert_includes @instance.session(%w[save taken]), "A session named 'taken' already exists"
+      assert_equal 'work', AIA::SessionRecorder.current.name
+    end
+  end
+
+  def test_session_save_reports_a_write_failure
+    with_tmpdir do |dir|
+      AIA::SessionRecorder.current = recorder_in(dir)
+      AIA::SessionStore.any_instance.stubs(:save).raises(Errno::ENOSPC)
+      assert_match(/\AError: could not save session 'copy': No space left/, @instance.session(%w[save copy]))
+      assert_equal 'work', AIA::SessionRecorder.current.name
+    end
+  end
+
+  def test_session_report_names_kept_robots
+    with_tmpdir do |dir|
+      kept = AIA::SessionKept.new({ 'Spark' => {} })
+      AIA::SessionRecorder.current = AIA::SessionRecorder.new(name: 'work', store: AIA::SessionStore.new(dir: dir), kept: kept)
+      assert_includes @instance.session([]), 'Not restored (kept in the file as saved): Spark'
     end
   end
 end

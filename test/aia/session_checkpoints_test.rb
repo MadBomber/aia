@@ -64,4 +64,39 @@ class SessionCheckpointsTest < Minitest::Test
     assert_equal %w[b a], renumbered.keys
     assert_equal([1, 2], renumbered.values.map { it[:sequence] })
   end
+
+  # --- prefix slices ---
+
+  def current_for(messages) = { 'Tobor' => AIA::SessionSerializer.conversation_to_a(messages) }
+
+  def test_a_checkpoint_that_starts_the_conversation_is_saved_as_a_prefix
+    saved = C.to_h(store, current_for(tool_conversation + [RubyLLM::Message.new(role: :user, content: 'more')]))
+    assert_equal({ 'prefix' => 4 }, saved['1']['messages']['Tobor'])
+    assert_equal({ 'prefix' => 1 }, saved['pre-compact']['messages']['Tobor'])
+  end
+
+  def test_a_detached_checkpoint_is_saved_in_full
+    other = [RubyLLM::Message.new(role: :user, content: 'something else')]
+    saved = C.to_h(store, current_for(other))
+    assert_equal 4, saved['1']['messages']['Tobor'].size
+  end
+
+  def test_a_robot_without_a_current_conversation_gets_a_full_copy
+    assert_kind_of Array, C.to_h(store, {})['1']['messages']['Tobor']
+  end
+
+  def test_from_h_resolves_a_prefix_against_the_saved_messages
+    current  = current_for(tool_conversation)
+    saved    = C.to_h(store, current)
+    robots   = { 'Tobor' => build_robot }
+    restored = C.from_h(saved, robots, ->(_) { false }, { 'Tobor' => { 'messages' => current['Tobor'] } })
+    assert_equal %i[system user assistant tool assistant], restored['1'][:messages]['Tobor'].map(&:role)
+    assert_equal %i[system user], restored['pre-compact'][:messages]['Tobor'].map(&:role)
+  end
+
+  def test_resolve
+    assert_equal [1, 2], C.resolve({ 'prefix' => 2 }, [1, 2, 3])
+    assert_equal [9], C.resolve([9], [1, 2, 3])
+    assert_empty C.resolve({ 'prefix' => 2 }, nil)
+  end
 end

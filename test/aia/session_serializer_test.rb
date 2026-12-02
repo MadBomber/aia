@@ -152,4 +152,61 @@ class SessionSerializerTest < Minitest::Test
     assert_nil S.parse_time(nil)
     assert_nil S.parse_time('yesterday')
   end
+
+  # --- review fixes ---
+
+  def test_a_message_without_content_round_trips
+    msg = RubyLLM::Message.new(role: :assistant, content: nil, thinking: RubyLLM::Thinking.build(text: 't', signature: 's'))
+    hash = S.message_to_h(msg)
+    assert hash.key?('content')
+    copy = round_trip(msg)
+    assert_nil copy.content
+    assert_equal 's', copy.thinking.signature
+  end
+
+  def test_message_from_h_supplies_a_missing_content
+    assert_nil S.message_from_h({ 'role' => 'assistant' }).content
+  end
+
+  def test_url_attachment_is_kept
+    msg = RubyLLM::Message.new(role: :user, content: 'look', attachments: ['https://example.com/a.png'])
+    saved = S.message_to_h(msg)['attachments']
+    assert_equal(['https://example.com/a.png'], saved.map { it['source'] })
+    assert_equal(['https://example.com/a.png'], round_trip(msg).attachments.map { it.source.to_s })
+  end
+
+  def test_attachment_to_h_converts_a_uri
+    assert_equal 'https://example.com/x', S.attachment_to_h({ source: URI('https://example.com/x') })[:source]
+  end
+
+  def test_invalid_utf8_is_replaced_in_the_saved_copy
+    binary = "ok \xFF\xFE done".b
+    msg = RubyLLM::Message.new(role: :tool, content: binary.dup.force_encoding('UTF-8'), tool_call_id: 'c1')
+    saved = S.message_to_h(msg)
+    assert saved['content'].valid_encoding?
+    assert_equal "ok �� done", saved['content']
+    JSON.generate(saved)
+  end
+
+  def test_scrub_text_of_a_binary_string
+    assert_equal "a�", S.scrub_text("a\xFF".b)
+    text = 'plain'
+    assert_same text, S.scrub_text(text)
+  end
+
+  def test_json_ready
+    time = Time.utc(2026, 1, 1)
+    assert_equal({ 'a' => ['b', 1, 2.5, true, nil, time.to_s], 'c' => { 'd' => 'e' } },
+                 S.json_ready({ a: [:b, 1, 2.5, true, nil, time], c: { d: 'e' } }))
+  end
+
+  def test_messages_from_a_text_only_alternates
+    hashes = [{ 'role' => 'user', 'content' => 'list files' },
+              { 'role' => 'assistant', 'content' => '', 'tool_calls' => { 'c' => { 'id' => 'c', 'name' => 'ls', 'arguments' => {} } } },
+              { 'role' => 'tool', 'content' => 'a.rb', 'tool_call_id' => 'c' },
+              { 'role' => 'user', 'content' => 'thanks' },
+              { 'role' => 'assistant', 'content' => 'welcome' }]
+    restored = S.messages_from_a(hashes, text_only: true)
+    assert_equal([%i[user thanks], %i[assistant welcome]], restored.map { [it.role, it.content.to_sym] })
+  end
 end

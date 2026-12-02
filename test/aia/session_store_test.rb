@@ -65,7 +65,7 @@ class SessionStoreTest < Minitest::Test
       store.save('work', doc)
       assert_equal 0o700, File.stat(sessions).mode & 0o777
       assert_equal 0o600, File.stat(store.path_for('work')).mode & 0o777
-      assert_equal ['work.json'], Dir.children(sessions)
+      assert_equal ['work.json', 'work.json.lock'], Dir.children(sessions).sort
     end
   end
 
@@ -82,7 +82,7 @@ class SessionStoreTest < Minitest::Test
       store = AIA::SessionStore.new(dir: dir)
       stamp = store.save('work', doc)
       File.write(store.path_for('work'), 'edited by hand, longer than before')
-      error = assert_raises(AIA::SessionError) { store.save('work', doc, expected: stamp) }
+      error = assert_raises(AIA::SessionConflictError) { store.save('work', doc, expected: stamp) }
       assert_includes error.message, 'changed on disk'
       assert_equal 'edited by hand, longer than before', File.read(store.path_for('work'))
     end
@@ -111,7 +111,7 @@ class SessionStoreTest < Minitest::Test
       store = AIA::SessionStore.new(dir: dir)
       File.stubs(:rename).raises(Errno::EACCES)
       assert_raises(Errno::EACCES) { store.save('work', doc) }
-      assert_empty Dir.children(dir)
+      assert_equal ['work.json.lock'], Dir.children(dir)
     end
   end
 
@@ -172,8 +172,9 @@ class SessionStoreTest < Minitest::Test
   def test_summaries_newest_first_with_counts_and_models
     with_tmpdir do |dir|
       store = AIA::SessionStore.new(dir: dir)
-      robots = { 'Tobor' => { 'model' => 'gpt-4o', 'messages' => [{}, {}] },
-                 'Spark' => { 'model' => 'gpt-4o', 'messages' => [{}] } }
+      msg = { 'role' => 'user', 'content' => 'hi' }
+      robots = { 'Tobor' => { 'model' => 'gpt-4o', 'messages' => [msg, msg] },
+                 'Spark' => { 'model' => 'gpt-4o', 'messages' => [msg] } }
       store.save('old', doc(updated_at: '2026-01-01T00:00:00Z'))
       store.save('new', doc(updated_at: '2026-12-01T00:00:00Z', robots: robots))
       summaries = store.summaries
@@ -207,5 +208,167 @@ class SessionStoreTest < Minitest::Test
 
   def test_most_recent_is_nil_when_empty
     with_tmpdir { |dir| assert_nil AIA::SessionStore.new(dir: dir).most_recent }
+  end
+
+  # --- structure ---
+
+  def write_raw(dir, name, data)
+    File.write(File.join(dir, "#{name}.json"), JSON.generate({ 'schema_version' => 1 }.merge(data)))
+  end
+
+  def assert_bad_shape(data, fragment)
+    with_tmpdir do |dir|
+      write_raw(dir, 'bad', data)
+      store = AIA::SessionStore.new(dir: dir)
+      error = assert_raises(AIA::SessionError) { store.load('bad') }
+      assert_includes error.message, "has the wrong structure: #{fragment}"
+      assert_equal 1, error.message.lines.size
+      refute store.summaries.first.readable?
+      assert_includes store.summaries.first.reason, fragment
+    end
+  end
+
+  def test_robots_that_are_not_an_object
+    assert_bad_shape({ 'robots' => 'x' }, '"robots" is not an object')
+  end
+
+  def test_messages_that_are_not_a_list
+    assert_bad_shape({ 'robots' => { 'Tobor' => { 'messages' => 'oops' } } }, 'robot "Tobor": "messages" is not a list')
+  end
+
+  def test_a_message_without_a_role
+    assert_bad_shape({ 'robots' => { 'Tobor' => { 'messages' => [{ 'content' => 'x' }] } } },
+                     'robot "Tobor": message 1 is not an object with a role')
+  end
+
+  def test_learnings_that_are_not_strings
+    assert_bad_shape({ 'robots' => { 'Tobor' => { 'learnings' => [1] } } }, 'robot "Tobor": "learnings" is not a list of strings')
+  end
+
+  def test_checkpoints_of_the_wrong_shape
+    assert_bad_shape({ 'robots' => {}, 'checkpoints' => [] }, '"checkpoints" is not an object')
+    assert_bad_shape({ 'robots' => {}, 'checkpoints' => { 'a' => { 'messages' => { 'Tobor' => { 'prefix' => -1 } } } } },
+                     'checkpoint "a": a prefix that is not a count')
+  end
+
+  def test_a_prefix_checkpoint_is_a_valid_shape
+    data = { 'robots' => {}, 'checkpoints' => { 'a' => { 'messages' => { 'Tobor' => { 'prefix' => 2 } } } } }
+    assert_nil AIA::SessionShape.problem(data)
+  end
+
+  def test_a_file_that_is_not_utf8_is_unreadable
+    with_tmpdir do |dir|
+      File.binwrite(File.join(dir, 'bin.json'), "{\"x\":\"\xFF\"}")
+      error = assert_raises(AIA::SessionError) { AIA::SessionStore.new(dir: dir).load('bin') }
+      assert_equal 1, error.message.lines.size
+    end
+  end
+
+  # --- ordering ---
+
+  def test_summaries_sort_by_time_not_by_text
+    with_tmpdir do |dir|
+      store = AIA::SessionStore.new(dir: dir)
+      # the night clocks went back: 01:30 EDT is 05:30 UTC, 01:15 EST is 06:15 UTC
+      store.save('before', doc(updated_at: '2026-11-01T01:30:00-04:00'))
+      store.save('after', doc(updated_at: '2026-11-01T01:15:00-05:00'))
+      assert_equal %w[after before], store.summaries.map(&:name)
+      assert_equal Time.utc(2026, 11, 1, 6, 15), store.summaries.first.updated_at
+    end
+  end
+
+  def test_a_garbage_updated_at_falls_back_to_the_file_time
+    with_tmpdir do |dir|
+      store = AIA::SessionStore.new(dir: dir)
+      store.save('garbage', doc(updated_at: 'zzz'))
+      File.utime(Time.utc(2020, 1, 1), Time.utc(2020, 1, 1), store.path_for('garbage'))
+      store.save('real', doc(updated_at: '2026-01-01T00:00:00Z'))
+      assert_equal %w[real garbage], store.summaries.map(&:name)
+      assert_equal Time.utc(2020, 1, 1), store.summaries.last.updated_at
+    end
+  end
+
+  def test_same_time_ties_break_by_name
+    with_tmpdir do |dir|
+      store = AIA::SessionStore.new(dir: dir)
+      %w[b a c].each { store.save(it, doc) }
+      assert_equal %w[a b c], store.summaries.map(&:name)
+    end
+  end
+
+  def test_most_recent_says_when_it_skips_a_newer_unreadable_file
+    with_tmpdir do |dir|
+      store = AIA::SessionStore.new(dir: dir)
+      store.save('good', doc(updated_at: '2026-01-01T00:00:00Z'))
+      write_raw(dir, 'future', { 'schema_version' => 2 })
+      notes = []
+      assert_equal 'good', store.most_recent(notify: ->(line) { notes << line })
+      assert_equal 1, notes.size
+      assert_match(/\ANote: skipped 1 newer session file\(s\) that could not be read: future \(.*schema_version 2/, notes.first)
+    end
+  end
+
+  def test_most_recent_says_nothing_when_the_newest_is_readable
+    with_tmpdir do |dir|
+      store = AIA::SessionStore.new(dir: dir)
+      File.write(File.join(dir, 'old.json'), 'nope')
+      File.utime(Time.utc(2020, 1, 1), Time.utc(2020, 1, 1), File.join(dir, 'old.json'))
+      store.save('good', doc)
+      notes = []
+      store.most_recent(notify: ->(line) { notes << line })
+      assert_empty notes
+    end
+  end
+
+  def test_summary_is_structured
+    with_tmpdir do |dir|
+      store = AIA::SessionStore.new(dir: dir)
+      store.save('work', doc.merge('aia_version' => '9.9.9'))
+      summary = store.summaries.first
+      assert summary.readable?
+      assert_nil summary.reason
+      assert_equal store.path_for('work'), summary.path
+      assert_equal '9.9.9', summary.aia_version
+      assert_kind_of Time, summary.updated_at
+    end
+  end
+
+  # --- file safety ---
+
+  def test_save_checks_and_writes_inside_the_lock
+    with_tmpdir do |dir|
+      store = AIA::SessionStore.new(dir: dir)
+      AIA::PrivateFile.expects(:locked).with(store.path_for('work')) # the block is not run
+      store.save('work', doc)
+      refute store.exist?('work')
+    end
+  end
+
+  def test_own_directory_is_kept_private
+    with_tmpdir do |dir|
+      sessions = File.join(dir, 'sessions')
+      Dir.mkdir(sessions)
+      File.chmod(0o755, sessions)
+      AIA::SessionStore.new(dir: sessions).save('work', doc)
+      assert_equal 0o700, File.stat(sessions).mode & 0o777
+    end
+  end
+
+  def test_a_user_named_directory_is_left_alone
+    with_tmpdir do |dir|
+      sessions = File.join(dir, 'mine')
+      Dir.mkdir(sessions)
+      File.chmod(0o755, sessions)
+      AIA::SessionStore.new(dir: sessions, own_dir: false).save('work', doc)
+      assert_equal 0o755, File.stat(sessions).mode & 0o777
+    end
+  end
+
+  def test_for_marks_only_the_default_directory_as_its_own
+    custom = OpenStruct.new(sessions: OpenStruct.new(dir: '/tmp/x'), paths: OpenStruct.new(aia_dir: '/a'))
+    default = OpenStruct.new(sessions: OpenStruct.new(dir: nil), paths: OpenStruct.new(aia_dir: '/a'))
+    refute AIA::SessionStore.for(custom).instance_variable_get(:@own_dir)
+    assert AIA::SessionStore.for(default).instance_variable_get(:@own_dir)
+    assert_equal '/a/sessions', AIA::SessionStore.for(default).dir
   end
 end

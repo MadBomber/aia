@@ -60,7 +60,7 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/ruby`](#ruby) | `/rb` | Chat | Sent | Run Ruby (needs `--allow-ruby-eval`) |
 | [`/say`](#say) | | Chat | Shown | Speak text aloud |
 | [`/search`](#search) | `/find` | Chat | Shown | Find earlier messages in the conversation |
-| [`/session`](#session) | | Chat | Shown | Show the saved session |
+| [`/session`](#session) | | Chat | Shown | Show the saved session, or save this conversation as a new one |
 | [`/skill`](#skill) | | Both | Sent | Insert a skill's text |
 | [`/skills`](#skills) | | Chat | Shown | List skills |
 | [`/spawn`](#spawn) | | Chat | Next prompt | One-off specialist robot |
@@ -464,7 +464,7 @@ See [Choosing Models](../everyday/models.md).
 /new [NAME]
 ```
 
-Starts a fresh conversation and saves it as session `NAME` from now on. Every robot's conversation and all checkpoints are cleared, as `/clear` does; the system prompt is kept. The previous session's file is kept, so `aia --chat --session OLD` still continues it. Without a name, the session is named after the current time, such as `20261201-140311`. If no session was active, `/new` starts saving from now. AIA will not reuse the name of a session that already exists.
+Starts a fresh conversation and saves it as session `NAME` from now on. Every robot's conversation and all checkpoints are cleared, as `/clear` does; the system prompt is kept. The previous session's file is kept, so `aia --chat --session OLD` still continues it. Without a name, the session is named after the current time, such as `20261201-140311`. If no session was active, `/new` starts saving from now. AIA will not reuse the name of a session that already exists. To keep the conversation instead of clearing it, use [`/session save NAME`](#session).
 
 ```text
 /new parser-rewrite
@@ -626,7 +626,19 @@ Messages in Tobor's conversation matching "database migration" (best first):
 
 **Use in:** Chat · **Chat output:** Shown
 
-Shows the session the chat is being saved to: its name and file, the number of messages each robot holds (not counting the system prompt), the number of checkpoints, and when it was last saved. Without an active session, it says so and how to start one.
+```text
+/session
+/session save NAME
+```
+
+Shows the session the chat is being saved to: its name and file, the number of messages each robot holds (not counting the system prompt), saved robots a resume could not restore, the number of checkpoints, and when it was last saved. While saves are failing it adds a `NOT SAVED` line with the reason. Without an active session, it says so and how to start one.
+
+`/session save NAME` saves the current conversation, its checkpoints and session-only learnings as a new session `NAME` and saves there from then on; nothing is cleared. The previous session's file stays as it was last saved. Use it when the session file was changed by another `aia` (every save fails then), or to branch a conversation. Without a name, the session is named after the current time. AIA will not reuse the name of a session that already exists. Without an active session, it starts one.
+
+```text
+/session save refactor-b
+Saved this conversation as session 'refactor-b' (/Users/you/.config/aia/sessions/refactor-b.json); it is saved there from now on.
+```
 
 ```text
 /session

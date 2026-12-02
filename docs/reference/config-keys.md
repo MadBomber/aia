@@ -140,7 +140,7 @@ Turning image generation on is a flag: `flags.paint` (`--paint`). See [Images & 
 
 | Key | Type | Default | Env | CLI | Meaning |
 |---|---|---|---|---|---|
-| `sessions.dir` | path | unset (`<paths.aia_dir>/sessions`) | `AIA_SESSIONS__DIR` | — | Directory of saved chat sessions, one `<name>.json` file each. Used by `--session`, `--resume`, `--list-sessions` and `/new`. See [Saving and resuming conversations](../everyday/chat.md#saving-and-resuming-conversations). |
+| `sessions.dir` | path | unset (`<paths.aia_dir>/sessions`) | `AIA_SESSIONS__DIR` | — | Directory of saved chat sessions, one `<name>.json` file each (with a `<name>.json.lock` used while saving). Used by `--session`, `--resume`, `--list-sessions`, `/new` and `/session save`. aia's own directory (unset: `<paths.aia_dir>/sessions`) is created 0700 and loses any group and other access on each save; a directory you name here is created 0700 if it does not exist, and otherwise left as it is. See [Saving and resuming conversations](../everyday/chat.md#saving-and-resuming-conversations). |
 
 ## `logger` — log destinations and levels {#logger}
 

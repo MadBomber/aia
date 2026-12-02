@@ -5,21 +5,25 @@
 # Stateless conversion between a robot's conversation (RubyLLM::Message
 # objects) and plain JSON-ready Hashes, for SessionStore.
 #
-# ruby_llm 2.x gives a faithful round trip: Message#to_h keeps role, content,
-# model/provider, tool calls (id, name, arguments), the tool_call_id of a
-# tool result, thinking text and signature, token counts, finish reason and
-# the provider's raw reasoning/content blocks, and Message.new accepts that
-# Hash back. What does not survive is what never could: the live HTTP
-# response (#raw), content-filter verdicts (ruby_llm leaves them out of
-# #to_h), per-attempt usage entries, and attachments that are not a path or
-# URL (an IO cannot be written to JSON). Attachments whose file is gone by
-# the time a session is restored are dropped, because the provider request
+# ruby_llm 2.x gives a faithful round trip (see MessageCopy): role, content
+# (also a missing one), model/provider, tool calls (id, name, arguments), the
+# tool_call_id of a tool result, thinking text and signature, token counts,
+# finish reason and the provider's raw reasoning/content blocks. What does
+# not survive is what never could: the live HTTP response (#raw),
+# content-filter verdicts (ruby_llm leaves them out of #to_h), per-attempt
+# usage entries, and attachments whose source is not a path or a URL (an IO
+# cannot be written to JSON). On restore, URL attachments are kept and path
+# attachments whose file is gone are dropped, because the provider request
 # would fail on them.
+#
+# Strings are made JSON-safe on the way out: bytes that are not valid UTF-8
+# (binary tool output) are replaced with U+FFFD in the saved copy.
 
-require 'json'
 require 'time'
 require_relative 'learnings_block'
 require_relative 'learning_text'
+require_relative 'message_copy'
+require_relative 'history_transfer'
 
 module AIA
   module SessionSerializer
@@ -30,29 +34,56 @@ module AIA
     # @param msg [RubyLLM::Message]
     # @return [Hash] JSON-ready (String keys)
     def message_to_h(msg)
-      hash = msg.to_h
+      hash = MessageCopy.attrs(msg)
       attachments = hash[:attachments]&.filter_map { attachment_to_h(it) }
       hash[:attachments] = attachments.nil? || attachments.empty? ? nil : attachments
-      JSON.parse(JSON.generate(hash.compact))
+      json_ready(hash.compact.merge(content: hash[:content]))
+    end
+
+    # +value+ as plain JSON data in one pass: String keys, Symbols as
+    # Strings, Strings with invalid UTF-8 bytes replaced, any other object
+    # (Time, Rational, ...) as its #to_s.
+    #
+    # @return [Hash, Array, String, Numeric, Boolean, nil]
+    def json_ready(value)
+      case value
+      when Hash then value.to_h { |key, item| [key.to_s, json_ready(item)] }
+      when Array then value.map { json_ready(it) }
+      when String then scrub_text(value)
+      when Numeric, true, false, nil then value
+      else value.to_s
+      end
+    end
+
+    # +text+ as valid UTF-8, invalid bytes replaced.
+    #
+    # @param text [String]
+    # @return [String]
+    def scrub_text(text)
+      return text if text.encoding == Encoding::UTF_8 && text.valid_encoding?
+
+      text.dup.force_encoding(Encoding::UTF_8).scrub
     end
 
     # @param hash [Hash] as written by message_to_h (String or Symbol keys)
     # @return [RubyLLM::Message]
     def message_from_h(hash)
-      attrs = hash.transform_keys(&:to_sym)
+      attrs = { content: nil }.merge(hash.transform_keys(&:to_sym))
       attachments = Array(attrs[:attachments]).select { attachment_available?(it) }
       attrs[:attachments] = attachments.empty? ? nil : attachments
       RubyLLM::Message.new(attrs)
     end
 
-    # A path or URL attachment as a Hash; nil for one whose source is an IO
-    # or other object JSON cannot hold.
+    # A path or URL attachment as a Hash with its source as a String; nil
+    # for one whose source is an IO or other object JSON cannot hold.
+    # (Attachment#to_h gives a URL as a URI and a path as a String or
+    # Pathname.)
     #
     # @param attachment [Hash]
     # @return [Hash, nil]
     def attachment_to_h(attachment)
       source = attachment[:source]
-      return nil unless source.is_a?(String) || source.is_a?(Pathname)
+      return nil unless source.is_a?(String) || source.is_a?(Pathname) || source.is_a?(URI::Generic)
 
       attachment.merge(source: source.to_s)
     end
@@ -80,7 +111,8 @@ module AIA
     # before the save does not come back (see LearningsBlock). With +text_only+ (the robot now runs
     # a different model or provider) only plain user/assistant text turns are
     # kept, rebuilt without tool calls, thinking or provider blocks, since
-    # those formats differ between providers.
+    # those formats differ between providers, and made to alternate
+    # (HistoryTransfer.alternating).
     #
     # @param hashes [Array<Hash>]
     # @param text_only [Boolean]
@@ -88,9 +120,16 @@ module AIA
     # :reek:BooleanParameter :reek:ControlParameter -- the caller decides once per robot whether its model changed
     def messages_from_a(hashes, text_only: false)
       messages = Array(hashes).map { LearningsBlock.strip_message(message_from_h(it)) }.reject { it.role == :system }
-      return messages unless text_only
+      text_only ? text_turns(messages) : messages
+    end
 
-      messages.select { text_turn?(it) }.map { RubyLLM::Message.new(role: it.role, content: it.content) }
+    # The plain text turns of +messages+, alternating user/assistant.
+    #
+    # @param messages [Array<RubyLLM::Message>]
+    # @return [Array<RubyLLM::Message>]
+    def text_turns(messages)
+      turns = messages.select { text_turn?(it) }.map { { role: it.role, content: it.content } }
+      HistoryTransfer.alternating(turns).map { RubyLLM::Message.new(it) }
     end
 
     # A user or assistant message carrying text and no tool calls.

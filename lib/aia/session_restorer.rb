@@ -15,7 +15,10 @@
 # with their saved model and role. Each robot is taught its session-only
 # learnings again, quietly (they are not written to the LearningStore). The
 # robot guards (robot: settings) are never read from the file: the fresh
-# robots were built from the current config.
+# robots were built from the current config. A restored conversation that
+# ends in an unfinished tool round (saved after a tool-call limit stopped
+# the robot) is repaired with ToolRoundRepair, so the robot accepts the next
+# request.
 
 require_relative 'session_serializer'
 require_relative 'session_checkpoints'
@@ -23,8 +26,11 @@ require_relative 'history_transfer'
 require_relative 'learning_replay'
 require_relative 'errors'
 require_relative 'compaction_summarizer'
+require_relative 'prompt_decomposer'
+require_relative 'tool_round_repair'
 
 module AIA
+  # :reek:DataClump -- the steps of restoring one robot share (robot, its saved entry, the notes)
   module SessionRestorer
     # +restored+ is the number of messages put back; +notes+ are one-line
     # remarks for the user (model changes, robots that could not be matched).
@@ -34,10 +40,10 @@ module AIA
     Result = Data.define(:restored, :notes, :kept)
 
     # Robots aia builds for one job and never makes session members: the
-    # /compact summarizer and the --decompose probe (PromptDecomposer, loaded
-    # only when used). They live outside the client, as do the --verify
-    # networks; this keeps one from being saved should it ever join it.
-    THROWAWAY_NAMES = [CompactionSummarizer::NAME, 'decompose-probe'].freeze
+    # /compact summarizer and the --decompose probe. They live outside the
+    # client, as do the --verify networks; this keeps one from being saved
+    # should it ever join it.
+    THROWAWAY_NAMES = [CompactionSummarizer::NAME, PromptDecomposer::PROBE_NAME].freeze
 
     module_function
 
@@ -89,16 +95,32 @@ module AIA
     #
     # @return [Integer] messages restored
     def restore_robot(robot, entry, notes)
-      text_only = model_changed?(entry, robot)
-      messages  = SessionSerializer.messages_from_a(entry['messages'], text_only: text_only)
-      if text_only
-        HistoryTransfer.carry_turns(robot, messages)
-        notes << model_note(robot, entry, messages.size)
-      else
-        robot.replace_messages(SessionSerializer.system_messages(robot) + messages)
-      end
+      model_changed?(entry, robot) ? carry_text(robot, entry, notes) : restore_full(robot, entry, notes)
       teach_learnings(robot, entry['learnings'])
-      messages.size
+      Array(robot.messages).count { it.role != :system }
+    end
+
+    # Put every saved message back, behind the robot's own system prompt,
+    # and repair an unfinished tool round.
+    def restore_full(robot, entry, notes)
+      robot.replace_messages(SessionSerializer.system_messages(robot) + SessionSerializer.messages_from_a(entry['messages']))
+      repair(robot, notes)
+    end
+
+    # Carry the entry's text turns to a robot that now runs another model.
+    def carry_text(robot, entry, notes)
+      carried = HistoryTransfer.carry_turns(robot, SessionSerializer.messages_from_a(entry['messages'], text_only: true))
+      notes << model_note(robot, entry, Array(carried).size)
+    end
+
+    # Drop an unfinished tool round the saved conversation ended in, as
+    # GuardMonitor does after a tool-call limit, and say so.
+    def repair(robot, notes)
+      outcome = ToolRoundRepair.repair!(robot)
+      return if outcome == :intact
+
+      notes << "Note: #{robot.name}'s saved conversation ended in an unfinished tool round; " \
+               "#{outcome == :cleared ? 'its conversation was cleared' : 'that last request was dropped'}."
     end
 
     # Teach +robot+ the saved session-only learnings it does not have yet,
@@ -137,11 +159,21 @@ module AIA
         return nil
       end
 
-      spec = { name: name, model: entry['model'], provider: entry['provider'], system_prompt: entry['system_prompt'] }
-      runnable.respond_to?(:add_robot) ? recruiter.recruit(spec, runnable) : recruiter.recruit(spec)
-    rescue AIA::Error => e
-      notes << "Note: could not restore crewmate #{name} (kept in the session file): #{e.message}"
+      recruit_into(recruiter, recruit_spec(name, entry), runnable)
+    rescue StandardError => e # a missing model or API key raises RubyLLM errors, not AIA::Error
+      notes << "Note: could not restore crewmate #{name} (kept in the session file): #{e.message.lines.first.to_s.strip}"
       nil
+    end
+
+    # @return [Hash] Crew.recruit's spec for a saved crewmate
+    def recruit_spec(name, entry)
+      { name: name, model: entry['model'], provider: entry['provider'], system_prompt: entry['system_prompt'] }
+    end
+
+    # Recruit into +runnable+ when it is a crew; otherwise let the recruiter
+    # say that there is no crew.
+    def recruit_into(recruiter, spec, runnable)
+      runnable.respond_to?(:add_robot) ? recruiter.recruit(spec, runnable) : recruiter.recruit(spec)
     end
 
     # Load the saved /checkpoint entries into ContextDirectives, in saved
@@ -168,7 +200,7 @@ module AIA
     def saved_checkpoints(data, robots)
       entries = Hash(data['robots'])
       changed = ->(name) { entries.key?(name) && model_changed?(entries[name], robots[name]) }
-      SessionCheckpoints.from_h(data['checkpoints'], robots, changed)
+      SessionCheckpoints.from_h(data['checkpoints'], robots, changed, entries)
     end
   end
 end

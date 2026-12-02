@@ -103,6 +103,9 @@ module AIA
       @checkpoint_store.clear
       @checkpoint_counter = 0
       @last_checkpoint_name = nil
+      # A resumed session's robots that could not be restored go too: the
+      # conversation they belonged to is gone.
+      SessionRecorder.current&.forget_kept if defined?(SessionRecorder)
 
       "Chat context cleared."
     end
@@ -319,13 +322,13 @@ module AIA
       robots.transform_values(&:chat)
     end
 
-    # A copy of +msg+ built from its #to_h, which ruby_llm 2.x round-trips:
-    # tool calls, the tool-result id, thinking text and signature, token
-    # counts, finish reason and the provider's raw reasoning and content
-    # blocks all survive, so a provider that needs the signed reasoning of
-    # an earlier turn (Anthropic extended thinking) accepts a /restore.
+    # A copy of +msg+ that keeps tool calls, the tool-result id, thinking
+    # text and signature, token counts, finish reason and the provider's raw
+    # reasoning and content blocks, so a provider that needs the signed
+    # reasoning of an earlier turn (Anthropic extended thinking) accepts a
+    # /restore; a reply without text is copied too (see MessageCopy).
     def deep_copy_message(msg)
-      RubyLLM::Message.new(msg.to_h)
+      MessageCopy.copy(msg)
     end
 
     def format_message_content(msg)

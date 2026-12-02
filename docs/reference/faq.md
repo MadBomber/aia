@@ -143,13 +143,13 @@ A skill named with `-s` or `/skill` isn't a subdirectory of your skills director
 
 Sessions save chats, so `--session` and `--resume` only work together with `--chat`.
 
-### `Session file …/NAME.json is not valid JSON` / `… has schema_version …`
+### `Session file …/NAME.json is not valid JSON` / `… has the wrong structure: …` / `… has schema_version …` / `… could not be restored: …`
 
 aia could not read a saved session, so it stopped rather than overwrite it. Move the file aside (or restore it from a backup) and start again; `aia --list-sessions` shows which files are unreadable.
 
 ### `Warning: could not save session 'NAME': …`
 
-A save failed, for example because the disk is full or another `aia` changed the session file since this one loaded it (`changed on disk since aia last read it`). The chat goes on, and the next successful save catches up. aia prints the warning once until a save succeeds again.
+A save failed, for example because the disk is full or another `aia` changed the session file since this one loaded it (`changed on disk since aia last read it`). The chat goes on, but nothing is saved until a save succeeds: the warning comes again every 5 failed saves, and `/session` shows `NOT SAVED`. A full disk clears up once there is space, and the next save writes the whole conversation. A file changed by another `aia` stays changed, so every later save fails too: use `/session save NEWNAME` to save the current conversation under a new name and keep saving there (`/new` would clear it). The other `aia`'s version stays in the old file.
 
 ### `ERROR: The shell 'tcsh' is not supported or the completion script is missing.`
 
