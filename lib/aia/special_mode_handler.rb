@@ -88,7 +88,19 @@ module AIA
       spec[:live] ? save_live_output(content) : display_and_save(content)
       true
     rescue StandardError => e
-      @ui_presenter.display_info("#{spec[:label]} failed: #{e.message}. Falling back to normal mode.")
+      ends_turn?(spec[:label], e)
+    end
+
+    # A failed mode normally falls back to a plain turn (returns false). A
+    # robot guard error (tool-call limit, budget) ends the turn instead
+    # (returns true): GuardMonitor reports it, and running the prompt again
+    # would only hit the same limit.
+    #
+    # @return [Boolean] whether the prompt was consumed
+    def ends_turn?(label, error)
+      return true if GuardMonitor.handled?(error)
+
+      @ui_presenter.display_info("#{label} failed: #{error.message}. Falling back to normal mode.")
       false
     end
 
@@ -102,8 +114,7 @@ module AIA
       present_result(result, prompt: prompt, ui_presenter: @ui_presenter, tracker: @tracker)
       true
     rescue StandardError => e
-      @ui_presenter.display_info("Verification failed: #{e.message}. Falling back to normal mode.")
-      false
+      ends_turn?('Verification', e)
     end
 
     # :reek:TooManyStatements -- benchmark-instrumented pipeline: decompose, concurrent fan-out, synthesis, reporting
@@ -139,8 +150,7 @@ module AIA
       present_result(final, prompt: prompt, ui_presenter: @ui_presenter, tracker: @tracker)
       true
     rescue StandardError => e
-      @ui_presenter.display_info("Decomposition failed: #{e.message}. Falling back to normal mode.")
-      false
+      ends_turn?('Decomposition', e)
     end
 
     def announce_subtasks(subtasks)
@@ -211,8 +221,7 @@ module AIA
       present_result(result, prompt: prompt, ui_presenter: @ui_presenter, tracker: @tracker)
       true
     rescue StandardError => e
-      @ui_presenter.display_info("Concurrent MCP failed: #{e.message}. Falling back to normal mode.")
-      false
+      ends_turn?('Concurrent MCP', e)
     end
 
     def handle_orchestration(prompt, _taken = nil)
@@ -228,7 +237,7 @@ module AIA
 
       true  # always consume the prompt; never fall through to normal mode
     rescue StandardError => e
-      @ui_presenter.display_info("Orchestration failed: #{e.class}: #{e.message}")
+      @ui_presenter.display_info("Orchestration failed: #{e.class}: #{e.message}") unless GuardMonitor.handled?(e)
       @ui_presenter.display_separator
       true
     end

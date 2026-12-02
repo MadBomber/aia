@@ -11,10 +11,18 @@
 
 module AIA
   class LLMErrorCollector < RobotLab::Hook
-    Entry = Data.define(:robot_name, :error) do
+    extend HookInstaller
+
+    # +detail+ is the error in one line (RobotGuard.describe): a guard error
+    # names the limit that stopped the robot and how much was used.
+    Entry = Data.define(:robot_name, :error, :detail) do
+      def initialize(robot_name:, error:, detail: nil)
+        super
+      end
+
       def to_s
         prefix = robot_name.empty? ? '' : "#{robot_name}: "
-        "#{prefix}#{error.class}: #{error.message}"
+        "#{prefix}#{detail || "#{error.class}: #{error.message}"}"
       end
     end
 
@@ -22,23 +30,15 @@ module AIA
     @mutex  = Mutex.new
 
     class << self
-      # Register the collector on +registry+ once. robot_lab's global
-      # registry (the default) is consulted by every Robot#run, including
-      # the robots a Network runs in parallel threads.
-      #
-      # @param registry [RobotLab::HookRegistry]
-      def install!(registry = RobotLab.hooks)
-        return if registry.registrations.any? { |reg| reg.handler_class == self }
-
-        registry.on(self)
-      end
-
       # robot_lab hook: a robot run raised +ctx.error+.
       #
       # @param ctx [RobotLab::RunHookContext]
       def on_error(ctx)
-        robot_name = ctx.respond_to?(:robot) ? ctx.robot&.name.to_s : ''
-        @mutex.synchronize { @errors << Entry.new(robot_name: robot_name, error: ctx.error) }
+        robot = ctx.respond_to?(:robot) ? ctx.robot : nil
+        error = ctx.error
+        name  = robot.respond_to?(:name) ? robot.name.to_s : ''
+        entry = Entry.new(robot_name: name, error: error, detail: RobotGuard.describe(error, robot))
+        @mutex.synchronize { @errors << entry }
       end
 
       # Forget the errors of the previous step.

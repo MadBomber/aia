@@ -52,6 +52,10 @@ module AIA
       # the same live server instances (see RobotFactory.mcp_servers).
       @mcp_manager = MCPConnectionManager.start(cfg)
 
+      # Repair and report robots stopped by a robot guard (tool-call limit,
+      # budget) wherever they run, including inside special-mode networks.
+      GuardMonitor.install!
+
       coordinator = StartupCoordinator.new(robot: nil, ui_presenter: @ui_presenter, mcp_manager: @mcp_manager)
       coordinator.prepare_task_board
 

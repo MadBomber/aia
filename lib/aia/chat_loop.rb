@@ -79,6 +79,7 @@ module AIA
       present_result(result,
                      streamed_content: streamed_content,
                      ui_presenter: @ui_presenter)
+      report_guard_notices
     end
 
     def run_loop
@@ -92,10 +93,21 @@ module AIA
         next if processed_prompt.nil?
 
         sync_robot_settings
-        next if special_routing_handled?(processed_prompt, @robot)
-
-        execute_and_present(processed_prompt, @robot)
+        run_turn(processed_prompt)
       end
+    end
+
+    # Route one prompt (special mode, @mention, or a plain turn), then report
+    # any robot guard that stopped a robot along the way.
+    def run_turn(processed_prompt)
+      execute_and_present(processed_prompt, @robot) unless special_routing_handled?(processed_prompt, @robot)
+      report_guard_notices
+    end
+
+    # Show what GuardMonitor recorded during the turn: a tool-call limit or a
+    # budget that stopped a robot. The session stays open.
+    def report_guard_notices
+      GuardMonitor.drain.each { @ui_presenter.display_info(it) }
     end
 
     def should_exit_chat?(input)
@@ -165,7 +177,8 @@ module AIA
     def run_streaming_turn(turn_target, processed_prompt, resolved_tools)
       @streaming_runner.run(turn_target, processed_prompt, tools: resolved_tools)
     rescue StandardError => e
-      @ui_presenter.display_info("Error communicating with AI: #{e.class}: #{e.message}")
+      # A guard error is reported after the turn (see report_guard_notices).
+      @ui_presenter.display_info("Error communicating with AI: #{e.class}: #{e.message}") unless GuardMonitor.handled?(e, turn_target)
       nil
     end
 
@@ -190,6 +203,8 @@ module AIA
 
       @robot_sync.call(@robot)
       rebind_robot_if_rebuilt
+    rescue AIA::ConfigurationError => e
+      @ui_presenter.display_info("Error: #{e.message}")
     end
 
     # Re-bind @robot when a directive rebuilt AIA.client into a different robot

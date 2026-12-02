@@ -101,6 +101,7 @@ module AIA
       raise AIA::LLMError, message unless AIA.chat?
 
       @ui.display_info(message)
+      GuardMonitor.drain.each { @ui.display_info(it) }
       @ui.display_separator
       bridge&.update_step_status(prompt_id, :failed, reason: message)
       true
