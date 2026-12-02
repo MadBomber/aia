@@ -109,8 +109,9 @@ module AIA
 
     # Carry the entry's text turns to a robot that now runs another model.
     def carry_text(robot, entry, notes)
-      carried = HistoryTransfer.carry_turns(robot, SessionSerializer.messages_from_a(entry['messages'], text_only: true))
-      notes << model_note(robot, entry, Array(carried).size)
+      turns   = SessionSerializer.text_turns(SessionSerializer.messages_from_a(entry['messages']))
+      carried = HistoryTransfer.carry_turns(robot, turns)
+      notes << model_note(robot, entry, carried) if carried
     end
 
     # Drop an unfinished tool round the saved conversation ended in, as
@@ -143,9 +144,9 @@ module AIA
     end
 
     # @return [String]
-    def model_note(robot, entry, count)
+    def model_note(robot, entry, carried)
       "Note: #{robot.name} was saved on #{entry['model']} and now runs #{robot.model}; " \
-        "carried the #{count} earlier messages over as text (tool calls left out)."
+        "#{HistoryTransfer.carried_note(carried)}"
     end
 
     # Recruit a saved crewmate again into +runnable+, or note why its
@@ -177,21 +178,24 @@ module AIA
     end
 
     # Load the saved /checkpoint entries into ContextDirectives, in saved
-    # order with sequence numbers 1..n.
+    # order, numbered 1..n across every checkpoint in the file (also those
+    # that hold only robots that were not restored, which SessionKept keeps).
     #
     # @param directives [AIA::ContextDirectives, nil]
     # @param data [Hash] a loaded session
     # @param runnable [RobotLab::Robot, RobotLab::Network]
+    # @return [Hash{String => Integer}] every saved checkpoint's new sequence number
     # :reek:FeatureEnvy -- fills the directive's checkpoint fields from the session
     def restore_checkpoints(directives, data, runnable)
-      return unless directives
+      numbers = SessionCheckpoints.numbering(data['checkpoints'])
+      return numbers unless directives
 
-      directives.checkpoint_store = saved_checkpoints(data, robots_of(runnable))
-      order = directives.names_in_saved_order
-      directives.checkpoint_store     = SessionCheckpoints.renumber(directives.checkpoint_store, order)
-      directives.checkpoint_sequence  = order.size
+      store = SessionCheckpoints.renumber(saved_checkpoints(data, robots_of(runnable)), numbers)
+      directives.checkpoint_store     = store
+      directives.checkpoint_sequence  = numbers.size
       directives.checkpoint_counter   = data['checkpoint_counter'].to_i
-      directives.last_checkpoint_name = order.include?(data['last_checkpoint']) ? data['last_checkpoint'] : nil
+      directives.last_checkpoint_name = store.key?(data['last_checkpoint']) ? data['last_checkpoint'] : nil
+      numbers
     end
 
     # The session's checkpoints rebuilt for +robots+.

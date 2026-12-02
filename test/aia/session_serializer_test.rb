@@ -179,6 +179,22 @@ class SessionSerializerTest < Minitest::Test
     assert_equal 'https://example.com/x', S.attachment_to_h({ source: URI('https://example.com/x') })[:source]
   end
 
+  def test_scrub_text_transcodes_valid_text_in_another_encoding
+    latin = 'café'.encode(Encoding::ISO_8859_1)
+    assert_equal "\xE9".b, latin.b[-1]
+    assert_equal 'café', S.scrub_text(latin)
+    assert_equal Encoding::UTF_8, S.scrub_text(latin).encoding
+  end
+
+  def test_scrub_text_scrubs_invalid_text_in_another_encoding
+    sjis = "a\x81".dup.force_encoding(Encoding::Shift_JIS)
+    assert_equal "a�", S.scrub_text(sjis)
+  end
+
+  def test_scrub_text_keeps_valid_utf8_sequences_of_a_binary_string
+    assert_equal "é�", S.scrub_text("é\xFF".b)
+  end
+
   def test_invalid_utf8_is_replaced_in_the_saved_copy
     binary = "ok \xFF\xFE done".b
     msg = RubyLLM::Message.new(role: :tool, content: binary.dup.force_encoding('UTF-8'), tool_call_id: 'c1')

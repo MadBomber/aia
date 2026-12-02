@@ -103,11 +103,17 @@ module AIA
       @checkpoint_store.clear
       @checkpoint_counter = 0
       @last_checkpoint_name = nil
-      # A resumed session's robots that could not be restored go too: the
-      # conversation they belonged to is gone.
-      SessionRecorder.current&.forget_kept if defined?(SessionRecorder)
+      "Chat context cleared.#{dropped_kept_note}"
+    end
 
-      "Chat context cleared."
+    # A resumed session's robots that could not be restored go with /clear
+    # (the conversation they belonged to is gone); say which, since the
+    # user never saw them in this chat.
+    #
+    # @return [String] "" when there were none
+    def dropped_kept_note
+      names = defined?(SessionRecorder) ? Array(SessionRecorder.current&.forget_kept) : []
+      names.empty? ? '' : " Also dropped saved robots that were not restored: #{names.join(', ')}."
     end
 
     desc "Display the current conversation context with checkpoint markers"
@@ -322,7 +328,8 @@ module AIA
       robots.transform_values(&:chat)
     end
 
-    # A copy of +msg+ that keeps tool calls, the tool-result id, thinking
+    # A new message equal to +msg+, with its own tool-call objects (see
+    # MessageCopy; not a deep copy of every string), that keeps tool calls, the tool-result id, thinking
     # text and signature, token counts, finish reason and the provider's raw
     # reasoning and content blocks, so a provider that needs the signed
     # reasoning of an earlier turn (Anthropic extended thinking) accepts a

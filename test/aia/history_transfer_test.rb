@@ -142,7 +142,8 @@ class HistoryTransferTest < Minitest::Test
 
     _, err = capture_io { AIA::HistoryTransfer.replay_history(old, broken) }
 
-    assert_equal "Note: Replaying the conversation failed (something broke); carried the 2 earlier messages over unchanged.\n", err
+    assert_equal "Note: Replaying the conversation failed (something broke); " \
+                 "carried the 2 earlier messages over as alternating text turns.\n", err
     assert_equal [[:system, "You are new."], [:user, "hi"], [:assistant, "hello"]], broken.replaced
   end
 
@@ -216,7 +217,7 @@ class HistoryTransferTest < Minitest::Test
 
     assert_empty old.runs
     assert_equal "Note: Tobor has no budget left to summarize the conversation; " \
-                 "carried the 2 earlier messages over unchanged.\n", err
+                 "carried the 2 earlier messages over as alternating text turns.\n", err
     assert_equal [[:user, "hi"], [:assistant, "hello"]], a.replaced
     assert_equal a.replaced, b.replaced
     assert_empty a.runs
@@ -313,5 +314,39 @@ class HistoryTransferTest < Minitest::Test
     _, err = capture_io { AIA::HistoryTransfer.carry_over(old, new_robot, 'why') }
     assert_equal [[:system, 'S'], [:user, 'sort'], [:assistant, 'done']], new_robot.replaced
     assert_includes err, 'carried the 2 earlier messages'
+  end
+
+  def test_carry_over_names_a_trailing_question_it_left_out
+    old = [msg(:user, 'q'), msg(:assistant, 'a'), msg(:user, "what\n about   this?")]
+    new_robot = FakeRobot.new([msg(:system, 'S')])
+    _, err = capture_io { AIA::HistoryTransfer.carry_over(old, new_robot, 'why') }
+    assert_equal [[:system, 'S'], [:user, 'q'], [:assistant, 'a']], new_robot.replaced
+    assert_equal "Note: why; carried the 2 earlier messages over as alternating text turns. The last question had no " \
+                 "answer and was not carried over: \"what about this?\"; ask it again if you still need it.\n", err
+  end
+
+  def test_alternate_reports_the_trailing_question
+    carried = AIA::HistoryTransfer.alternate([turn(:user, 'q'), turn(:assistant, 'a'), turn(:user, 'left')])
+    assert_equal [turn(:user, 'q'), turn(:assistant, 'a')], carried.turns
+    assert_equal 'left', carried.unanswered
+  end
+
+  def test_alternate_without_a_trailing_question
+    assert_nil AIA::HistoryTransfer.alternate([turn(:user, 'q'), turn(:assistant, 'a')]).unanswered
+  end
+
+  def test_carried_note_without_an_unanswered_question
+    carried = AIA::HistoryTransfer::Carried.new(turns: [1, 2], unanswered: nil)
+    assert_equal 'carried the 2 earlier messages over as alternating text turns.', AIA::HistoryTransfer.carried_note(carried)
+  end
+
+  def test_unanswered_note_trims_a_long_question
+    note = AIA::HistoryTransfer.unanswered_note('x' * 200)
+    assert_includes note, "\"#{'x' * 77}...\""
+    refute_includes note, 'x' * 78
+  end
+
+  def test_unanswered_note_keeps_a_question_of_exactly_the_quote_length
+    assert_includes AIA::HistoryTransfer.unanswered_note('y' * 80), "\"#{'y' * 80}\""
   end
 end

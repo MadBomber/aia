@@ -116,9 +116,9 @@ module AIA
 
     # @return [String] the resume line and notes
     def restore_into(runnable, data)
-      result = SessionRestorer.restore(runnable, data)
-      @kept  = SessionKept.from(data, result.kept.keys)
-      SessionRestorer.restore_checkpoints(@checkpoints.call, data, runnable)
+      result  = SessionRestorer.restore(runnable, data)
+      numbers = SessionRestorer.restore_checkpoints(@checkpoints.call, data, runnable)
+      @kept   = SessionKept.from(data, result.kept.keys, numbers)
       resumed = "Resumed session '#{@name}': #{result.restored} message(s) restored (#{path})"
       [resumed, *version_note(data['aia_version']), *result.notes].join("\n")
     end
@@ -174,8 +174,12 @@ module AIA
     end
 
     # Forget the saved robots a resume could not restore (/clear).
+    #
+    # @return [Array<String>] their names
     def forget_kept
+      names = @kept.names
       @kept = SessionKept::NONE
+      names
     end
 
     # The session document for the current state of +runnable+.

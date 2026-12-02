@@ -384,13 +384,14 @@ class SessionRecorderTest < Minitest::Test
 
   # --- kept robots ---
 
-  def resumed_with_spark(dir)
+  def resumed_with_spark(dir, extra_checkpoints = {})
     store = AIA::SessionStore.new(dir: dir)
     spark = { 'model' => 'gpt-4o-mini', 'recruit' => false, 'messages' => [{ 'role' => 'user', 'content' => 'old' }] }
     recorder_in(dir).save(converse(build_robot))
     data = store.load('work').tap { it['robots']['Spark'] = spark }
     data['checkpoints'] = { 'cp' => { 'position' => 5, 'sequence' => 1,
                                       'messages' => { 'Tobor' => { 'prefix' => 4 }, 'Spark' => { 'prefix' => 1 } } } }
+                          .merge(extra_checkpoints)
     recorder = recorder_in(dir)
     robot = build_robot
     recorder.resume(robot, data)
@@ -417,6 +418,56 @@ class SessionRecorderTest < Minitest::Test
 
       refute store.load('work')['robots'].key?('Spark')
       refute store.load('work')['checkpoints']['cp']['messages'].key?('Spark')
+    end
+  end
+
+  SPARK_ONLY = { 'sparkonly' => { 'position' => 2, 'sequence' => 2, 'topic_preview' => 'old',
+                                  'messages' => { 'Spark' => { 'prefix' => 1 } } } }.freeze
+
+  def test_a_checkpoint_of_kept_robots_only_is_written_back
+    with_tmpdir do |dir|
+      recorder, robot, store = resumed_with_spark(dir, SPARK_ONLY)
+      assert_equal %w[cp], @directives.checkpoint_store.keys
+      recorder.save(robot)
+      saved = store.load('work')['checkpoints']
+      assert_equal %w[cp sparkonly], saved.keys.sort
+      assert_equal({ 'Spark' => { 'prefix' => 1 } }, saved['sparkonly']['messages'])
+      assert_equal 2, saved['sparkonly']['sequence']
+      assert_equal 1, saved['cp']['sequence']
+    end
+  end
+
+  def test_a_checkpoint_of_kept_robots_only_survives_a_second_resume
+    with_tmpdir do |dir|
+      recorder, robot, store = resumed_with_spark(dir, SPARK_ONLY)
+      recorder.save(robot)
+      again = recorder_in(dir)
+      again.resume(build_robot, store.load('work'))
+      again.instance_variable_set(:@stamp, store.stamp('work'))
+      again.save(robot)
+      assert_equal %w[cp sparkonly], store.load('work')['checkpoints'].keys.sort
+    end
+  end
+
+  def test_clear_drops_a_checkpoint_of_kept_robots_only_and_says_so
+    with_tmpdir do |dir|
+      recorder, robot, store = resumed_with_spark(dir, SPARK_ONLY)
+      AIA::SessionRecorder.current = recorder
+      AIA.stubs(:client).returns(robot)
+      message = @directives.clear([])
+      recorder.save(robot)
+      assert_equal 'Chat context cleared. Also dropped saved robots that were not restored: Spark.', message
+      assert_empty store.load('work')['checkpoints']
+    ensure
+      AIA.unstub(:client)
+    end
+  end
+
+  def test_forget_kept_returns_the_names
+    with_tmpdir do |dir|
+      recorder, = resumed_with_spark(dir)
+      assert_equal ['Spark'], recorder.forget_kept
+      assert_empty recorder.forget_kept
     end
   end
 

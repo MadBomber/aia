@@ -2,7 +2,10 @@
 
 # lib/aia/message_copy.rb
 #
-# A faithful copy of a RubyLLM::Message, for /checkpoint and saved sessions.
+# An independent copy of a RubyLLM::Message, for /checkpoint and saved
+# sessions: a new Message with its own tool-call objects (the content and
+# other strings are shared, not duplicated), so a later change to the
+# original's tool calls does not reach the copy.
 # ruby_llm 2.x round-trips Message#to_h through Message.new (tool calls,
 # thinking text and signature, tokens, raw provider blocks), except that
 # #to_h leaves out nil values while Message.new requires :content: an
@@ -20,7 +23,7 @@ module AIA
     end
 
     # @param msg [RubyLLM::Message]
-    # @return [RubyLLM::Message] a new, equal message
+    # @return [RubyLLM::Message] a new, equal message with its own tool-call objects
     def copy(msg)
       RubyLLM::Message.new(attrs(msg))
     end

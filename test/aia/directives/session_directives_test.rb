@@ -83,6 +83,26 @@ class SessionDirectivesTest < Minitest::Test
     end
   end
 
+  def test_new_session_message_names_robots_left_in_the_previous_file
+    previous = AIA::SessionRecorder.new(name: 'old', store: AIA::SessionStore.new(dir: '/unused'))
+    message  = @instance.new_session_message('fresh', '/x/fresh.json', previous, %w[Ada Spark])
+    assert_equal "Started new session 'fresh' (/x/fresh.json). Session 'old' is kept. " \
+                 "Its saved robots that were not restored (Ada, Spark) stay there, not in 'fresh'.", message
+  end
+
+  def test_kept_names_without_a_recorder
+    assert_empty @instance.kept_names(nil)
+  end
+
+  def test_new_reports_kept_robots_of_the_previous_session
+    with_tmpdir do |dir|
+      old = recorder_in(dir, 'old')
+      old.instance_variable_set(:@kept, AIA::SessionKept.new({ 'Ada' => { 'messages' => [] } }))
+      AIA::SessionRecorder.current = old
+      assert_includes @instance.new(['fresh']), 'not restored (Ada) stay there'
+    end
+  end
+
   def test_new_without_an_active_session_starts_saving_in_the_configured_dir
     with_tmpdir do |dir|
       AIA.stubs(:config).returns(OpenStruct.new(sessions: OpenStruct.new(dir: dir)))

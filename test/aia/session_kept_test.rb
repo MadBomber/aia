@@ -47,6 +47,48 @@ class SessionKeptTest < Minitest::Test
     refute merged.key?('b')
   end
 
+  def only_spark
+    data.tap { it['checkpoints']['s'] = { 'sequence' => 7, 'topic_preview' => 'p', 'messages' => { 'Spark' => { 'prefix' => 1 } } } }
+  end
+
+  def test_from_keeps_a_checkpoint_of_kept_robots_whole_with_its_new_number
+    kept = K.from(only_spark, ['Spark'], { 's' => 3 })
+    assert_equal ['s'], kept.checkpoints.keys
+    assert_equal 3, kept.checkpoints['s']['sequence']
+    assert_equal 'p', kept.checkpoints['s']['topic_preview']
+    refute kept.slices.key?('s')
+  end
+
+  def test_from_keeps_the_saved_sequence_without_a_new_number
+    assert_equal 7, K.from(only_spark, ['Spark']).checkpoints['s']['sequence']
+  end
+
+  def test_only_needs_messages_of_the_named_robots_only
+    assert K.only?({ 'messages' => { 'Spark' => [] } }, ['Spark'])
+    refute K.only?({ 'messages' => { 'Spark' => [], 'Tobor' => [] } }, ['Spark'])
+    refute K.only?({ 'messages' => {} }, ['Spark'])
+  end
+
+  def test_whole_checkpoints_takes_only_those_of_the_named_robots
+    whole = K.whole_checkpoints(only_spark['checkpoints'], ['Spark'], {})
+    assert_equal ['s'], whole.keys
+  end
+
+  def test_merge_slices_adds_checkpoints_of_kept_robots
+    merged = K.from(only_spark, ['Spark']).merge_slices({ 'a' => { 'messages' => { 'Tobor' => [] } } })
+    assert_equal %w[s a], merged.keys
+    assert_equal({ 'Spark' => { 'prefix' => 1 } }, merged['s']['messages'])
+  end
+
+  def test_a_live_checkpoint_of_the_same_name_replaces_a_kept_one
+    live = { 's' => { 'messages' => { 'Tobor' => [] } } }
+    assert_equal live, K.from(only_spark, ['Spark']).merge_slices(live)
+  end
+
+  def test_without_drops_checkpoints_of_the_dropped_robots
+    assert_empty K.from(only_spark, ['Spark']).without(['Spark']).checkpoints
+  end
+
   def test_none_is_empty
     assert_empty K::NONE
   end

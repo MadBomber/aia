@@ -16,9 +16,10 @@
 #
 # On restore each robot's current system prompt goes back in front, robots
 # that now run another model get their text turns only, and the sequence
-# numbers are renumbered 1..n in saved order (ContextDirectives#
-# names_in_saved_order decides the order; entries from older files without
-# a sequence come first).
+# numbers are renumbered 1..n in saved order across every checkpoint in the
+# file (.numbering: entries without a sequence come first, in file order,
+# as ContextDirectives#names_in_saved_order has it), including checkpoints
+# that hold only robots the resume could not restore (see SessionKept).
 
 require 'time'
 require_relative 'session_serializer'
@@ -107,13 +108,27 @@ module AIA
       end
     end
 
-    # +store+ in +order+, with sequence numbers 1..n.
+    # Sequence numbers 1..n for every checkpoint in the file, oldest first:
+    # those without a sequence first, in file order, then by sequence.
+    #
+    # @param saved [Hash{String => Hash}] the file's checkpoints
+    # @return [Hash{String => Integer}]
+    def numbering(saved)
+      saved = Hash(saved)
+      order = saved.keys.sort_by.with_index do |name, index|
+        sequence = saved[name]['sequence']
+        sequence.is_a?(Integer) ? [1, sequence] : [0, index]
+      end
+      order.each_with_index.to_h { |name, index| [name, index + 1] }
+    end
+
+    # +store+ in the order of +numbers+, each entry with its number.
     #
     # @param store [Hash{String => Hash}]
-    # @param order [Array<String>] the names, oldest first
+    # @param numbers [Hash{String => Integer}] see .numbering
     # @return [Hash{String => Hash}]
-    def renumber(store, order)
-      order.each_with_index.to_h { |name, index| [name, store[name].merge(sequence: index + 1)] }
+    def renumber(store, numbers)
+      store.sort_by { |name, _entry| numbers.fetch(name, 0) }.to_h { |name, entry| [name, entry.merge(sequence: numbers[name])] }
     end
   end
 end

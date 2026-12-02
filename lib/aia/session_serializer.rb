@@ -60,9 +60,18 @@ module AIA
     # @param text [String]
     # @return [String]
     def scrub_text(text)
-      return text if text.encoding == Encoding::UTF_8 && text.valid_encoding?
+      encoding = text.encoding
+      return text if encoding == Encoding::UTF_8 && text.valid_encoding?
+      return text.encode(Encoding::UTF_8, invalid: :replace, undef: :replace) if foreign_text?(text)
 
       text.dup.force_encoding(Encoding::UTF_8).scrub
+    end
+
+    # Valid text in an encoding other than UTF-8 and binary, which can be
+    # transcoded rather than relabelled (ISO-8859-1 "café" stays "café").
+    def foreign_text?(text)
+      encoding = text.encoding
+      encoding != Encoding::UTF_8 && encoding != Encoding::BINARY && text.valid_encoding?
     end
 
     # @param hash [Hash] as written by message_to_h (String or Symbol keys)
@@ -120,16 +129,19 @@ module AIA
     # :reek:BooleanParameter :reek:ControlParameter -- the caller decides once per robot whether its model changed
     def messages_from_a(hashes, text_only: false)
       messages = Array(hashes).map { LearningsBlock.strip_message(message_from_h(it)) }.reject { it.role == :system }
-      text_only ? text_turns(messages) : messages
+      return messages unless text_only
+
+      turns = text_turns(messages).map { { role: it.role, content: it.content } }
+      HistoryTransfer.alternating(turns).map { RubyLLM::Message.new(it) }
     end
 
-    # The plain text turns of +messages+, alternating user/assistant.
+    # The plain user/assistant text turns of +messages+, rebuilt without
+    # tool calls, thinking or provider blocks (not yet made to alternate).
     #
     # @param messages [Array<RubyLLM::Message>]
     # @return [Array<RubyLLM::Message>]
     def text_turns(messages)
-      turns = messages.select { text_turn?(it) }.map { { role: it.role, content: it.content } }
-      HistoryTransfer.alternating(turns).map { RubyLLM::Message.new(it) }
+      messages.select { text_turn?(it) }.map { RubyLLM::Message.new(role: it.role, content: it.content) }
     end
 
     # A user or assistant message carrying text and no tool calls.

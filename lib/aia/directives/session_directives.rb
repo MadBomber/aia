@@ -31,8 +31,9 @@ module AIA
       store    = previous&.store || configured_store
       return exists_error(name) if store.exist?(name)
 
+      not_restored = kept_names(previous)
       start_new_session(name, store)
-      new_session_message(name, store.path_for(name), previous)
+      new_session_message(name, store.path_for(name), previous, not_restored)
     rescue SessionError => e
       "Error: #{e.message}"
     end
@@ -88,9 +89,22 @@ module AIA
       end
     end
 
+    # The saved robots +recorder+'s resume could not restore.
+    #
+    # @param recorder [AIA::SessionRecorder, nil]
+    # @return [Array<String>]
+    def kept_names(recorder)
+      recorder ? recorder.kept.names : []
+    end
+
     # @param previous [AIA::SessionRecorder, nil] the session that was active
-    def new_session_message(name, path, previous)
+    # @param not_restored [Array<String>] its saved robots a resume could not
+    #   restore: they stay in its file, not in the new session
+    def new_session_message(name, path, previous, not_restored = [])
       kept = previous ? " Session '#{previous.name}' is kept." : ""
+      unless not_restored.empty?
+        kept += " Its saved robots that were not restored (#{not_restored.join(', ')}) stay there, not in '#{name}'."
+      end
       "Started new session '#{name}' (#{path}).#{kept}"
     end
 

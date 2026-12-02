@@ -81,7 +81,7 @@ class SessionRestorerTest < Minitest::Test
     assert_equal %i[system user assistant], chief.messages.map(&:role)
     assert_equal 1, result.notes.size
     assert_includes result.notes.first, 'saved on claude-sonnet-4 and now runs gpt-4o'
-    assert_includes result.notes.first, 'carried the 2 earlier messages over as text'
+    assert_includes result.notes.first, 'carried the 2 earlier messages over as alternating text turns.'
   end
 
   def test_restore_strips_the_saved_learnings_block
@@ -234,8 +234,31 @@ class SessionRestorerTest < Minitest::Test
     assert_nil directives.last_checkpoint_name
   end
 
-  def test_restore_checkpoints_without_directives_is_a_no_op
-    assert_nil R.restore_checkpoints(nil, checkpoints_data, build_robot)
+  def test_restore_checkpoints_without_directives_only_numbers_them
+    assert_equal({ 'cp' => 1 }, R.restore_checkpoints(nil, checkpoints_data, build_robot))
+  end
+
+  def test_restore_checkpoints_counts_checkpoints_of_robots_not_restored
+    directives = AIA::ContextDirectives.new
+    data = checkpoints_data
+    first = data['checkpoints']['cp']
+    data['checkpoints'] = { 'cp' => first.merge('sequence' => 1),
+                            'gone' => first.merge('sequence' => 2, 'messages' => { 'Ada' => [] }),
+                            'last' => first.merge('sequence' => 3) }
+    numbers = R.restore_checkpoints(directives, data, build_robot)
+
+    assert_equal({ 'cp' => 1, 'gone' => 2, 'last' => 3 }, numbers)
+    assert_equal({ 'cp' => 1, 'last' => 3 }, directives.checkpoint_store.transform_values { it[:sequence] })
+    assert_equal 3, directives.checkpoint_sequence
+  end
+
+  def test_a_model_change_names_a_trailing_unanswered_question
+    hashes = S.conversation_to_a([RubyLLM::Message.new(role: :user, content: 'q1'),
+                                  RubyLLM::Message.new(role: :assistant, content: 'a1'),
+                                  RubyLLM::Message.new(role: :user, content: 'still open?')])
+    result = R.restore(build_robot(model: 'gpt-4o'), saved_session('Tobor' => entry(model: 'claude-sonnet-4', messages: hashes)))
+    assert_includes result.notes.first, 'carried the 2 earlier messages over as alternating text turns.'
+    assert_includes result.notes.first, 'not carried over: "still open?"'
   end
 
   # --- review fixes ---
@@ -274,7 +297,7 @@ class SessionRestorerTest < Minitest::Test
 
     assert_equal %i[system user assistant], chief.messages.map(&:role)
     assert_equal 'list the files', chief.messages[1].content
-    assert_includes result.notes.first, 'carried the 2 earlier messages over as text'
+    assert_includes result.notes.first, 'carried the 2 earlier messages over as alternating text turns.'
   end
 
   def test_throwaway_robots_are_named_by_their_owners

@@ -60,9 +60,23 @@ class SessionCheckpointsTest < Minitest::Test
   end
 
   def test_renumber_orders_and_numbers_from_one
-    renumbered = C.renumber({ 'a' => { sequence: 7 }, 'b' => { sequence: nil } }, %w[b a])
+    renumbered = C.renumber({ 'a' => { sequence: 7 }, 'b' => { sequence: nil } }, { 'b' => 1, 'a' => 2 })
     assert_equal %w[b a], renumbered.keys
     assert_equal([1, 2], renumbered.values.map { it[:sequence] })
+  end
+
+  def test_renumber_keeps_gaps_left_by_checkpoints_not_in_the_store
+    renumbered = C.renumber({ 'c' => {}, 'a' => {} }, { 'a' => 1, 'b' => 2, 'c' => 3 })
+    assert_equal({ 'a' => 1, 'c' => 3 }, renumbered.transform_values { it[:sequence] })
+  end
+
+  def test_numbering_puts_entries_without_a_sequence_first_in_file_order
+    saved = { 'late' => { 'sequence' => 9 }, 'old2' => {}, 'early' => { 'sequence' => 4 }, 'old1' => { 'sequence' => 'x' } }
+    assert_equal({ 'old2' => 1, 'old1' => 2, 'early' => 3, 'late' => 4 }, C.numbering(saved))
+  end
+
+  def test_numbering_of_nothing
+    assert_empty C.numbering(nil)
   end
 
   # --- prefix slices ---

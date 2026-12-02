@@ -163,6 +163,12 @@ Removes the conversation history from every robot in the session. The system pro
 Chat context cleared.
 ```
 
+In a resumed session, saved robots that could not be restored (see [`/session`](#session)) are dropped too, and named:
+
+```text
+Chat context cleared. Also dropped saved robots that were not restored: Ada.
+```
+
 ## /compact
 
 **Use in:** Chat · **Chat output:** Shown
@@ -464,7 +470,7 @@ See [Choosing Models](../everyday/models.md).
 /new [NAME]
 ```
 
-Starts a fresh conversation and saves it as session `NAME` from now on. Every robot's conversation and all checkpoints are cleared, as `/clear` does; the system prompt is kept. The previous session's file is kept, so `aia --chat --session OLD` still continues it. Without a name, the session is named after the current time, such as `20261201-140311`. If no session was active, `/new` starts saving from now. AIA will not reuse the name of a session that already exists. To keep the conversation instead of clearing it, use [`/session save NAME`](#session).
+Starts a fresh conversation and saves it as session `NAME` from now on. Every robot's conversation and all checkpoints are cleared, as `/clear` does; the system prompt is kept. The previous session's file is kept, so `aia --chat --session OLD` still continues it; saved robots it could not restore stay in that file, and `/new` names them. Without a name, the session is named after the current time, such as `20261201-140311`. If no session was active, `/new` starts saving from now. AIA will not reuse the name of a session that already exists. To keep the conversation instead of clearing it, use [`/session save NAME`](#session).
 
 ```text
 /new parser-rewrite

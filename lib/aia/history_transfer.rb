@@ -158,26 +158,55 @@ module AIA
     #
     # @param turns [Array<RubyLLM::Message>, nil]
     # @param new_robot [RobotLab::Robot, RobotLab::Network]
-    # @param reason [String] why the turns are carried over as they were
+    # @param reason [String] why the turns are carried over as text
     def carry_over(turns, new_robot, reason)
       turns = Array(turns)
       return if turns.empty?
 
       carried = recipients(new_robot).filter_map { carry_turns(it, turns) }.first
-      $stderr.puts "Note: #{reason}; carried the #{(carried || turns).size} earlier messages over unchanged."
+      $stderr.puts "Note: #{reason}; #{carried_note(carried || Carried.new(turns: turns, unanswered: nil))}"
+    end
+
+    # What a carry-over did, for the one-line notes: the turns carried and
+    # the trailing question left out because it had no answer (or nil).
+    Carried = Data.define(:turns, :unanswered)
+
+    # The longest part of an unanswered question a note quotes.
+    QUOTE_LENGTH = 80
+
+    # "carried the N earlier messages over as alternating text turns.",
+    # plus the question that was left out, if one was.
+    #
+    # @param carried [Carried]
+    # @return [String]
+    def carried_note(carried)
+      note = "carried the #{carried.turns.size} earlier messages over as alternating text turns."
+      question = carried.unanswered
+      question ? "#{note} #{unanswered_note(question)}" : note
+    end
+
+    # The sentence naming a question left out of a carry-over, trimmed to
+    # one line.
+    #
+    # @param question [String]
+    # @return [String]
+    def unanswered_note(question)
+      text = question.to_s.split.join(' ')
+      text = "#{text[0, QUOTE_LENGTH - 3]}..." if text.length > QUOTE_LENGTH
+      "The last question had no answer and was not carried over: \"#{text}\"; ask it again if you still need it."
     end
 
     # Replace +robot+'s conversation with its system prompt plus +turns+
     # (without the learnings block; see LearningsBlock), made to alternate
     # user/assistant (see #alternating).
     #
-    # @return [Array<Hash>, nil] the turns carried; nil when +robot+ cannot take them
+    # @return [Carried, nil] what was carried; nil when +robot+ cannot take turns
     def carry_turns(robot, turns)
       return unless robot.respond_to?(:replace_messages)
 
       system  = Array(robot.messages).select { it.role == :system }
-      carried = alternating(turns.map { { role: it.role, content: LearningsBlock.strip(it.content.to_s) } })
-      robot.replace_messages(system + carried)
+      carried = alternate(turns.map { { role: it.role, content: LearningsBlock.strip(it.content.to_s) } })
+      robot.replace_messages(system + carried.turns)
       carried
     end
 
@@ -192,8 +221,19 @@ module AIA
     # @param turns [Array<Hash>]
     # @return [Array<Hash>]
     def alternating(turns)
+      alternate(turns).turns
+    end
+
+    # #alternating, and the trailing question it left out (nil when none).
+    #
+    # @param turns [Array<Hash>]
+    # @return [Carried]
+    def alternate(turns)
       carried = turns.each_with_object([]) { |turn, out| add_turn(out, turn) }
-      carried.last&.fetch(:role) == :user ? carried[0...-1] : carried
+      last    = carried.last
+      return Carried.new(turns: carried, unanswered: nil) unless last&.fetch(:role) == :user
+
+      Carried.new(turns: carried[0...-1], unanswered: last[:content])
     end
 
     # Add +turn+ to the alternating list +out+.
