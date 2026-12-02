@@ -32,7 +32,7 @@ module AIA
     # @param factory [#rebuild, #llm_params] builds and parameterizes clients
     # @param notify [#call] shows a one-line note to the user; stderr by
     #   default, so it never lands in piped output
-    def initialize(config, client, factory: RobotFactory, notify: ->(line) { $stderr.puts(line) })
+    def initialize(config, client, factory: RobotFactory, notify: ->(line) { NarrationOutput.note(line) })
       @config  = config
       @factory = factory
       @notify  = notify

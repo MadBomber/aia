@@ -237,6 +237,30 @@ class SessionTest < Minitest::Test
     assert_raises(stop) { @session.start }
   end
 
+  # The hooks: list names classes the --require libraries define; it is
+  # checked before any MCP server is started.
+  def test_start_installs_config_hooks_after_requiring_libs
+    stop = Class.new(StandardError)
+    order = sequence('startup')
+    AIA::ToolLoader.expects(:require_libs).with(AIA.config).in_sequence(order)
+    AIA::ConfigHooks.expects(:install).with(AIA.config).in_sequence(order)
+    AIA::MCPConnectionManager.expects(:start).with(AIA.config).in_sequence(order).raises(stop)
+
+    assert_raises(stop) { @session.start }
+  end
+
+  def test_start_installs_the_turn_recorder_and_narration
+    stop = Class.new(StandardError)
+    RobotLab.stubs(:hooks).returns(RobotLab::HookRegistry.new)
+    AIA::ToolLoader.stubs(:require_libs)
+    AIA::MCPConnectionManager.stubs(:start)
+    AIA::TurnRecorder.expects(:install!)
+    AIA::Narration.expects(:enable).with(AIA.config)
+    AIA::StartupCoordinator.stubs(:new).raises(stop)
+
+    assert_raises(stop) { @session.start }
+  end
+
   def test_start_does_not_register_at_exit_hook
     # After the fix, Session#start must NOT call at_exit at all — even on
     # the non-early-return code path that previously contained the hook.
@@ -248,6 +272,8 @@ class SessionTest < Minitest::Test
     Kernel.define_method(:at_exit) { at_exit_call_count += 1 }
 
     begin
+      # The hooks start installs go on a registry of this test's own.
+      RobotLab.stubs(:hooks).returns(RobotLab::HookRegistry.new)
       mock_robot = mock('robot')
       AIA::RobotFactory.stubs(:build).returns(mock_robot)
       AIA.stubs(:client=)

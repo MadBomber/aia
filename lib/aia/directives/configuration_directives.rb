@@ -45,7 +45,7 @@ module AIA
     alias topp top_p
 
     desc "Dump session cost/token metrics as CSV"
-    # :reek:TooManyStatements -- CSV assembly: guards, header, rows, totals, print, optional file append
+    # :reek:TooManyStatements -- two guards, then build, print and optionally append the CSV
     def cost(args = [], context_manager = nil)
       tracker = AIA.session_tracker
       unless tracker
@@ -59,15 +59,7 @@ module AIA
         return ''
       end
 
-      has_similarity = turns.any? { |t| t.key?(:similarity) }
-
-      header = %w[model input_tokens output_tokens total_tokens cost elapsed]
-      header << 'similarity' if has_similarity
-      lines = [header.join(',')]
-      turns.each { |turn| lines << cost_row(turn, has_similarity).join(',') }
-      lines << cost_totals_row(turns, has_similarity).join(',')
-
-      csv = lines.join("\n")
+      csv = cost_csv(turns)
       puts
       puts csv
       puts
@@ -158,6 +150,28 @@ module AIA
         row << (sim.nil? ? 'ref' : "%.1f%%" % (sim * 100))
       end
       row
+    end
+
+    # The /cost CSV: a header, a row per turn and the TOTAL row. A similarity
+    # column is added when a multi-model turn scored its answers, and a last
+    # purpose column when a row was not the conversation (see RunPurpose).
+    def cost_csv(turns)
+      similarity = turns.any? { |t| t.key?(:similarity) }
+      purpose    = turns.any? { |t| t[:purpose] }
+      rows   = [cost_header(similarity), *turns.map { cost_row(it, similarity) }, cost_totals_row(turns, similarity)]
+      labels = ['purpose', *turns.map { it[:purpose] }, nil]
+      rows.zip(labels).map { |row, label| with_purpose(row, label, purpose).join(',') }.join("\n")
+    end
+
+    def cost_header(similarity)
+      header = %w[model input_tokens output_tokens total_tokens cost elapsed]
+      similarity ? header << 'similarity' : header
+    end
+
+    # +row+ with a last purpose column when +shown+ (some row of /cost was
+    # not the conversation: compaction, a special mode, a probe ...).
+    def with_purpose(row, purpose, shown)
+      shown ? row << purpose.to_s : row
     end
 
     # The TOTAL summary row across all turns.

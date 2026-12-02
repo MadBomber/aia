@@ -80,13 +80,14 @@ module AIA
     # The learnings block robot_lab put in front of each user message is
     # taken off: the new robot puts its own in front again.
     # If the replay fails part way, the turns are carried over as they were
-    # (see #carry_over), so the conversation is never dropped.
+    # (see #carry_over), so the conversation is never dropped. /cost labels
+    # the replayed runs 'model_replay'.
     def replay_history(old_robot, new_robot)
       turns      = conversation(old_robot)
       user_turns = turns.select { it.role == :user }
       return if user_turns.empty?
 
-      recipients(new_robot).each { replay_turns(it, user_turns) }
+      RunPurpose.during('model_replay') { recipients(new_robot).each { replay_turns(it, user_turns) } }
     rescue StandardError => e
       carry_over(turns, new_robot, "Replaying the conversation failed (#{e.message})")
     end
@@ -107,6 +108,7 @@ module AIA
     # without asking; the same happens when the summary fails. A guard stop
     # of the old chief here is not reported with GuardMonitor's usual advice
     # ("/model to rebuild the crew"): the crew is being rebuilt right now.
+    # /cost labels the summary and injection runs 'model_summary'.
     def summarize_history(old_robot, new_robot)
       turns = conversation(old_robot)
       return if turns.empty?
@@ -114,7 +116,7 @@ module AIA
       chief = chief_of(old_robot)
       return carry_over(turns, new_robot, "#{chief.name} has no budget left to summarize the conversation") if exhausted?(chief)
 
-      inject_summary(summarize(chief, turns), new_robot)
+      RunPurpose.during('model_summary') { inject_summary(summarize(chief, turns), new_robot) }
     rescue StandardError => e
       GuardMonitor.withdraw(e)
       carry_over(turns, new_robot, "Summarizing the conversation failed (#{e.message})")
@@ -164,7 +166,7 @@ module AIA
       return if turns.empty?
 
       carried = recipients(new_robot).filter_map { carry_turns(it, turns) }.first
-      $stderr.puts "Note: #{reason}; #{carried_note(carried || Carried.new(turns: turns, unanswered: nil))}"
+      NarrationOutput.note("Note: #{reason}; #{carried_note(carried || Carried.new(turns: turns, unanswered: nil))}")
     end
 
     # What a carry-over did, for the one-line notes: the turns carried and

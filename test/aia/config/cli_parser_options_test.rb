@@ -265,6 +265,14 @@ class CLIParserCreateOptionParserTest < Minitest::Test
     assert_equal %w[json yaml], options[:require_libs]
   end
 
+  def test_hook_is_repeatable_and_takes_a_comma_list
+    options = {}
+    parser = AIA::CLIParser.send(:create_option_parser, options)
+    rest = parser.parse!(['--hook', 'Audit::ToolLog, Timer', '--hook', 'Tracer', 'my_prompt'])
+    assert_equal %w[Audit::ToolLog Timer Tracer], options[:hooks]
+    assert_equal ['my_prompt'], rest
+  end
+
   def test_repeated_tools_flags_accumulate
     Dir.mktmpdir do |dir|
       a = File.join(dir, 'a.rb')

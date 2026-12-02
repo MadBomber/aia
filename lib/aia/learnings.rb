@@ -29,6 +29,7 @@
 # (or SystemCallError / IOError); aia shows it as "not saved: ...".
 
 require_relative 'learning_settings'
+require_relative 'narration'
 
 module AIA
   module Learnings
@@ -57,7 +58,7 @@ module AIA
       # @param cwd [String] the directory the project scope is taken from
       # @param notify [#call] shows a one-line note; stderr by default
       # @return [Integer] the number of stored learnings loaded
-      def start(config, writable:, cwd: Dir.pwd, notify: ->(line) { $stderr.puts(line) })
+      def start(config, writable:, cwd: Dir.pwd, notify: ->(line) { NarrationOutput.note(line) })
         reset!
         return 0 unless LearningSettings.enabled?(config)
 

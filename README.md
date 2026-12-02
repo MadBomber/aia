@@ -497,6 +497,7 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | | `--mcp FILE` | | |
 | | `--mcp-list` | | |
 | `require_libs` | `--rq`, `--require` | `[]` | |
+| `hooks` | `--hook` | `[]` | `AIA_HOOKS` |
 
 **Logging:**
 

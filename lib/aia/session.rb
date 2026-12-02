@@ -48,6 +48,8 @@ module AIA
       # --require libraries first, so mcp_servers: entries can name the
       # RubyLLM::MCP subclasses they define (e.g. SharedTools::MCP::Memory).
       ToolLoader.require_libs(cfg)
+      # The hooks: list (--hook) names classes those libraries define.
+      ConfigHooks.install(cfg)
 
       # Connect MCP servers next: every robot built from here on is handed
       # the same live server instances (see RobotFactory.mcp_servers).
@@ -58,6 +60,9 @@ module AIA
       GuardMonitor.install!
       # Say when robot.auto_compact compacted a conversation.
       CompactionNotice.install!
+      # Count what every robot run used (/cost), and narrate runs with --verbose.
+      TurnRecorder.install!
+      Narration.enable(cfg)
 
       # Saved learnings (learnings.enabled) for the robots built below;
       # a one-shot run reads them but never writes.

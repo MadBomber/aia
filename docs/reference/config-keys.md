@@ -116,7 +116,7 @@ Turning image generation on is a flag: `flags.paint` (`--paint`). See [Images & 
 | `flags.chat` | `false` | `AIA_FLAGS__CHAT` | `--chat` | Start a chat session. |
 | `flags.cost` | `false` | `AIA_FLAGS__COST` | `--cost` | Show cost per turn. |
 | `flags.debug` | `false` | `AIA_FLAGS__DEBUG` | `-d`, `--debug` | Debug output. |
-| `flags.verbose` | `false` | `AIA_FLAGS__VERBOSE` | `-v` | Extra detail. |
+| `flags.verbose` | `false` | `AIA_FLAGS__VERBOSE` | `-v` | Extra detail, and narration of each robot's LLM and tool calls on stderr. |
 | `flags.fuzzy` | `false` | `AIA_FLAGS__FUZZY` | `-f` | Choose the prompt with fzf. |
 | `flags.tokens` | `false` | `AIA_FLAGS__TOKENS` | `--tokens` | Show tokens and elapsed time per turn. |
 | `flags.no_mcp` | `false` | `AIA_FLAGS__NO_MCP` | `--no-mcp` | Don't connect to MCP servers. |
@@ -189,6 +189,21 @@ Prompts to run in order. Usually given on the command line or in a prompt's fron
 | `require_libs` | list of gem/library names | `[]` | `AIA_REQUIRE_LIBS` (comma-separated) | `--rq`, `--require` |
 
 Libraries loaded at startup — tool gems such as `shared_tools`, provider gems, or code your prompts use.
+
+## `hooks`
+
+| Key | Type | Default | Env | CLI |
+|---|---|---|---|---|
+| `hooks` | list of class names | `[]` | `AIA_HOOKS` (comma-separated) | `--hook` |
+
+robot_lab hook handlers (`RobotLab::Hook` subclasses) registered for every robot aia runs. They are looked up after `require_libs` is loaded; a name that doesn't resolve, isn't a hook handler, or appears twice stops aia with a one-line error. See [Hooks](../extending/hooks.md).
+
+```yaml
+require_libs:
+  - /Users/me/.config/aia/hooks/tool_audit.rb
+hooks:
+  - MyHooks::ToolAudit
+```
 
 ## `mcp_servers`, `mcp_use`, `mcp_skip`
 

@@ -56,6 +56,9 @@ module AIA
     # Array/collection attributes
     attr_config :models, :pipeline, :require_libs, :mcp_servers, :mcp_use, :mcp_skip, :context_files
 
+    # robot_lab hook handler class names (see ConfigHooks)
+    attr_config :hooks
+
     # Model switching: /model history transfer mode and model-name aliases
     attr_config :model_switch_history, :model_aliases
 
@@ -134,6 +137,7 @@ module AIA
       models: TO_MODEL_SPECS,
       pipeline: { type: :string, array: true },
       require_libs: { type: :string, array: true },
+      hooks: { type: :string, array: true },
       context_files: { type: :string, array: true },
       mcp_use: { type: :string, array: true },
       mcp_skip: { type: :string, array: true }
@@ -294,7 +298,7 @@ module AIA
       SECTIONS.to_h { [it, send(it).to_h] }.merge(
         models: models.map(&:to_h),
         model_switch_history:, model_aliases:,
-        pipeline:, require_libs:, mcp_servers:, mcp_use:, mcp_skip:, context_files:
+        pipeline:, require_libs:, hooks:, mcp_servers:, mcp_use:, mcp_skip:, context_files:
       )
     end
 
@@ -342,7 +346,7 @@ module AIA
         case key
         when :models
           self.models = TO_MODEL_SPECS.call(Array(value))
-        when :pipeline, :require_libs, :context_files, :mcp_use, :mcp_skip
+        when :pipeline, :require_libs, :hooks, :context_files, :mcp_use, :mcp_skip
           send("#{key}=", Array(value)) if respond_to?("#{key}=")
         when :mcp_servers
           self.mcp_servers = Array(value)
@@ -472,6 +476,7 @@ module AIA
     def ensure_arrays
       self.pipeline = [] if pipeline.nil?
       self.require_libs = [] if require_libs.nil?
+      self.hooks = [] if hooks.nil?
       self.context_files = [] if context_files.nil?
       self.mcp_servers = [] if mcp_servers.nil?
       self.mcp_use = [] if mcp_use.nil?

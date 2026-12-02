@@ -34,6 +34,7 @@ module AIA
       @spinner.reset
       @spinner.update(title: spinner_message)
       @spinner.auto_spin
+      NarrationOutput.reset!
       streamed = []
       header_printed = false
       in_think_block = false  # tracks position inside a <think>...</think> span across chunks
@@ -60,6 +61,7 @@ module AIA
 
         streamed << text
         $stdout.print(text)
+        NarrationOutput.wrote(text)
       end
 
       tools_param = resolve_tools_param(tools, robot)
@@ -71,13 +73,21 @@ module AIA
         result = overrun_answer(e, robot)
       end
 
-      @spinner.stop unless header_printed
+      finish(header_printed)
       elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time
       content = streamed.empty? ? nil : streamed.join
       [result, content, elapsed]
     end
 
     private
+
+    # The run is over: stop a spinner no answer stopped. The line the answer
+    # left open is ended when the answer is presented, so narration starts
+    # no new line for it.
+    def finish(header_printed)
+      @spinner.stop unless header_printed
+      NarrationOutput.reset!
+    end
 
     # A call that completed but pushed the robot over its token or cost
     # budget raises after the answer was streamed; return that answer (see
