@@ -196,14 +196,14 @@ class HistoryTransferTest < Minitest::Test
   end
 
   def test_summarize_history_failure_carries_the_turns_over
-    old = FakeRobot.new([msg(:user, "hi")])
+    old = FakeRobot.new([msg(:user, "hi"), msg(:assistant, "hello")])
     def old.run(*, **) = raise(StandardError, "summarize broke")
     new_robot = FakeRobot.new([msg(:system, "You are new.")])
 
     _, err = capture_io { AIA::HistoryTransfer.summarize_history(old, new_robot) }
 
-    assert_includes err, "Note: Summarizing the conversation failed (summarize broke); carried the 1 earlier messages"
-    assert_equal [[:system, "You are new."], [:user, "hi"]], new_robot.replaced
+    assert_includes err, "Note: Summarizing the conversation failed (summarize broke); carried the 2 earlier messages"
+    assert_equal [[:system, "You are new."], [:user, "hi"], [:assistant, "hello"]], new_robot.replaced
   end
 
   def test_summarize_history_skips_an_old_chief_with_no_budget_left
@@ -282,5 +282,36 @@ class HistoryTransferTest < Minitest::Test
 
   def test_transcript_lists_role_and_content
     assert_equal "user: a\nassistant: b", AIA::HistoryTransfer.transcript([msg(:user, "a"), msg(:assistant, "b")])
+  end
+
+  # --- alternating ---
+
+  def turn(role, content) = { role: role, content: content }
+
+  def test_alternating_drops_a_question_answered_only_by_tool_calls
+    turns = [turn(:user, 'list files'), turn(:user, 'thanks, now sort them'), turn(:assistant, 'sorted')]
+    assert_equal [turn(:user, 'thanks, now sort them'), turn(:assistant, 'sorted')], AIA::HistoryTransfer.alternating(turns)
+  end
+
+  def test_alternating_joins_text_written_before_tool_calls_with_the_answer
+    turns = [turn(:user, 'q'), turn(:assistant, 'Let me look.'), turn(:assistant, 'Found it.')]
+    assert_equal [turn(:user, 'q'), turn(:assistant, "Let me look.\n\nFound it.")], AIA::HistoryTransfer.alternating(turns)
+  end
+
+  def test_alternating_drops_a_leading_answer_and_a_trailing_question
+    turns = [turn(:assistant, 'orphan'), turn(:user, 'q'), turn(:assistant, 'a'), turn(:user, 'unanswered')]
+    assert_equal [turn(:user, 'q'), turn(:assistant, 'a')], AIA::HistoryTransfer.alternating(turns)
+  end
+
+  def test_alternating_of_nothing
+    assert_empty AIA::HistoryTransfer.alternating([])
+  end
+
+  def test_carry_over_alternates_the_carried_turns
+    old = [msg(:user, 'list'), msg(:user, 'sort'), msg(:assistant, 'done')]
+    new_robot = FakeRobot.new([msg(:system, 'S')])
+    _, err = capture_io { AIA::HistoryTransfer.carry_over(old, new_robot, 'why') }
+    assert_equal [[:system, 'S'], [:user, 'sort'], [:assistant, 'done']], new_robot.replaced
+    assert_includes err, 'carried the 2 earlier messages'
   end
 end

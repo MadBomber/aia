@@ -163,17 +163,47 @@ module AIA
       turns = Array(turns)
       return if turns.empty?
 
-      recipients(new_robot).each { carry_turns(it, turns) }
-      $stderr.puts "Note: #{reason}; carried the #{turns.size} earlier messages over unchanged."
+      carried = recipients(new_robot).filter_map { carry_turns(it, turns) }.first
+      $stderr.puts "Note: #{reason}; carried the #{(carried || turns).size} earlier messages over unchanged."
     end
 
     # Replace +robot+'s conversation with its system prompt plus +turns+
-    # (without the learnings block; see LearningsBlock).
+    # (without the learnings block; see LearningsBlock), made to alternate
+    # user/assistant (see #alternating).
+    #
+    # @return [Array<Hash>, nil] the turns carried; nil when +robot+ cannot take them
     def carry_turns(robot, turns)
       return unless robot.respond_to?(:replace_messages)
 
-      system = Array(robot.messages).select { it.role == :system }
-      robot.replace_messages(system + turns.map { { role: it.role, content: LearningsBlock.strip(it.content.to_s) } })
+      system  = Array(robot.messages).select { it.role == :system }
+      carried = alternating(turns.map { { role: it.role, content: LearningsBlock.strip(it.content.to_s) } })
+      robot.replace_messages(system + carried)
+      carried
+    end
+
+    # +turns+ ({role:, content:} Hashes, text only) as a conversation that
+    # starts with a user message, alternates, and ends with an answer, as
+    # providers require. Leaving out tool traffic can break that: a question
+    # answered only by tool calls is followed by the next question (the
+    # earlier, unanswered one is dropped), text the model wrote before its
+    # tool calls is followed by its final answer (the two are joined), and an
+    # answer with no question before it is dropped.
+    #
+    # @param turns [Array<Hash>]
+    # @return [Array<Hash>]
+    def alternating(turns)
+      carried = turns.each_with_object([]) { |turn, out| add_turn(out, turn) }
+      carried.last&.fetch(:role) == :user ? carried[0...-1] : carried
+    end
+
+    # Add +turn+ to the alternating list +out+.
+    def add_turn(out, turn)
+      last = out.last
+      role = turn[:role]
+      return out << turn if last.nil? ? role == :user : last[:role] != role
+      return if last.nil?
+
+      out[-1] = role == :user ? turn : last.merge(content: "#{last[:content]}\n\n#{turn[:content]}")
     end
 
     # "role: content" lines, one per message, without the learnings block
