@@ -34,6 +34,7 @@ module AIA
       @spinner.reset
       @spinner.update(title: spinner_message)
       @spinner.auto_spin
+      NarrationOutput.reset!
       streamed = []
       header_printed = false
       in_think_block = false  # tracks position inside a <think>...</think> span across chunks
@@ -60,6 +61,7 @@ module AIA
 
         streamed << text
         $stdout.print(text)
+        NarrationOutput.wrote(text)
       end
 
       tools_param = resolve_tools_param(tools, robot)

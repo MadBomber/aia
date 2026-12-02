@@ -257,6 +257,21 @@ class UIPresenterTest < Minitest::Test
     assert_equal "download complete", result
   end
 
+  # Approval prompts and --verbose narration find it there to pause it.
+  def test_with_spinner_is_the_turns_spinner_while_it_spins
+    spinner = stub_everything('spinner')
+    TTY::Spinner.stubs(:new).returns(spinner)
+    outer = Object.new
+    AIA::ToolApprover.spinner = outer
+
+    seen = @presenter.with_spinner("Testing") { AIA::ToolApprover.spinner }
+
+    assert_same spinner, seen
+    assert_same outer, AIA::ToolApprover.spinner
+  ensure
+    AIA::ToolApprover.spinner = nil
+  end
+
   def test_with_spinner_handles_exceptions
     # Mock TTY::Spinner
     mock_spinner = mock('spinner')

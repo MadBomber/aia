@@ -249,6 +249,18 @@ class SessionTest < Minitest::Test
     assert_raises(stop) { @session.start }
   end
 
+  def test_start_installs_the_turn_recorder_and_narration
+    stop = Class.new(StandardError)
+    RobotLab.stubs(:hooks).returns(RobotLab::HookRegistry.new)
+    AIA::ToolLoader.stubs(:require_libs)
+    AIA::MCPConnectionManager.stubs(:start)
+    AIA::TurnRecorder.expects(:install!)
+    AIA::Narration.expects(:enable).with(AIA.config)
+    AIA::StartupCoordinator.stubs(:new).raises(stop)
+
+    assert_raises(stop) { @session.start }
+  end
+
   def test_start_does_not_register_at_exit_hook
     # After the fix, Session#start must NOT call at_exit at all — even on
     # the non-early-return code path that previously contained the hook.
