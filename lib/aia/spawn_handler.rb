@@ -21,7 +21,13 @@ module AIA
       @spawned      = {}
     end
 
-    attr_writer :robot
+    # Point the handler at a rebuilt crew (/model, /forget). Specialists
+    # spawned from the old chief are let go, so the next /spawn makes them
+    # from the new chief, with the current settings and learnings.
+    def robot=(new_robot)
+      @spawned.clear unless new_robot.equal?(@robot)
+      @robot = new_robot
+    end
 
     # Release all cached specialist robots.
     def cleanup!
@@ -68,17 +74,18 @@ module AIA
     private
 
     # Spawn a specialist from the chief with the chief's tools, the tool
-    # approval settings and the robot guards, evicting the oldest cached
-    # specialist when the cache is full.
+    # approval settings, the robot guards and the saved learnings, evicting
+    # the oldest cached specialist when the cache is full.
     def spawn_specialist(primary, role, instruction, spawn_opts)
       config = AIA.config
       evict_oldest! if @spawned.size >= MAX_CACHE_SIZE
-      primary.spawn(
+      specialist = primary.spawn(
         name: role, system_prompt: instruction,
         **chief_tool_opts(primary),
         **ToolApprover.options(config),
         **RobotFactory.infra_options(config), **spawn_opts
       )
+      LearningReplay.load(specialist)
     end
 
     # Decide the specialist's role, system prompt, and any model/provider

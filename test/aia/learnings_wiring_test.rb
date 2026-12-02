@@ -4,7 +4,8 @@
 #
 # Which robots get the saved learnings: every robot that takes part in the
 # conversation (the chief, a multi-model roster, recruits), and none of the
-# throwaway robots (probes, verifiers, the foreman, /spawn specialists).
+# throwaway robots (probes, verifiers, the foreman, the /compact
+# summarizer). /spawn specialists take part in the conversation and get them.
 # Learnings survive a rebuild (/model, RobotSync). With learnings disabled
 # and no /learn, what reaches the model is exactly what it was before.
 #
@@ -118,7 +119,7 @@ class LearningsWiringTest < Minitest::Test
     AIA::DelegateToForemanTool.reset!
   end
 
-  def test_a_spawned_specialist_gets_none
+  def test_a_spawned_specialist_gets_the_learnings
     enable_with('one')
     crew = AIA::RobotFactory.build(@config)
     chief = crew.chief
@@ -128,7 +129,26 @@ class LearningsWiringTest < Minitest::Test
 
     handler.handle(AIA::HandlerContext.new(prompt: 'q', specialist_type: 'expert'))
 
-    assert_empty spawned.learnings
+    assert_equal ['one'], spawned.learnings
+  end
+
+  def test_a_rebuilt_crew_spawns_fresh_specialists
+    enable_with('one')
+    crew = AIA::RobotFactory.build(@config)
+    spawned = []
+    [crew, rebuilt = AIA::RobotFactory.build(@config)].each do |each_crew|
+      each_crew.chief.define_singleton_method(:spawn) { |**opts| super(**opts).tap { spawned << it.tap { it.stubs(:run).returns('ok') } } }
+    end
+    handler = AIA::SpawnHandler.new(robot: crew, ui_presenter: stub_everything, tracker: stub_everything)
+    context = AIA::HandlerContext.new(prompt: 'q', specialist_type: 'expert')
+
+    handler.handle(context)
+    handler.robot = crew
+    handler.handle(context)
+    handler.robot = rebuilt
+    handler.handle(context)
+
+    assert_equal 2, spawned.size
   end
 
   # --- rebuilds --------------------------------------------------------------------
