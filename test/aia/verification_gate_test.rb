@@ -141,14 +141,17 @@ class VerificationGateTest < Minitest::Test
 
   # --- the /verify network ---------------------------------------------------------
 
-  # Real robots that answer +replies+ by name and count their calls.
-  def stub_robots(replies, asked)
+  # Real robots that answer +replies+ by name and count their calls. Each
+  # robot named in +guards+ gets those robot_lab options (a token budget);
+  # every robot is taught +learnings+.
+  def stub_robots(replies, asked, guards: {}, learnings: [])
     @build_robot = AIA::RobotFactory.method(:build_robot)
     AIA::RobotFactory.stubs(:build_run_config).returns(RobotLab::RunConfig.new)
     AIA::ToolLoader.stubs(:filtered_tools).returns([])
     AIA::RobotFactory.stubs(:mcp_servers).returns([])
     AIA::RobotFactory.define_singleton_method(:build_robot) do |_model, name:, **|
-      RobotLab.build(name: name, model: 'gpt-4o-mini', system_prompt: 'Be brief.').tap do |bot|
+      RobotLab.build(name: name, model: 'gpt-4o-mini', system_prompt: 'Be brief.', **guards.fetch(name, {})).tap do |bot|
+        learnings.each { bot.learn(it) }
         bot.define_singleton_method(:ask) do |prompt = nil, *, **|
           asked << name
           chat.add_message(role: :user, content: prompt.to_s)
@@ -159,9 +162,9 @@ class VerificationGateTest < Minitest::Test
     end
   end
 
-  def run_verification(replies)
+  def run_verification(replies, **robot_setup)
     asked = []
-    stub_robots(replies, asked)
+    stub_robots(replies, asked, **robot_setup)
     config = OpenStruct.new(models: [OpenStruct.new(name: 'gpt-4o-mini')])
     gate = AIA::VerificationNetwork.gate
     result = AIA::VerificationNetwork.build(config, gate: gate).run(message: 'What is the capital of Australia?')
@@ -171,7 +174,7 @@ class VerificationGateTest < Minitest::Test
   end
 
   def test_agreeing_verifiers_skip_the_reconciler_request
-    result, outcome, asked = run_verification('verifier-a' => ANSWER, 'verifier-b' => ANSWER, 'reconciler' => 'R')
+    result, outcome, asked = run_verification({ 'verifier-a' => ANSWER, 'verifier-b' => ANSWER, 'reconciler' => 'R' })
 
     assert outcome.agreed
     assert_equal %w[verifier-a verifier-b], asked.sort
@@ -186,6 +189,29 @@ class VerificationGateTest < Minitest::Test
     refute outcome.agreed
     assert_equal %w[reconciler verifier-a verifier-b], asked.sort
     assert_equal 'Canberra.', result.context[:reconciler].reply
+  end
+
+  # A verifier that crossed its budget is shielded into an "Error: ..."
+  # result by the network; the answer its last call paid for is counted in
+  # /cost but is not compared, so the reconciler runs.
+  def test_a_verifier_stopped_by_its_budget_is_not_compared
+    replies = { 'verifier-a' => ANSWER, 'verifier-b' => ANSWER, 'reconciler' => 'Canberra.' }
+    result, outcome, asked = run_verification(replies, guards: { 'verifier-b' => { token_budget: 10 } })
+
+    refute outcome.agreed
+    assert_nil outcome.score
+    assert_includes asked, 'reconciler'
+    assert_match(/\AError: /, result.context[:'verifier-b'].reply)
+  end
+
+  # robot_lab puts the learnings in front of the request, never in the
+  # reply, so verifiers with learnings are compared on their answers alone.
+  def test_verifiers_with_learnings_compare_their_answers_alone
+    replies = { 'verifier-a' => ANSWER, 'verifier-b' => ANSWER, 'reconciler' => 'R' }
+    result, outcome, = run_verification(replies, learnings: ['Answer in one sentence.'])
+
+    assert outcome.agreed
+    assert_equal ANSWER, result.context[:'verifier-a'].reply
   end
 
   def test_without_a_gate_the_reconciler_always_runs

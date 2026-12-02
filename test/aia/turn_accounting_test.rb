@@ -184,6 +184,27 @@ class TurnAccountingTest < Minitest::Test
     assert_equal 4 * 150, @tracker.total_tokens # two rounds, two robots
   end
 
+  # /forget (LearningRefresh) and /model rebuild the crew; the hooks are on
+  # robot_lab's registry, not on the robots, so the rebuilt chief is counted
+  # like the old one and nothing is installed a second time.
+  def test_a_rebuilt_crew_is_counted_and_the_hooks_stay_installed_once
+    old = robot('Tobor', 'gpt-4o-mini', 1000, 500, 'Before.')
+    old.run('first')
+    fresh = robot('Tobor', 'gpt-4o-mini', 1000, 500, 'After.')
+    factory = Object.new
+    factory.define_singleton_method(:rebuild) { |_config, **| fresh }
+    AIA.stubs(:client=)
+    before = @hooks.registrations.map(&:handler_class)
+
+    rebuilt = AIA::LearningRefresh.new(factory: factory).call(@config, old, forget: []).client
+    AIA::TurnRecorder.install!
+    rebuilt.run('second')
+
+    assert_equal 3000, @tracker.total_tokens
+    assert_equal 0, @tracker.turn_count
+    assert_equal before, @hooks.registrations.map(&:handler_class)
+  end
+
   def test_a_run_that_reports_no_tokens_is_not_listed
     robot('Quiet', 'gpt-4o-mini', 0, 0, 'ok').run('hello')
 
