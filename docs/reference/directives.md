@@ -121,7 +121,7 @@ Lists models with their provider, input price per million tokens, context window
 /checkpoint [NAME]
 ```
 
-Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. Checkpoints last only for the current session.
+Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. The name `pre-compact` is reserved for the checkpoint [`/compact`](#compact) saves. Checkpoints last only for the current session.
 
 ```text
 /checkpoint before_refactor
@@ -168,13 +168,19 @@ Chat context cleared.
 
 Shrinks the conversation of every robot in the session to free room in the context window.
 
-By default AIA compacts by relevance, using robot_lab's history compression. Each earlier message is compared with the last three exchanges: messages on the same subject are kept, messages on another subject are dropped, and those in between are condensed to a sentence or two by the session's first model. The last three exchanges, the system prompt and all tool calls and results are always kept. Any `FOCUS` words are passed to the condensing requests as things to keep.
+By default AIA compacts by relevance, using robot_lab's history compression. Each earlier message is compared with the last three exchanges: messages on the same subject are kept, messages on another subject are dropped, and those in between are condensed to a sentence or two by the session's first model. The last three exchanges, the system prompt and all tool calls and results are always kept, along with the message that asked for each kept tool call. A condensing request that comes back empty drops that message. Any `FOCUS` words are passed to the condensing requests as things to keep.
 
-With `--summary`, each robot's whole conversation is replaced by one summary message, written by the session's first model for the model to continue from: goals, decisions, constraints, your preferences, file paths and identifiers, open questions and next steps. The system prompt is kept. `FOCUS` words get extra attention in the summary.
+With `--summary`, each robot's whole conversation is replaced by one summary message, written by the session's first model for the model to continue from: goals, decisions, constraints, your preferences, file paths and identifiers, open questions and next steps. The summary is followed by a short acknowledgement from the assistant, so the conversation still ends on an answer. The system prompt is kept. `FOCUS` words get extra attention in the summary.
 
-The summaries come from a separate short-lived robot with no tools and no MCP servers, so the requests don't appear in your conversation. It has the same [`robot`](config-keys.md#robot) budgets as any other robot. If it can't be set up, the default mode drops the in-between messages instead and says so, and `--summary` stops with an error.
+The summaries come from a separate short-lived robot with no tools and no MCP servers, so the requests don't appear in your conversation. It has the same [`robot`](config-keys.md#robot) budgets as any other robot, and what it spends is included in [`/cost`](#cost). If it can't be set up, the default mode drops the in-between messages instead and says so, and `--summary` stops with an error.
 
-Before changing anything, AIA saves the conversation as the checkpoint `pre-compact` (replacing an earlier one), so `/restore pre-compact` undoes the compaction. When there is nothing to compact, AIA says so and saves no checkpoint. If a summary request fails, nothing is changed and AIA prints one line saying why. When the summarizer uses up its token or cost budget, that line names the limit and the setting to raise:
+Before changing anything, AIA saves the conversation as the checkpoint `pre-compact` (replacing an earlier one), so `/restore pre-compact` undoes the compaction. When there is nothing to compact, AIA says so and saves no checkpoint. If a summary request fails, nothing is changed and AIA prints one line saying why. When the request that crosses the summarizer's token or cost budget completes, its reply is still used, and the report says the budget is now spent:
+
+```text
+The summarizer's budget is now spent (Token budget reached: 51,200 tokens used of 50,000); its last reply was still used.
+```
+
+When a later request is refused because the budget is already spent, nothing is changed, and the line names the limit and the setting to raise:
 
 ```text
 Compaction stopped, conversation unchanged: the summarizer hit its limit (Token budget reached: 51,200 tokens used of 50,000). Raise robot.token_budget with /config, or use /compact --summary (one request per robot instead of one per condensed message).
@@ -190,7 +196,7 @@ Compacted the conversation by relevance.
 
 /compact --summary database schema
 Replaced the conversation with a summary.
-  Tobor: 15 → 2 messages, ~4,310 → ~610 tokens
+  Tobor: 15 → 3 messages, ~4,310 → ~620 tokens
 /restore pre-compact undoes this.
 ```
 
@@ -469,7 +475,7 @@ Context restored to checkpoint 'before_refactor' (position 6).
 
 **Aliases:** `/context` · **Use in:** Chat · **Chat output:** Shown
 
-Prints the conversation so far, one numbered line per message, with 📍 markers where checkpoints were saved. Long messages are shortened, and tool calls are summarized.
+Prints the conversation so far, one numbered line per message, with 📍 markers where checkpoints were saved. A checkpoint saved before `/compact` or `/restore` changed the conversation no longer marks a point in it; instead of a marker, the header names it on a line starting `Not in this conversation`. Long messages are shortened, and tool calls are summarized.
 
 The header includes the context use: the estimated tokens in the conversation (message characters / 4, the estimate robot_lab uses) and the share of the model's context window they fill. The window is `robot.context_window` when set, otherwise the model registry's value. For a model the registry doesn't know, only the tokens are shown.
 
@@ -528,7 +534,7 @@ Speaks the text with your speak command (`--speak-command` or `audio.speak_comma
 /search [@NAME] QUERY...
 ```
 
-Finds the messages in the conversation that best match `QUERY` and prints up to five, best first, with their position (the number `/review` shows), who wrote them, the match score and the start of the text. Only your messages and the model's replies are searched; the system prompt and tool results are not. The search is on the chief's conversation, or a crew member's when the query starts with `@NAME`. It matches word stems (via the `classifier` gem), so `migrate` finds `migrations`, but it does not match meaning.
+Finds the messages in the conversation that best match `QUERY` and prints up to five, best first, with their position (the number `/review` shows), who wrote them, the match score and the start of the text. Only your messages and the model's replies are searched; the system prompt and tool results are not. The search is on the chief's conversation, or a crew member's when the query starts with `@NAME`. A leading `@word` that names no robot is searched as part of the query. It matches word stems (via the `classifier` gem), so `migrate` finds `migrations`, but it does not match meaning.
 
 ```text
 /search database migration

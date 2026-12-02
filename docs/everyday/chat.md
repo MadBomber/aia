@@ -241,7 +241,7 @@ Messages in Tobor's conversation matching "retry backoff" (best first):
   #5 [Assistant] 0.44  Use exponential backoff starting at 500 ms, capped at 30 s, with jitter...
 ```
 
-Start the query with `@name` to search a crew member's conversation instead of the chief's. `/search` matches words (and their stems), not meaning.
+Start the query with `@name` to search a crew member's conversation instead of the chief's (an `@word` that names no robot is just part of the query). `/search` matches words (and their stems), not meaning.
 
 ## Roles, skills and system prompts in chat
 
