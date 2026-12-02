@@ -250,6 +250,21 @@ A changed `robot.*` key reaches robots built after the change. robot_lab offers 
 
 `/model` carries the conversation over as `model_switch_history` says. When the old chief's budget is used up it cannot write the summary, so aia carries the earlier messages over as they were and says so in one line; the same happens when a summary or replay fails. Rebuilding the crew also rebuilds the TrakFlow foreman, with a fresh budget.
 
+## `learnings` — saved learnings {#learnings}
+
+What happens to the learnings taught with [`/learn`](directives.md#learn). robot_lab adds every learning a robot holds to every message it sends that robot, so each one costs input tokens on every turn. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind).
+
+| Key | Type | Default | Env | CLI | Meaning |
+|---|---|---|---|---|---|
+| `learnings.enabled` | boolean | `false` | `AIA_LEARNINGS__ENABLED` | `--[no-]learnings` | Save each new learning and load the saved ones into the chief, the models of a multi-model session and recruits when they are built. The robots of the special modes and `/spawn` specialists get none. A one-shot run reads the saved learnings but never writes. When `false`, `/learn` still works for the session and nothing is read or written. |
+| `learnings.scope` | `global` \| `project` \| `role` | `global` | `AIA_LEARNINGS__SCOPE` | `--learnings-scope SCOPE` | Which file: `global.md`; one file per project (`project-NAME-HASH.md`, keyed by the git top-level directory, or the current directory outside a repository); or one per `--role` (`role-ID.md`; without a role aia notes that it uses `global.md`). |
+| `learnings.max` | integer | `20` | `AIA_LEARNINGS__MAX` | — | Most learnings kept in one file. When a new one would go over, the oldest is dropped and `/learn` names it. A file edited by hand to hold more is read as its newest `max` entries. |
+| `learnings.dir` | path | unset (`<paths.aia_dir>/learnings`) | `AIA_LEARNINGS__DIR` | — | Directory of the learnings files. |
+
+Each file is Markdown, one `- ` bullet per learning, with continuation lines indented by two spaces; you can edit it by hand. aia creates the directory with mode 0700 and the files with mode 0600, and replaces a file in one step when it writes it. A file that cannot be read gives a one-line warning and is treated as empty.
+
+Invalid values (an unknown scope, a `max` that is not a positive whole number, an `enabled` that is not true or false) stop aia at startup with a one-line error, and `/config` refuses them. These settings are read when aia starts: a change made with `/config` applies from the next session, and aia says so.
+
 ## `context_files`
 
 | Key | Type | Default | Env |

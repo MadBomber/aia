@@ -69,6 +69,7 @@ The file uses the same sections as the built-in defaults. You can use as many or
 | `mcp_servers` | MCP servers to connect to. |
 | `concurrency` | Running MCP servers in parallel. |
 | `robot` | Robot guards: automatic context compaction, the tool-call limit, token and cost budgets. |
+| `learnings` | Whether `/learn` learnings are saved and loaded in later sessions, and which file is used. |
 | `paths` | aia's own directory and the plugins directory. |
 | `require_libs` | Ruby libraries to load at startup. |
 
@@ -113,6 +114,17 @@ robot:
 ```
 
 Leave out `context_window` for cloud models; robot_lab knows their windows. See [`robot`](../reference/config-keys.md#robot).
+
+### Remember what you teach the robots, per project
+
+```yaml
+learnings:
+  enabled: true      # save /learn learnings and load them next time
+  scope: project     # one file per git repository
+  max: 20
+```
+
+Every saved learning is added to every message, so keep the list short. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind) and [`learnings`](../reference/config-keys.md#learnings).
 
 ### Keep prompts in a project or a synced folder
 

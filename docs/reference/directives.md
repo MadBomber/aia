@@ -39,9 +39,12 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/decompose`](#decompose) | | Chat | Next prompt | Split a prompt into parallel sub-tasks |
 | [`/delegate`](#delegate) | `/del` | Chat | Next prompt | Assign sub-tasks to robots via TrakFlow |
 | [`/drop_recruit`](#drop_recruit) | `/drop` | Chat | Shown | Remove a robot from the crew |
+| [`/forget`](#forget) | | Chat | Shown | Remove a learning |
 | [`/help`](#help) | | Chat | Shown | List all directives |
 | [`/include`](#include) | | Both | Sent | Insert another file, processed as a prompt |
 | [`/insert`](#insert) | `/read` | Both | Sent | Insert a file's raw text |
+| [`/learn`](#learn) | | Chat | Shown | Teach a robot something to keep in mind |
+| [`/learnings`](#learnings) | | Chat | Shown | List the learnings |
 | [`/mcp`](#mcp) | | Chat | Shown | MCP server status and tools |
 | [`/model`](#model) | | Chat | Shown | Show or switch the model |
 | [`/orchestrate`](#orchestrate) | `/orch` | Chat | Next prompt | Three-tier orchestration |
@@ -321,6 +324,24 @@ Removes a recruit from the crew.
 Dropped 'critic' from the crew.
 ```
 
+## /forget
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/forget N
+/forget all
+```
+
+Removes learning `N` (as numbered by [`/learnings`](#learnings)) from every robot that holds it and, when learnings are saved, from the learnings file. `/forget all` removes every learning.
+
+robot_lab cannot take a learning out of a running robot, so when a robot holds it AIA rebuilds the crew without it, as [`/model`](#model) does. Each robot's conversation and the recruits are carried over unchanged, and no model is asked anything; token counts and budgets start again.
+
+```text
+/forget 2
+Forgot "Answer in metric units." (held by Tobor); rebuilt the crew without it, conversation kept.
+```
+
 ## /help
 
 **Use in:** Chat · **Chat output:** Shown
@@ -357,6 +378,39 @@ Inserts a file's text exactly as it is, with no shell expansion, ERB or paramete
 Review this code:
 
 <%= insert 'lib/parser.rb' %>
+```
+
+## /learn
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/learn TEXT
+/learn @NAME TEXT
+/learn @crew TEXT
+```
+
+Teaches the chief a learning: a note robot_lab adds to the front of every message the robot is sent. `@NAME` teaches that crew member instead, and `@crew` teaches every member. A learning that one the robot already holds covers (the same text, or text contained in it) is reported as a duplicate; a longer learning that contains an existing one replaces it.
+
+With [`learnings.enabled`](config-keys.md#learnings) the learning is also saved, and the reply ends with `-- saved.`; when the list is full the oldest saved learning is dropped and named. Without it, the first `/learn` of the session says the learnings will not be saved. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind).
+
+```text
+/learn @crew Answer in metric units.
+Learned by Tobor and critic: "Answer in metric units." -- saved.
+```
+
+## /learnings
+
+**Use in:** Chat · **Chat output:** Shown
+
+Lists the learnings, numbered for [`/forget`](#forget). When more than one robot holds learnings, they are listed per robot, and a learning keeps the same number under each robot. Each is marked `[saved]` or `[this session only]`, and the last line says where they are saved.
+
+```text
+/learnings
+Learnings (Tobor):
+  1. Answer in metric units.  [saved]
+  2. The demo is on Friday.  [this session only]
+Saved in /home/me/.config/aia/learnings/global.md (global scope).
 ```
 
 ## /mcp

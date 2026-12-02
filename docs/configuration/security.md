@@ -125,6 +125,7 @@ A few directives send data to other services:
 | `temp.md` in the current directory | Every response; in chat, your messages too | `-o FILE`, `--no-output`, `output.file: false` |
 | `~/.prompts/_prompts.log` | Lines you type at the chat prompt | `--history-file FILE`, `--no-history-file` |
 | Log files you configure | Activity; requests at `debug` level | `logger.*`, `--log-to` |
+| `~/.config/aia/learnings/*.md` (mode 0600, directory 0700) | The learnings you teach with `/learn`, which are also sent with every message; only when saving is turned on | `learnings.enabled` (off by default), `--[no-]learnings`, `learnings.dir`; edit or delete the files by hand, or `/forget` |
 
 If you discuss sensitive material, turn the output and history files off or point them somewhere private.
 
