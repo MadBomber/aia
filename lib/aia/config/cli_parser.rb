@@ -398,6 +398,7 @@ module AIA
         opts.separator "\nUtility Options:"
         setup_logging_options(opts, options)
         setup_output_options(opts, options)
+        setup_listing_options(opts, options)
         setup_mcp_options(opts, options)
         setup_meta_options(opts, options)
       end
@@ -463,7 +464,9 @@ module AIA
         opts.on("--completion SHELL", "Generate shell completion script (bash|zsh|fish) and exit") do |shell|
           options[:completion] = shell
         end
+      end
 
+      def setup_listing_options(opts, options)
         opts.on("--json", "Print --list-skills, --list-tools, --list-roles or --mcp-list output as JSON") do
           options[:json_output] = true
         end

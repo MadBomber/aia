@@ -47,7 +47,7 @@ class SkillCheckTest < Minitest::Test
     assert_equal ['no_front_matter'], codes_for('open')
   end
 
-  def test_unparseable_front_matter
+  def test_invalid_front_matter
     skill('broken', "---\nname: [unclosed\n---\n")
     problem = AIA::SkillCheck.problems(@dir).first
 

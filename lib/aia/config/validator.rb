@@ -371,29 +371,20 @@ module AIA
         puts
       end
 
-      # :reek:TooManyStatements -- sequential markdown report: header, local tools section, one section per MCP server
+      # Failed MCP servers contribute no tools, so every listed tool counts.
       def list_tools_markdown(listing)
         local_tools = ListingEntries.local_tools(listing)
         mcp_tool_groups = ListingEntries.connected_groups(listing)
-        total = local_tools.size + mcp_tool_groups.values.sum(&:size)
         sources = 1 + mcp_tool_groups.size
 
-        puts "# Available Tools"
-        puts
-        puts "> #{total} tools from #{sources} source#{'s' if sources > 1}"
-        puts
+        puts "# Available Tools", '', "> #{listing[:tools].size} tools from #{sources} source#{'s' if sources > 1}", ''
+        print_tools_markdown_section("Local Tools (#{local_tools.size})", local_tools) unless local_tools.empty?
+        mcp_tool_groups.each { |name, tools| print_tools_markdown_section("MCP: #{name} (#{tools.size})", tools) }
+      end
 
-        unless local_tools.empty?
-          puts "## Local Tools (#{local_tools.size})"
-          puts
-          local_tools.each { |tool| print_tool_markdown(tool) }
-        end
-
-        mcp_tool_groups.each do |server_name, tools|
-          puts "## MCP: #{server_name} (#{tools.size})"
-          puts
-          tools.each { |tool| print_tool_markdown(tool) }
-        end
+      def print_tools_markdown_section(heading, tools)
+        puts "## #{heading}", ''
+        tools.each { |tool| print_tool_markdown(tool) }
       end
 
       # One tool entry from ListingEntries.tool.
@@ -437,23 +428,28 @@ module AIA
       def handle_list_skills(config)
         return unless config.respond_to?(:list_skills) && config.list_skills
 
-        catalog = -> { AIA::SkillUtils.skill_catalog(AIA::SkillUtils.skills_base_dir(config)) }
-        return JsonListing.emit('list-skills', &catalog) if json_output?(config)
+        return JsonListing.emit('list-skills') { skill_listing(config) } if json_output?(config)
 
-        puts AIA::SkillUtils.skills_markdown(catalog.call)
+        puts AIA::SkillUtils.skills_markdown(skill_listing(config))
         :early_exit
+      end
+
+      def skill_listing(config)
+        AIA::SkillUtils.skill_catalog(AIA::SkillUtils.skills_base_dir(config))
       end
 
       # --list-roles, from the configured prompts directory and roles prefix.
       def handle_list_roles(config)
         return unless config.respond_to?(:list_roles) && config.list_roles
+        return JsonListing.emit('list-roles') { role_listing(config) } if json_output?(config)
 
-        prompts = config.prompts
-        catalog = -> { AIA::RoleCatalog.catalog(prompts.dir, prompts.roles_prefix, extname: prompts.extname) }
-        return JsonListing.emit('list-roles', &catalog) if json_output?(config)
-
-        puts AIA::RoleCatalog.listing_markdown(catalog.call)
+        puts AIA::RoleCatalog.listing_markdown(role_listing(config))
         :early_exit
+      end
+
+      def role_listing(config)
+        prompts = config.prompts
+        AIA::RoleCatalog.catalog(prompts.dir, prompts.roles_prefix, extname: prompts.extname)
       end
 
       # Every -m MODEL=ROLE role must exist in the configured prompts directory.
