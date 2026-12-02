@@ -15,12 +15,14 @@
 # request, #call raises Stopped, naming the limit and the robot: setting
 # that controls it. Either way the GuardMonitor notice, whose advice (/model
 # to rebuild the crew) is for crew robots, is withdrawn: /compact reports
-# the stop itself. TurnRecorder counts each completed request in /cost; it
-# is not a chat turn, so the turn counter is left alone.
+# the stop itself. TurnRecorder counts each completed request in /cost,
+# labelled 'compaction' (RunPurpose); it is not a chat turn, so the turn
+# counter is left alone.
 
 module AIA
   class CompactionSummarizer
-    NAME = 'aia-summarizer'
+    NAME    = 'aia-summarizer'
+    PURPOSE = 'compaction'
 
     # A robot guard stopped the summarizer. The message says which limit and
     # how much was used; +setting+ is the robot: key that controls it.
@@ -70,7 +72,7 @@ module AIA
     # @raise [EmptyReply] when the reply is empty; whatever else Robot#run raises
     def call(prompt)
       @robot.clear_messages(keep_system: false)
-      result = run(prompt)
+      result = RunPurpose.during(PURPOSE) { run(prompt) }
       text = (result.respond_to?(:reply) ? result.reply : result).to_s.strip
       raise EmptyReply, 'the summarizer returned an empty reply' if text.empty?
 

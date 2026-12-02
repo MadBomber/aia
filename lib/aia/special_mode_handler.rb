@@ -71,14 +71,16 @@ module AIA
 
       @guard_mark = GuardMonitor.stops
       row = MODES.find { |m| m[:mode] == taken[:mode] }
-      if row[:sub]
-        run_sub_handler(row[:sub], prompt, taken)
-      else
-        send(row[:run], prompt, taken)
-      end
+      RunPurpose.during(row[:mode]) { dispatch(row, prompt, taken) }
     end
 
     private
+
+    # Run +row+'s mode. Its robots' runs are labelled with the mode's name in
+    # /cost, except those the mode records as the user's turn.
+    def dispatch(row, prompt, taken)
+      row[:sub] ? run_sub_handler(row[:sub], prompt, taken) : send(row[:run], prompt, taken)
+    end
 
     # Run a "sub-handler returns content" mode: debate / delegate / spawn share
     # this exact shape, differing only by handler, label, and (spawn) an extra

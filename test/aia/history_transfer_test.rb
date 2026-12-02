@@ -147,6 +147,36 @@ class HistoryTransferTest < Minitest::Test
     assert_equal [[:system, "You are new."], [:user, "hi"], [:assistant, "hello"]], broken.replaced
   end
 
+  # /cost labels the runs a /model history transfer makes.
+  class PurposeRobot < FakeRobot
+    def purposes = @purposes ||= []
+
+    def run(prompt, **opts)
+      purposes << AIA::RunPurpose.current
+      super
+    end
+  end
+
+  def test_replayed_runs_are_labelled_model_replay
+    new_robot = PurposeRobot.new
+
+    AIA::HistoryTransfer.replay_history(FakeRobot.new([msg(:user, "one"), msg(:user, "two")]), new_robot)
+
+    assert_equal %w[model_replay model_replay], new_robot.purposes
+    assert_nil AIA::RunPurpose.current
+  end
+
+  def test_summary_and_injection_runs_are_labelled_model_summary
+    old = PurposeRobot.new([msg(:user, "hi")])
+    new_robot = PurposeRobot.new
+
+    AIA::HistoryTransfer.summarize_history(old, new_robot)
+
+    assert_equal %w[model_summary], old.purposes
+    assert_equal %w[model_summary], new_robot.purposes
+    assert_nil AIA::RunPurpose.current
+  end
+
   # ---------------------------------------------------------------------------
   # summarize_history
   # ---------------------------------------------------------------------------

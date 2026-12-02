@@ -55,6 +55,15 @@ class TurnRecorderTest < Minitest::Test
     assert_equal 0, @tracker.turn_count
   end
 
+  def test_a_run_is_labelled_with_the_current_purpose
+    ctx = run_context(bot)
+    ctx.response = robot_result(input_tokens: 10, output_tokens: 5)
+
+    AIA::RunPurpose.during('compaction') { dispatch(:after_run, ctx) }
+
+    assert_equal 'compaction', @tracker.turns.first[:purpose]
+  end
+
   def test_after_run_without_before_run_records_no_elapsed_time
     ctx = run_context(bot)
     ctx.response = robot_result(input_tokens: 10, output_tokens: 5)

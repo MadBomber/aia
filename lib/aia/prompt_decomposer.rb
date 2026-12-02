@@ -93,7 +93,7 @@ module AIA
         full_prompt = (DECOMPOSITION_PROMPT + FALLBACK_JSON_INSTRUCTION) % { prompt: prompt }
       end
 
-      result   = probe.run(full_prompt, mcp: :none, tools: :none)
+      result   = run_probe(probe, full_prompt)
       content  = extract_content(result)
       logger.debug("PromptDecomposer#decompose content class=#{content.class}")
       subtasks = extract_subtasks(content)
@@ -125,6 +125,11 @@ module AIA
       RubyLLM.models.find(AIA.config.models.first.internal_id).supports?(:structured_output)
     rescue StandardError
       false
+    end
+
+    # The probe's run, labelled 'probe' in /cost (see RunPurpose).
+    def run_probe(probe, prompt)
+      RunPurpose.during('probe') { probe.run(prompt, mcp: :none, tools: :none) }
     end
 
     # Build a fresh temporary robot for the decomposition probe.

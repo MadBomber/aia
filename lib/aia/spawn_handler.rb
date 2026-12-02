@@ -130,7 +130,7 @@ module AIA
     def detect_specialist(primary, prompt)
       @ui_presenter.display_info("Determining specialist type...")
 
-      result = primary.run(<<~PROMPT, mcp: :none, tools: :none)
+      question = <<~PROMPT
         What type of specialist would best answer this question?
         Reply with exactly two lines:
         Line 1: specialist role (e.g., security_expert, data_scientist)
@@ -138,6 +138,7 @@ module AIA
 
         Question: #{prompt}
       PROMPT
+      result = RunPurpose.during('probe') { primary.run(question, mcp: :none, tools: :none) }
 
       reply = extract_content(result)
       lines = reply.strip.split("\n", 2)

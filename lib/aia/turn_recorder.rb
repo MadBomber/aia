@@ -10,7 +10,8 @@
 # call site recorded itself were counted, so most of those cost nothing in
 # /cost. The runs count toward the token and cost totals, not the turn
 # counter; the chat loop and the handlers still count the user's turns, and
-# the tracker keeps a run they record from being counted twice.
+# the tracker keeps a run they record from being counted twice. Each run is
+# labelled with RunPurpose.current (compaction, a special mode, ...).
 #
 # after_run fires only for a run that returned. A run that a budget stopped
 # after its call completed raises instead; on_error records the answer that
@@ -19,6 +20,8 @@
 #
 # A hook that raises fails the robot's run, so every failure here is logged
 # and swallowed.
+
+require_relative 'run_purpose'
 
 module AIA
   class TurnRecorder < RobotLab::Hook
@@ -72,7 +75,7 @@ module AIA
         return nil unless result && target
 
         target.record_run(model: robot_attr(robot, :model), robot: robot_attr(robot, :name),
-                          result: result, elapsed: elapsed)
+                          result: result, elapsed: elapsed, purpose: RunPurpose.current)
         nil
       rescue StandardError => e
         LoggerManager.aia_logger.warn("Turn recording failed: #{e.class}: #{e.message}")

@@ -472,6 +472,16 @@ class SessionTrackerTest < Minitest::Test
     assert_equal ['gpt-4o-mini', 'Scout', 1.5, 0], @tracker.turns.first.values_at(:model, :robot, :elapsed, :input_length)
   end
 
+  def test_record_run_keeps_the_purpose_and_a_turn_that_takes_it_over_drops_it
+    labelled = robot_result(input_tokens: 10, output_tokens: 5)
+    @tracker.record_run(model: 'gpt-4o-mini', result: robot_result(input_tokens: 100, output_tokens: 50), purpose: 'probe')
+    @tracker.record_run(model: 'gpt-4o-mini', result: labelled, purpose: 'decompose')
+
+    @tracker.record_turn(model: 'gpt-4o-mini', input: 'hello', result: labelled)
+
+    assert_equal(['probe', nil], @tracker.turns.map { it[:purpose] })
+  end
+
   def test_record_run_prefers_the_model_the_response_names
     @tracker.record_run(model: 'alias', result: robot_result(input_tokens: 1, output_tokens: 1, model_id: 'gpt-4o'))
 

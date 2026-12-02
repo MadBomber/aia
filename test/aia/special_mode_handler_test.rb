@@ -298,6 +298,23 @@ class SpecialModeHandlerTest < Minitest::Test
     assert_equal false, AIA.turn_state.force_debate
   end
 
+  # /cost labels the robot runs of a special mode with the mode's name.
+  def test_a_modes_runs_are_labelled_with_its_name
+    AIA.turn_state.request(:debate)
+    seen = nil
+    debate_handler = Object.new
+    debate_handler.define_singleton_method(:handle) do |_ctx|
+      seen = AIA::RunPurpose.current
+      "debate result"
+    end
+    @handler.instance_variable_set(:@debate_handler, debate_handler)
+
+    @handler.handle("debate topic")
+
+    assert_equal 'debate', seen
+    assert_nil AIA::RunPurpose.current
+  end
+
   # The debate handler shows each turn live; the returned transcript is saved
   # to --output but not displayed a second time.
   def test_debate_transcript_is_saved_but_not_redisplayed

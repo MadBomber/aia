@@ -8,7 +8,8 @@
 # Two kinds of record reach it. TurnRecorder, a robot_lab hook, reports
 # every robot run (#record_run): the chief, a recruit, a /spawn specialist,
 # a special mode's robots, the /compact summarizer, a probe. Those count
-# toward the token and cost totals and /cost, never toward #turn_count. The
+# toward the token and cost totals and /cost, never toward #turn_count, and
+# carry a purpose label when they were not the conversation. The
 # chat loop and the handlers report each user turn (#record_turn), which
 # bumps #turn_count. When a turn names a run the hook already reported, the
 # hook's entry is replaced by the turn's, so a run is never counted twice
@@ -68,7 +69,9 @@ module AIA
     # @param result [RobotLab::RobotResult] what the run returned
     # @param elapsed [Float, nil] seconds the run took
     # @param robot [String, nil] the robot's name
-    def record_run(model:, result:, elapsed: nil, robot: nil)
+    # @param purpose [String, nil] what the run was for when not the
+    #   conversation (see RunPurpose); shown by /cost
+    def record_run(model:, result:, elapsed: nil, robot: nil, purpose: nil)
       key = self.class.usage_key(result)
       @mutex.synchronize do
         next if @runs.key?(key)
@@ -76,7 +79,7 @@ module AIA
         metrics = extract_metrics(result, model)
         next if metrics[:tokens].zero?
 
-        @runs[key] = run_entry(model, metrics, elapsed, robot)
+        @runs[key] = run_entry(model, metrics, elapsed, robot).merge(purpose: purpose)
         @turns << @runs[key]
       end
     end

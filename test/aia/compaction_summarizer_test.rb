@@ -92,7 +92,8 @@ class CompactionSummarizerTest < Minitest::Test
     assert_empty AIA::GuardMonitor.drain
   end
 
-  # TurnRecorder counts each request for /cost; it is not a chat turn.
+  # TurnRecorder counts each request for /cost, labelled 'compaction'; it
+  # is not a chat turn.
   def test_completed_requests_are_recorded_for_cost_but_are_not_turns
     tracker = AIA::SessionTracker.new
     AIA::TurnRecorder.install!
@@ -106,6 +107,8 @@ class CompactionSummarizerTest < Minitest::Test
     assert_equal 1, tracker.turns.size
     assert_equal 'gpt-4o-mini', tracker.turns.first[:model]
     assert_equal 15, tracker.turns.first[:tokens]
+    assert_equal 'compaction', tracker.turns.first[:purpose]
+    assert_nil AIA::RunPurpose.current
   ensure
     AIA::TurnRecorder.tracker = nil
   end
