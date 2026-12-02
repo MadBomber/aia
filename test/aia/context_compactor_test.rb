@@ -166,17 +166,29 @@ class ContextCompactorTest < Minitest::Test
     assert_equal 13, tobor.messages.size
   end
 
-  def test_a_guard_stop_is_one_line_naming_the_setting_and_the_alternative
+  # The summarizer's budget runs out part way through a relevance
+  # compaction: the message already condensed is kept, the rest of the
+  # middling turns are dropped as without a summarizer, the result is
+  # applied, and one line says so.
+  def test_a_guard_stop_part_way_drops_the_rest_and_says_so
     tobor = robot
-    stop  = ->(_prompt) { raise AIA::CompactionSummarizer::Stopped.new('Token budget reached: 15 tokens used of 10', 'robot.token_budget') }
+    calls = 0
+    limited = lambda do |_prompt|
+      calls += 1
+      raise AIA::CompactionSummarizer::Stopped.new('Token budget reached: 15 tokens used of 10', 'robot.token_budget') if calls > 1
 
-    report = compactor([tobor], summarizer: stop).call([])
+      'condensed'
+    end
 
-    assert_equal 'Compaction stopped, conversation unchanged: the summarizer hit its limit ' \
-                 '(Token budget reached: 15 tokens used of 10). Raise robot.token_budget with /config, ' \
-                 'or use /compact --summary (one request per robot instead of one per condensed message).', report
-    assert_equal 13, tobor.messages.size
-    assert_equal 0, @checkpoints
+    report = compactor([tobor], summarizer: limited).call([])
+
+    assert_equal 2, calls
+    assert_equal 8, tobor.messages.size
+    assert_equal(1, tobor.messages.count { it.content == 'condensed' })
+    assert_equal 1, @checkpoints
+    assert_includes report, 'Tobor: 13 → 8 messages'
+    assert_includes report, 'The summarizer hit its limit part way (Token budget reached: 15 tokens used of 10), so the ' \
+                            'remaining less relevant turns were dropped instead of condensed. Raise robot.token_budget with /config.'
   end
 
   def test_a_guard_stop_in_summary_mode_only_suggests_the_setting
@@ -263,6 +275,68 @@ class ContextCompactorTest < Minitest::Test
     roles = tobor.messages.map(&:role)
     assert_equal %i[system user assistant tool], roles.first(4)
     assert_includes tobor.messages[1].content, 'sourdough bread notes'
+  end
+
+  # --- tool rounds and condensed messages --------------------------------------
+
+  def tool_call(id) = { id => RubyLLM::ToolCall.new(id: id, name: 'read_file', arguments: { path: "#{id}.md" }) }
+
+  def round(id) = [[:assistant, '', tool_call(id)], [:tool, "notes for #{id}", id]]
+
+  def user_texts(bot) = bot.messages.select { it.role == :user }.map { it.content.to_s }
+
+  def refute_user_after_user(bot)
+    roles = bot.messages.map(&:role)
+    refute(roles.each_cons(2).any? { it == %i[user user] }, "two user messages in a row: #{roles}")
+  end
+
+  # The opener of a kept tool round is condensed, after an earlier user
+  # message was dropped: the condensed placeholder stands for the opener, so
+  # the opener is not put back a second time.
+  def test_a_condensed_opener_is_not_restored_again
+    tobor = robot(turns: CONVERSATION.first(3) + round('call_1') + CONVERSATION.drop(3))
+
+    compactor([tobor]).call([])
+
+    assert_equal %i[system user assistant tool], tobor.messages.first(4).map(&:role)
+    assert_equal 'condensed', tobor.messages[1].content
+    refute(user_texts(tobor).any? { it.include?('How do ruby hashes handle') })
+    refute(user_texts(tobor).any? { it.include?('sourdough') })
+    refute_user_after_user(tobor)
+  end
+
+  # The opener is dropped while later messages are condensed: it comes back
+  # once, in its place.
+  def test_a_dropped_opener_is_restored_once_beside_condensed_messages
+    tobor = robot(turns: [CONVERSATION.first] + round('call_1') + CONVERSATION.drop(1))
+
+    compactor([tobor]).call([])
+
+    assert_equal %i[system user assistant tool], tobor.messages.first(4).map(&:role)
+    assert_equal(1, user_texts(tobor).count { it.include?('sourdough') })
+    refute_user_after_user(tobor)
+  end
+
+  # Two tool rounds answer the same request: it is put back once.
+  def test_rounds_sharing_an_opener_restore_it_once
+    tobor = robot(turns: [CONVERSATION.first] + round('call_1') + round('call_2') + CONVERSATION.drop(1))
+
+    compactor([tobor]).call([])
+
+    assert_equal %i[system user assistant tool assistant tool], tobor.messages.first(6).map(&:role)
+    assert_equal(1, user_texts(tobor).count { it.include?('sourdough') })
+  end
+
+  # A condensed assistant reply is not taken for the dropped sourdough
+  # answer before it, which stays dropped.
+  def test_a_condensed_assistant_reply_stands_only_for_its_own_message
+    tobor = robot(turns: CONVERSATION.first(3) + round('call_1') + CONVERSATION.drop(3))
+
+    compactor([tobor]).call([])
+
+    assert_equal(2, tobor.messages.count { it.role == :assistant && it.content == 'condensed' })
+    refute(tobor.messages.any? { it.content.to_s.include?('Sourdough bread needs') })
+    assert_equal 13, tobor.messages.size
   end
 
   # --- pieces -----------------------------------------------------------------

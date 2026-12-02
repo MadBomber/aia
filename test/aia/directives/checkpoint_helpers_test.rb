@@ -134,6 +134,17 @@ class DirectivesCheckpointHelpersTest < Minitest::Test
     assert_equal ['a'], @instance.checkpoint_names
   end
 
+  # Entries without a sequence number come first, in store order, and are
+  # never compared with real sequence numbers.
+  def test_entries_without_a_sequence_come_first_in_store_order
+    @instance.checkpoint_store['x'] = { position: 1, sequence: 5 }
+    @instance.checkpoint_store['y'] = { position: 2 }
+    @instance.checkpoint_store['w'] = { position: 3, sequence: 2 }
+    @instance.checkpoint_store['z'] = { position: 4 }
+
+    assert_equal %w[y z w x], @instance.names_in_saved_order
+  end
+
   def test_checkpoints_get_increasing_sequence_numbers
     chat = Struct.new(:messages).new([RubyLLM::Message.new(role: :user, content: 'hi')])
 

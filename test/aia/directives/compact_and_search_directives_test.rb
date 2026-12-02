@@ -152,7 +152,7 @@ class CompactAndSearchDirectivesTest < Minitest::Test
     @directives.review([])
 
     output = $stdout.string
-    assert_includes output, 'Not in this conversation (saved before it was compacted or restored): early, pre-compact'
+    assert_includes output, 'Not in this conversation (it has changed since they were saved): early, pre-compact'
     assert_includes output, '📍 [Checkpoint: after]'
     refute_includes output, '📍 [Checkpoint: early'
   end

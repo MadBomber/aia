@@ -63,6 +63,7 @@ module AIA
       @robots     = robots
       @summarizer = summarizer
       @checkpoint = checkpoint
+      @cut_short  = nil # the Stopped error that ended condensing part way
     end
 
     # Run /compact with its arguments and describe the outcome.
@@ -81,17 +82,16 @@ module AIA
       apply(changes)
       report(summary, changes)
     rescue StandardError => e
-      failure(e, summary)
+      failure(e)
     end
 
     # The one-line report for an error that ended /compact.
     #
     # @param error [StandardError]
-    # @param summary [Boolean] whether this was /compact --summary
     # @return [String]
-    def failure(error, summary)
+    def failure(error)
       case error
-      when CompactionSummarizer::Stopped then stopped(error, summary)
+      when CompactionSummarizer::Stopped then stopped(error)
       when PartlyApplied
         "Compaction failed part way (#{error.message}), and putting the conversations back failed too; " \
         "/restore #{CHECKPOINT} brings them back."
@@ -118,8 +118,10 @@ module AIA
     #
     # @return [Array] the compressed messages (+messages+ itself when unchanged)
     def compressed(messages, focus)
-      result = RobotLab::HistoryCompressor.new(messages: messages, summarizer: condenser(focus), **COMPRESS_OPTIONS).call
-      result.equal?(messages) ? result : ToolRoundOpeners.restore(messages, result)
+      condensed = {}
+      result = RobotLab::HistoryCompressor.new(messages: messages, summarizer: condenser(focus, condensed),
+                                               **COMPRESS_OPTIONS).call
+      result.equal?(messages) ? result : ToolRoundOpeners.restore(messages, result, condensed)
     end
 
     # The system prompt(s) of +messages+ followed by one summary message and
@@ -137,20 +139,34 @@ module AIA
     end
 
     # The callable HistoryCompressor uses on a middling turn, or nil (drop it)
-    # without a summarizer. An empty reply drops that one message, as
-    # HistoryCompressor does with an empty summary, instead of failing.
+    # without a summarizer. It records in +condensed+ which source text each
+    # condensed text was made from (condensed text => source texts), so
+    # ToolRoundOpeners can tell which message a condensed placeholder stands
+    # for.
     #
     # @return [Proc, nil]
-    def condenser(focus)
+    def condenser(focus, condensed)
       return nil unless @summarizer
 
-      ->(text) { condense(text, focus) }
+      lambda do |text|
+        condense(text, focus).tap { (condensed[it] ||= []) << text unless it.empty? }
+      end
     end
 
-    # @return [String] the condensed text, or '' to drop the message
+    # The condensed text, or '' to drop the message: on an empty reply (as
+    # HistoryCompressor does with an empty summary), and for every message
+    # after a robot guard stopped the summarizer, so the work already done is
+    # kept instead of failing the whole /compact.
+    #
+    # @return [String]
     def condense(text, focus)
-      @summarizer.call(condense_prompt(text, focus))
+      return '' if @cut_short
+
+      @summarizer.call(condense_prompt(text, focus)).to_s.strip
     rescue CompactionSummarizer::EmptyReply
+      ''
+    rescue CompactionSummarizer::Stopped => e
+      @cut_short = e
       ''
     end
 
@@ -167,15 +183,24 @@ module AIA
         "Message:\n#{text}"
     end
 
-    # The one-line report when a robot guard stopped the summarizer.
+    # The one-line report when a robot guard stopped the summarizer before
+    # /compact --summary had its summary.
     #
     # @param error [CompactionSummarizer::Stopped]
-    # @param summary [Boolean] whether this was /compact --summary
     # @return [String]
-    def stopped(error, summary)
-      alternative = summary ? '' : ', or use /compact --summary (one request per robot instead of one per condensed message)'
+    def stopped(error)
       "Compaction stopped, conversation unchanged: the summarizer hit its limit (#{error.message}). " \
-        "Raise #{error.setting} with /config#{alternative}."
+        "Raise #{error.setting} with /config."
+    end
+
+    # One line when a robot guard stopped the summarizer part way through a
+    # relevance compaction, so the remaining middling turns were dropped.
+    def cut_short_note
+      error = @cut_short
+      return unless error
+
+      "The summarizer hit its limit part way (#{error.message}), so the remaining less relevant turns were " \
+        "dropped instead of condensed. Raise #{error.setting} with /config."
     end
 
     # Give each changed robot its new history. If that fails part way, the
@@ -215,7 +240,8 @@ module AIA
       lines = [summary ? 'Replaced the conversation with a summary.' : 'Compacted the conversation by relevance.']
       lines << 'No model was available to summarize, so less relevant turns were dropped.' unless summary || @summarizer
       lines.concat(changes.map { "  #{it}" })
-      lines << overrun_note if overrun_note
+      note = cut_short_note || overrun_note
+      lines << note if note
       lines << "/restore #{CHECKPOINT} undoes this."
       lines.join("\n")
     end

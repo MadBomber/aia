@@ -184,11 +184,11 @@ module AIA
     end
 
     # One line naming the checkpoints that are not part of the conversation
-    # shown (saved before a /compact or /restore changed it), which get no
-    # marker.
+    # shown, which get no marker: it was changed after they were saved (by
+    # /compact, /restore, /model's history hand-over, ...).
     def print_detached_checkpoints(messages)
       detached = checkpoint_names.reject { in_conversation?(@checkpoint_store[it], messages) }
-      puts "Not in this conversation (saved before it was compacted or restored): #{detached.join(', ')}" if detached.any?
+      puts "Not in this conversation (it has changed since they were saved): #{detached.join(', ')}" if detached.any?
     end
 
     # Print the marker block when checkpoint names exist at this position.
@@ -280,11 +280,14 @@ module AIA
       names.size < 2 ? nil : names[-2]
     end
 
-    # Checkpoint names, oldest first, by sequence number (store order for an
-    # entry without one).
+    # Checkpoint names, oldest first, by sequence number. Entries without
+    # one (saved before sequence numbers existed) come first, in store order.
     def names_in_saved_order
       store = @checkpoint_store
-      store.keys.sort_by.with_index { |name, index| store[name][:sequence] || index }
+      store.keys.sort_by.with_index do |name, index|
+        sequence = store[name][:sequence]
+        sequence ? [1, sequence] : [0, index]
+      end
     end
 
     private
