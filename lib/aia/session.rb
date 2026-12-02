@@ -48,6 +48,11 @@ module AIA
       # --require libraries first, so mcp_servers: entries can name the
       # RubyLLM::MCP subclasses they define (e.g. SharedTools::MCP::Memory).
       ToolLoader.require_libs(cfg)
+      # Optional extension gems the config asks for (audit.db, sandbox.enabled,
+      # memory.durable, skills.mode auto), before any robot is built. The
+      # audit hook is registered before the hooks: list, which refuses a
+      # handler that is registered already.
+      ExtensionSetup.start(cfg)
       # The hooks: list (--hook) names classes those libraries define.
       ConfigHooks.install(cfg)
 
