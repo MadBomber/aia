@@ -1,0 +1,172 @@
+# frozen_string_literal: true
+
+# test/aia/session_restorer_test.rb
+
+require_relative '../test_helper'
+require_relative 'support/session_doubles'
+
+class SessionRestorerTest < Minitest::Test
+  include SessionDoubles
+
+  R = AIA::SessionRestorer
+  S = AIA::SessionSerializer
+
+  # Stands in for AIA::Crew: builds the recruit and adds it to the crew.
+  class FakeRecruiter
+    attr_reader :specs
+
+    def initialize(crew, test, error: nil)
+      @crew  = crew
+      @test  = test
+      @error = error
+      @specs = []
+    end
+
+    def recruit(spec)
+      @specs << spec
+      raise @error if @error
+
+      robot = @test.build_robot(name: spec[:name], model: spec[:model], system_prompt: spec[:system_prompt])
+      @crew.add_robot(robot)
+      robot
+    end
+  end
+
+  def saved_session(robots)
+    { 'robots' => robots }
+  end
+
+  def entry(model: 'gpt-4o-mini', provider: nil, recruit: false, messages: S.conversation_to_a(tool_conversation),
+            system_prompt: nil)
+    { 'model' => model, 'provider' => provider, 'recruit' => recruit,
+      'messages' => messages, 'system_prompt' => system_prompt }.compact
+  end
+
+  # --- robots_of / roster_names ---
+
+  def test_robots_of_a_lone_robot
+    robot = build_robot
+    assert_equal({ 'Tobor' => robot }, R.robots_of(robot))
+    assert_equal ['Tobor'], R.roster_names(robot)
+  end
+
+  def test_robots_of_a_crew_and_its_roster
+    chief = build_robot
+    ada   = build_robot(name: 'Ada')
+    crew  = build_crew(chief, ada)
+    assert_equal %w[Tobor Ada], R.robots_of(crew).keys
+    assert_equal ['Tobor'], R.roster_names(crew)
+  end
+
+  # --- restore ---
+
+  def test_restore_keeps_the_fresh_system_prompt_and_all_saved_traffic
+    chief = build_robot(system_prompt: 'current role')
+    result = R.restore(build_crew(chief), saved_session('Tobor' => entry))
+
+    assert_equal 4, result.restored
+    assert_empty result.notes
+    assert_equal %i[system user assistant tool assistant], chief.messages.map(&:role)
+    assert_equal 'current role', chief.messages.first.content
+    assert_equal 'call_1', chief.messages[3].tool_call_id
+    assert chief.messages[2].tool_call?
+  end
+
+  def test_restore_after_model_change_keeps_text_turns_and_notes_it
+    chief = build_robot(model: 'gpt-4o')
+    result = R.restore(chief, saved_session('Tobor' => entry(model: 'claude-sonnet-4')))
+
+    assert_equal 2, result.restored
+    assert_equal %i[system user assistant], chief.messages.map(&:role)
+    assert_equal 1, result.notes.size
+    assert_includes result.notes.first, 'saved on claude-sonnet-4 and now runs gpt-4o'
+  end
+
+  def test_model_changed_compares_provider_only_when_both_known
+    robot = build_robot
+    refute R.model_changed?(entry, robot)
+    refute R.model_changed?(entry(provider: 'openai'), robot)
+    robot.stubs(:provider).returns('openrouter')
+    assert R.model_changed?(entry(provider: 'openai'), robot)
+    refute R.model_changed?(entry(provider: 'openrouter'), robot)
+  end
+
+  def test_restore_skips_a_roster_robot_that_is_not_in_this_session
+    chief = build_robot
+    result = R.restore(chief, saved_session('Tobor' => entry, 'Spark' => entry))
+
+    assert_equal 4, result.restored
+    assert_equal 1, result.notes.size
+    assert_includes result.notes.first, 'saved robot Spark is not in this session'
+  end
+
+  def test_restore_recruits_a_saved_crewmate_through_the_recruiter
+    chief = build_robot
+    crew  = build_crew(chief)
+    recruiter = FakeRecruiter.new(crew, self)
+    data = saved_session('Tobor' => entry, 'Ada' => entry(recruit: true, system_prompt: 'You review code.'))
+
+    result = R.restore(crew, data, recruiter: recruiter)
+
+    assert_equal 8, result.restored
+    assert_equal [{ name: 'Ada', model: 'gpt-4o-mini', provider: nil, system_prompt: 'You review code.' }], recruiter.specs
+    ada = crew.robots['Ada']
+    assert_equal 'You review code.', ada.messages.first.content
+    assert_equal 5, ada.messages.size
+  end
+
+  def test_restore_notes_a_recruit_that_cannot_be_recruited
+    crew = build_crew(build_robot)
+    recruiter = FakeRecruiter.new(crew, self, error: AIA::CrewError.new('Skill missing.'))
+    result = R.restore(crew, saved_session('Ada' => entry(recruit: true)), recruiter: recruiter)
+
+    assert_equal 0, result.restored
+    assert_includes result.notes.first, 'could not restore crewmate Ada: Skill missing.'
+  end
+
+  def test_restore_with_no_robots_saved
+    result = R.restore(build_robot, {})
+    assert_equal 0, result.restored
+  end
+
+  # --- restore_checkpoints ---
+
+  def checkpoints_data(model: 'gpt-4o-mini')
+    store = { 'cp' => { messages: { 'Tobor' => tool_conversation }, position: 4,
+                        created_at: Time.now, topic_preview: 'list the files' } }
+    {
+      'robots' => { 'Tobor' => entry(model: model) },
+      'checkpoints' => S.checkpoints_to_h(store),
+      'checkpoint_counter' => 3,
+      'last_checkpoint' => 'cp'
+    }
+  end
+
+  def test_restore_checkpoints_fills_the_directive
+    directives = AIA::ContextDirectives.new
+    chief = build_robot
+    R.restore_checkpoints(directives, checkpoints_data, chief)
+
+    assert_equal ['cp'], directives.checkpoint_store.keys
+    assert_equal 5, directives.checkpoint_store['cp'][:position]
+    assert_equal 3, directives.checkpoint_counter
+    assert_equal 'cp', directives.last_checkpoint_name
+  end
+
+  def test_restore_checkpoints_after_model_change_keeps_text_only
+    directives = AIA::ContextDirectives.new
+    R.restore_checkpoints(directives, checkpoints_data(model: 'claude-sonnet-4'), build_robot)
+    assert_equal 3, directives.checkpoint_store['cp'][:position]
+  end
+
+  def test_restore_checkpoints_drops_a_last_name_that_no_longer_exists
+    directives = AIA::ContextDirectives.new
+    R.restore_checkpoints(directives, checkpoints_data, build_robot(name: 'Other'))
+    assert_empty directives.checkpoint_store
+    assert_nil directives.last_checkpoint_name
+  end
+
+  def test_restore_checkpoints_without_directives_is_a_no_op
+    assert_nil R.restore_checkpoints(nil, checkpoints_data, build_robot)
+  end
+end
