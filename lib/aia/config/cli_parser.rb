@@ -23,6 +23,21 @@ module AIA
       ['--cost-budget DOLLARS',  Float,   'US dollars each robot may spend',             :cost_budget]
     ].freeze
 
+    # The option groups, in the order --help lists them.
+    OPTION_GROUPS = %i[
+      setup_mode_options setup_session_options setup_model_options setup_file_options
+      setup_prompt_options setup_ai_parameters setup_robot_options setup_learning_options
+      setup_audio_image_options setup_tool_options setup_utility_options
+    ].freeze
+
+    # Saved chat sessions: [flag, help, options key]. Each flag stores the
+    # value OptionParser yields (the NAME, or true for a switch).
+    SESSION_FLAGS = [
+      ['--session NAME', 'Save the chat as session NAME, continuing it if it exists (needs --chat)', :session_name],
+      ['--resume', 'Continue the most recently saved chat session (needs --chat)', :resume_session],
+      ['--list-sessions', 'List saved chat sessions and exit', :list_sessions]
+    ].freeze
+
     class << self
       # Parse CLI arguments and return a hash of overrides
       #
@@ -53,16 +68,7 @@ module AIA
       def create_option_parser(options)
         OptionParser.new do |opts|
           setup_banner(opts)
-          setup_mode_options(opts, options)
-          setup_model_options(opts, options)
-          setup_file_options(opts, options)
-          setup_prompt_options(opts, options)
-          setup_ai_parameters(opts, options)
-          setup_robot_options(opts, options)
-          setup_learning_options(opts, options)
-          setup_audio_image_options(opts, options)
-          setup_tool_options(opts, options)
-          setup_utility_options(opts, options)
+          OPTION_GROUPS.each { send(it, opts, options) }
         end
       end
 
@@ -97,6 +103,13 @@ module AIA
 
         opts.on("-A", "--[no-]auto-tool-filter", "Use TF-IDF similarity-based tool filtering (default: on)") do |v|
           options[:auto_tool_filter] = v
+        end
+      end
+
+      def setup_session_options(opts, options)
+        opts.separator "\nSession Options:"
+        SESSION_FLAGS.each do |flag, help, key|
+          opts.on(flag, help) { |value| options[key] = value }
         end
       end
 

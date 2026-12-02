@@ -25,6 +25,7 @@ require_relative "input_collector"
 require_relative "robot_factory"
 require_relative "tool_filter_registry"
 require_relative "chat_loop"
+require_relative "session_recorder"
 
 module AIA
   # :reek:TooManyInstanceVariables -- session hub wires presenter, trackers, handlers, and robot; each collaborator is a named field
@@ -77,6 +78,9 @@ module AIA
 
       # Store session tracker globally for KBS access
       AIA.session_tracker = @session_tracker
+
+      # --session/--resume: restore the saved conversation before any prompt runs
+      SessionRecorder.activate(cfg, client: @robot, presenter: @ui_presenter)
 
       # Handle special chat-only cases first
       if should_start_chat_immediately?

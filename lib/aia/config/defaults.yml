@@ -149,6 +149,15 @@ defaults:
     timeout_s: 10
 
   # ---------------------------------------------------------------------------
+  # Saved Chat Sessions (--session NAME, --resume, --list-sessions)
+  # dir: where session files are kept; ~ (nil) means <paths.aia_dir>/sessions
+  # Access: AIA.config.sessions.dir
+  # Env: AIA_SESSIONS__DIR
+  # ---------------------------------------------------------------------------
+  sessions:
+    dir: ~
+
+  # ---------------------------------------------------------------------------
   # Logger Configuration
   # Access: AIA.config.logger.aia.file, AIA.config.logger.llm.level, etc.
   # Env: AIA_LOGGER__AIA__FILE, AIA_LOGGER__LLM__LEVEL, etc.

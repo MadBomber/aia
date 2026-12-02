@@ -6,6 +6,7 @@ require 'word_wrapper'
 require_relative '../skill_utils'
 require_relative '../role_catalog'
 require_relative '../learning_settings'
+require_relative '../session_options'
 
 # lib/aia/config/validator.rb
 #
@@ -38,6 +39,7 @@ module AIA
         handle_executable_prompt(config)
         handle_stdin_as_prompt(config)
         return :early_exit if handle_early_exits(config) == :early_exit
+        SessionOptions.prepare!(config)
         adopt_pipeline_head(config)
         process_role_configuration(config)
         validate_model_roles(config)
@@ -59,6 +61,7 @@ module AIA
         return :early_exit if handle_list_tools(config)        == :early_exit
         return :early_exit if handle_list_skills(config)       == :early_exit
         return :early_exit if handle_list_roles(config)        == :early_exit
+        return :early_exit if SessionOptions.handle_list(config) == :early_exit
         :early_exit if handle_completion_script(config) == :early_exit
       end
 

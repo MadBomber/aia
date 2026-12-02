@@ -9,6 +9,7 @@
 
 require "reline"
 require "pm"
+require_relative "session_recorder"
 
 module AIA
   # :reek:TooManyInstanceVariables -- interactive-loop hub wires robot, presenter, tracker, routers, and handlers together by design
@@ -49,6 +50,7 @@ module AIA
     def start(skip_context_files: false)
       setup_session
       process_initial_context(skip_context_files)
+      persist_session
       run_loop
     rescue StandardError => e
       AIA.debug_warn("ChatLoop error: #{e.class}: #{e.message}", exc: e)
@@ -88,6 +90,7 @@ module AIA
         break if should_exit_chat?(follow_up_prompt)
 
         process_input(follow_up_prompt)
+        persist_session
       end
     end
 
@@ -116,6 +119,12 @@ module AIA
     # CompactionNotice lines for conversations auto-compacted in the turn.
     def report_guard_notices
       [GuardMonitor, CompactionNotice].flat_map(&:drain).each { @ui_presenter.display_info(it) }
+    end
+
+    # Save the conversation when a session is active (--session, --resume,
+    # /new). Without one nothing is written. A failed save only warns.
+    def persist_session
+      SessionRecorder.current&.save(AIA.client || @robot)
     end
 
     def should_exit_chat?(input)
