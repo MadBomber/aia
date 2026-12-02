@@ -934,41 +934,40 @@ class ValidatorListToolsTest < Minitest::Test
 
   # --list-tools builds servers the way MCPConnectionManager does
   # (RobotLab::MCP.build), so it lists the RubyLLM::MCP::Tools a robot gets
-  def test_load_mcp_tools_grouped_uses_robot_lab_mcp_build
+  def test_connect_mcp_servers_uses_robot_lab_mcp_build
     tool   = Struct.new(:name, :description).new('lookup', 'Find things')
     server = mock('mcp_server')
     server.stubs(:tools).returns([tool])
     server.expects(:close).once
     RobotLab::MCP.expects(:build).with(has_entry(name: 'svc')).returns(server)
 
-    groups = nil
-    _, err = capture_io { groups = AIA::ConfigValidator.send(:load_mcp_tools_grouped, list_tools_config) }
+    results = nil
+    _, err = capture_io { results = AIA::ConfigValidator.send(:connect_mcp_servers, list_tools_config) }
 
-    assert_equal ['svc'], groups.keys
-    assert_equal [tool], groups['svc']
+    assert_equal [{ name: 'svc', tools: [tool] }], results
     assert_match(/svc... 1 tools/, err)
   end
 
-  def test_load_mcp_tools_grouped_reports_failed_server
+  def test_connect_mcp_servers_reports_failed_server
     server = mock('mcp_server')
     server.stubs(:tools).raises(RubyLLM::Error.new('spawn failed'))
     server.expects(:close).once
     RobotLab::MCP.stubs(:build).returns(server)
 
-    groups = nil
-    _, err = capture_io { groups = AIA::ConfigValidator.send(:load_mcp_tools_grouped, list_tools_config) }
+    results = nil
+    _, err = capture_io { results = AIA::ConfigValidator.send(:connect_mcp_servers, list_tools_config) }
 
-    assert_empty groups
+    assert_equal [{ name: 'svc', error: 'spawn failed' }], results
     assert_match(/svc... error: spawn failed/, err)
   end
 
-  def test_load_mcp_tools_grouped_reports_connection_error
+  def test_connect_mcp_servers_reports_connection_error
     RobotLab::MCP.stubs(:build).raises(StandardError.new('boom'))
 
-    groups = nil
-    _, err = capture_io { groups = AIA::ConfigValidator.send(:load_mcp_tools_grouped, list_tools_config) }
+    results = nil
+    _, err = capture_io { results = AIA::ConfigValidator.send(:connect_mcp_servers, list_tools_config) }
 
-    assert_empty groups
+    assert_equal [{ name: 'svc', error: 'boom' }], results
     assert_match(/svc... error: boom/, err)
   end
 

@@ -47,6 +47,11 @@ module AIA
       ['--resume', 'Continue the most recently saved chat session (needs --chat)', :resume_session],
       ['--list-sessions', 'List saved chat sessions and exit', :list_sessions]
     ].freeze
+    # The listing options --json applies to.
+    JSON_LISTINGS = %i[list_skills list_tools list_roles mcp_list].freeze
+
+    # The listing options that have no --json form.
+    NON_JSON_LISTINGS = { list_providers: '--list-providers', list_models: '--list-models' }.freeze
 
     class << self
       # Parse CLI arguments and return a hash of overrides
@@ -64,6 +69,8 @@ module AIA
 
         # Post-parse so these work regardless of flag order (and after any
         # --require libs have been noted).
+        json_error = json_flag_error(options)
+        report_parse_error(AIA::ConfigurationError.new(json_error)) if json_error
         handle_list_providers(options)
         handle_list_models(options)
 
@@ -456,6 +463,10 @@ module AIA
         opts.on("--completion SHELL", "Generate shell completion script (bash|zsh|fish) and exit") do |shell|
           options[:completion] = shell
         end
+
+        opts.on("--json", "Print --list-skills, --list-tools, --list-roles or --mcp-list output as JSON") do
+          options[:json_output] = true
+        end
       end
 
       # :reek:TooManyStatements -- one opts.on registration per CLI flag; splitting the group would scatter related flags
@@ -585,6 +596,19 @@ module AIA
         $stderr.puts "ERROR: #{error.message}"
         $stderr.puts '       use --help for usage report' if error.is_a?(OptionParser::ParseError)
         exit 1
+      end
+
+      # Why --json can't be used with these options, or nil when it can
+      # (or wasn't given): it needs one of JSON_LISTINGS and works with no
+      # other listing.
+      def json_flag_error(options)
+        return unless options[:json_output]
+
+        unsupported = NON_JSON_LISTINGS.filter_map { |key, flag| flag if options[key] }
+        return "--json does not apply to #{unsupported.join(' or ')}" if unsupported.any?
+        return if JSON_LISTINGS.any? { options[it] }
+
+        '--json needs a listing option: --list-skills, --list-tools, --list-roles or --mcp-list'
       end
 
       # Post-parse handler for `--list-providers`. Lists every provider
