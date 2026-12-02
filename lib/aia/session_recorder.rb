@@ -21,6 +21,8 @@ require_relative 'history_transfer'
 require_relative 'version'
 
 module AIA
+  # :reek:TooManyInstanceVariables -- the session (name, store, stamp, created_at), its collaborators
+  #   (checkpoints, warn_io), save state (warned, last save) and the saved entries resume could not restore
   class SessionRecorder
     class << self
       # The session the running chat saves to, or nil.
@@ -73,6 +75,7 @@ module AIA
       @checkpoints = checkpoints
       @warn_io     = warn_io
       @warned      = false
+      @kept        = {}
     end
 
     # @return [String] the session file
@@ -94,6 +97,7 @@ module AIA
     # @return [String] the resume line, plus one line per note
     def resume(runnable, data)
       result = SessionRestorer.restore(runnable, data)
+      @kept  = result.kept
       SessionRestorer.restore_checkpoints(@checkpoints.call, data, runnable)
       ["Resumed session '#{@name}': #{result.restored} message(s) restored (#{path})", *result.notes].join("\n")
     end
@@ -132,11 +136,15 @@ module AIA
 
     private
 
+    # The live robots' entries, after the saved entries of robots that could
+    # not be restored on resume (a live robot of the same name wins).
     def robot_entries(runnable)
       roster = SessionRestorer.roster_names(runnable)
-      SessionRestorer.robots_of(runnable).to_h do |robot_name, robot|
-        [robot_name, SessionSerializer.robot_entry(robot, recruit: !roster.include?(robot_name), stored: Learnings.stored)]
+      stored = Learnings.stored
+      live   = SessionRestorer.robots_of(runnable).to_h do |robot_name, robot|
+        [robot_name, SessionSerializer.robot_entry(robot, recruit: !roster.include?(robot_name), stored: stored)]
       end
+      @kept.merge(live)
     end
 
     def checkpoint_fields

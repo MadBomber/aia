@@ -19,6 +19,7 @@
 require 'json'
 require 'time'
 require_relative 'learnings_block'
+require_relative 'learning_text'
 
 module AIA
   module SessionSerializer
@@ -123,11 +124,19 @@ module AIA
       entry
     end
 
-    # The robot's learnings that are not in the saved store.
+    # The robot's learnings that are not in the saved store, normalized as
+    # the store and LearningReplay normalize them (LearningText).
     #
     # @return [Array<String>]
     def session_learnings(robot, stored)
-      (robot.respond_to?(:learnings) ? Array(robot.learnings) : []) - Array(stored)
+      learned = robot.respond_to?(:learnings) ? robot.learnings : []
+      normalized_learnings(learned) - normalized_learnings(stored)
+    end
+
+    # @param texts [Array<String>, nil]
+    # @return [Array<String>] normalized, without empty or repeated ones
+    def normalized_learnings(texts)
+      Array(texts).map { LearningText.normalize(it) }.reject(&:empty?).uniq
     end
 
     # @param robot [RobotLab::Robot]

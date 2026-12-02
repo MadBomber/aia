@@ -228,6 +228,52 @@ class SessionRecorderTest < Minitest::Test
     end
   end
 
+  def test_a_robot_that_could_not_be_restored_stays_in_the_file
+    with_tmpdir do |dir|
+      store = AIA::SessionStore.new(dir: dir)
+      spark = { 'model' => 'gpt-4o-mini', 'recruit' => false, 'learnings' => ['Spark rule'], 'messages' => [] }
+      recorder_in(dir).save(build_robot)
+      data = store.load('work').tap { it['robots']['Spark'] = spark }
+
+      recorder = recorder_in(dir)
+      recorder.resume(build_robot, data)
+      recorder.instance_variable_set(:@stamp, store.stamp('work'))
+      recorder.save(build_robot)
+
+      assert_equal spark, store.load('work')['robots']['Spark']
+      assert_equal %w[Spark Tobor], store.load('work')['robots'].keys.sort
+    end
+  end
+
+  def test_resume_with_an_unreadable_learnings_file_teaches_and_writes_nothing
+    with_tmpdir do |dir|
+      learnings = File.join(dir, 'learnings')
+      FileUtils.mkdir_p(learnings)
+      file = File.join(learnings, 'global.md')
+      File.binwrite(file, "- stored \xFF\n")
+      before = File.binread(file)
+      config = AIA::Config.new
+      config.learnings.enabled = true
+      config.learnings.scope   = 'global'
+      config.learnings.dir     = learnings
+      RobotLab.stubs(:hooks).returns(RobotLab::HookRegistry.new)
+      _out, err = capture_io { AIA::Learnings.start(config, writable: true, cwd: dir, notify: ->(_line) {}) }
+
+      old = build_robot
+      AIA::LearningRecorder.quietly { old.learn('session rule') }
+      recorder_in(dir).save(old)
+      fresh = build_robot
+      recorder_in(dir).resume(fresh, AIA::SessionStore.new(dir: dir).load('work'))
+
+      assert_equal ['session rule'], fresh.learnings
+      assert_equal before, File.binread(file)
+      assert_includes err, 'cannot read'
+    ensure
+      AIA::Learnings.reset!
+      AIA::LearningRecorder.drain
+    end
+  end
+
   def test_saving_twice_updates_the_same_file
     with_tmpdir do |dir|
       recorder = recorder_in(dir)

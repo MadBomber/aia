@@ -137,6 +137,12 @@ class SessionSerializerTest < Minitest::Test
     assert_equal %w[stored-one session-one], S.robot_entry(robot)['learnings']
   end
 
+  def test_session_learnings_are_normalized_before_comparing
+    robot = Object.new
+    def robot.learnings = ["Two\n\nlines  ", 'Stored one', "Two\nlines"]
+    assert_equal ["Two\nlines"], S.session_learnings(robot, ["Stored one\n\n"])
+  end
+
   def test_session_learnings_for_a_robot_without_learnings
     assert_empty S.session_learnings(Object.new, [])
   end

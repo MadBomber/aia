@@ -28,7 +28,10 @@ module AIA
   module SessionRestorer
     # +restored+ is the number of messages put back; +notes+ are one-line
     # remarks for the user (model changes, robots that could not be matched).
-    Result = Data.define(:restored, :notes)
+    # +kept+ holds the saved entries of robots that could not be restored
+    # (by name), so the recorder writes them back unchanged, messages and
+    # session-only learnings included, instead of dropping them.
+    Result = Data.define(:restored, :notes, :kept)
 
     # Robots aia builds for one job and never makes session members: the
     # /compact summarizer and the --decompose probe (PromptDecomposer, loaded
@@ -73,11 +76,13 @@ module AIA
     def restore(runnable, data, recruiter: Crew)
       robots = robots_of(runnable)
       notes  = []
+      kept   = {}
       restored = Hash(data['robots']).sum do |name, entry|
-        robot = robots[name] || recruit(name, entry, recruiter, notes)
+        robot = robots[name] || recruit(name, entry, recruiter, notes, runnable)
+        kept[name] = entry unless robot
         robot ? restore_robot(robot, entry, notes) : 0
       end
-      Result.new(restored: restored, notes: notes)
+      Result.new(restored: restored, notes: notes, kept: kept)
     end
 
     # Put one saved entry's messages back on +robot+, behind its own system prompt.
@@ -99,8 +104,8 @@ module AIA
     # Teach +robot+ the saved session-only learnings it does not have yet,
     # without writing them to the LearningStore.
     def teach_learnings(robot, saved)
-      known = robot.respond_to?(:learnings) ? Array(robot.learnings) : []
-      LearningReplay.teach([robot], Array(saved) - known)
+      known = SessionSerializer.normalized_learnings(robot.respond_to?(:learnings) ? robot.learnings : [])
+      LearningReplay.teach([robot], SessionSerializer.normalized_learnings(saved) - known)
     end
 
     # Whether +robot+ runs a different model, or a different provider when
@@ -121,19 +126,21 @@ module AIA
         "carried the #{count} earlier messages over as text (tool calls left out)."
     end
 
-    # Recruit a saved crewmate again, or note why its messages were skipped.
+    # Recruit a saved crewmate again into +runnable+, or note why its
+    # messages were skipped.
     #
     # @return [RobotLab::Robot, nil]
-    def recruit(name, entry, recruiter, notes)
+    # :reek:LongParameterList -- the saved entry, where to recruit it, and where to note a failure
+    def recruit(name, entry, recruiter, notes, runnable)
       unless entry['recruit']
-        notes << "Note: saved robot #{name} is not in this session; its messages were not restored."
+        notes << "Note: saved robot #{name} is not in this session; its messages were not restored (they stay in the session file)."
         return nil
       end
 
-      recruiter.recruit(name: name, model: entry['model'], provider: entry['provider'],
-                        system_prompt: entry['system_prompt'])
+      spec = { name: name, model: entry['model'], provider: entry['provider'], system_prompt: entry['system_prompt'] }
+      runnable.respond_to?(:add_robot) ? recruiter.recruit(spec, runnable) : recruiter.recruit(spec)
     rescue AIA::Error => e
-      notes << "Note: could not restore crewmate #{name}: #{e.message}"
+      notes << "Note: could not restore crewmate #{name} (kept in the session file): #{e.message}"
       nil
     end
 

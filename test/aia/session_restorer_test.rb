@@ -22,8 +22,9 @@ class SessionRestorerTest < Minitest::Test
       @specs = []
     end
 
-    def recruit(spec)
+    def recruit(spec, crew = @crew)
       @specs << spec
+      raise 'recruited into another crew' unless crew.equal?(@crew)
       raise @error if @error
 
       robot = @test.build_robot(name: spec[:name], model: spec[:model], system_prompt: spec[:system_prompt])
@@ -150,7 +151,20 @@ class SessionRestorerTest < Minitest::Test
     result = R.restore(crew, saved_session('Ada' => entry(recruit: true)), recruiter: recruiter)
 
     assert_equal 0, result.restored
-    assert_includes result.notes.first, 'could not restore crewmate Ada: Skill missing.'
+    assert_includes result.notes.first, 'could not restore crewmate Ada (kept in the session file): Skill missing.'
+    assert_equal ['Ada'], result.kept.keys
+  end
+
+  def test_restore_keeps_the_entry_of_a_robot_not_in_this_session
+    result = R.restore(build_robot, saved_session('Tobor' => entry, 'Spark' => entry))
+    assert_equal({ 'Spark' => entry }, result.kept)
+  end
+
+  def test_restore_teaches_normalized_learnings_once
+    chief = build_robot
+    AIA::LearningRecorder.quietly { chief.learn("Use metric.") }
+    R.restore(chief, saved_session('Tobor' => entry.merge('learnings' => ["Use metric.\n\n", "Two\n\nlines", ''])))
+    assert_equal ['Use metric.', "Two\nlines"], chief.learnings
   end
 
   def test_restore_with_no_robots_saved
