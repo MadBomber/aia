@@ -38,6 +38,7 @@ class ContextDirectivesTest < Minitest::Test
     @mock_client.stubs(:messages).returns([@mock_system_msg, @mock_message, @mock_assistant_msg])
     @mock_client.stubs(:clear_messages)
     @mock_client.stubs(:replace_messages)
+    @mock_client.stubs(:model).returns('gpt-4o')
     AIA.stubs(:client).returns(@mock_client)
   end
 

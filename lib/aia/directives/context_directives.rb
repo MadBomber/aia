@@ -1,11 +1,15 @@
 # lib/aia/directives/context_directives.rb
 #
-# Checkpoint and restore directives for managing conversation state.
-# Uses RubyLLM's Chat.@messages as the source of truth for conversation history.
+# Checkpoint, restore, compact and search directives for managing
+# conversation state. Uses RubyLLM's Chat.@messages as the source of truth for
+# conversation history. /compact and /search delegate to ContextCompactor and
+# ConversationSearch.
 
 module AIA
+  # :reek:TooManyMethods -- one method per context directive (/checkpoint, /restore, /clear, /review, /compact,
+  #   /search, /checkpoints) plus the checkpoint-store helpers they share
   class ContextDirectives < Directive
-    state_setting! :clear, :checkpoint, :ckp, :cp, :restore, :review, :context
+    state_setting! :clear, :checkpoint, :ckp, :cp, :restore, :review, :context, :compact, :search, :find
 
     attr_accessor :checkpoint_store, :checkpoint_counter, :last_checkpoint_name
 
@@ -21,11 +25,10 @@ module AIA
     end
 
     desc "Create a named checkpoint of the current context"
-    # :reek:TooManyStatements -- one snapshot build: name resolution, deep copy of every chat message list, store entry, feedback
     def checkpoint(args, _unused = nil)
-      name = args.empty? ? nil : args.join(' ').strip
+      name = args.join(' ').strip
 
-      if name.nil? || name.empty?
+      if name.empty?
         @checkpoint_counter += 1
         name = @checkpoint_counter.to_s
       end
@@ -33,15 +36,7 @@ module AIA
       chats = get_chats
       return "Error: No active chat sessions found." if chats.nil? || chats.empty?
 
-      first_chat_messages = chats.values.first&.messages || []
-      @checkpoint_store[name] = {
-        messages: chats.transform_values do |chat|
-          chat.messages.map { |msg| deep_copy_message(msg) }
-        end,
-        position: first_chat_messages.size,
-        created_at: Time.now,
-        topic_preview: extract_last_user_message(first_chat_messages)
-      }
+      save_checkpoint(name, chats)
       @last_checkpoint_name = name
 
       puts "Checkpoint '#{name}' created at position #{@checkpoint_store[name][:position]}."
@@ -81,12 +76,12 @@ module AIA
       end
 
       restored_position = checkpoint_data[:position]
-      removed_count = remove_invalid_checkpoints(restored_position)
+      removed_count = remove_checkpoints_after(name)
 
       @last_checkpoint_name = name
 
       msg = "Context restored to checkpoint '#{name}' (position #{restored_position})."
-      msg += " Removed #{removed_count} checkpoint(s) that were beyond this position." if removed_count.positive?
+      msg += " Removed #{removed_count} checkpoint(s) saved after it." if removed_count.positive?
       msg
     end
 
@@ -128,6 +123,27 @@ module AIA
     end
     alias context review
 
+    desc "Shrink the conversation: drop or condense less relevant turns (--summary: replace it with one summary)"
+    def compact(args, _unused = nil)
+      robots = get_robots
+      return "Error: No active chat sessions found." if robots.nil? || robots.empty?
+
+      ContextCompactor.new(
+        robots:     robots,
+        summarizer: CompactionSummarizer.build,
+        checkpoint: -> { save_checkpoint(ContextCompactor::CHECKPOINT, get_chats) }
+      ).call(args)
+    end
+
+    desc "Search the conversation for messages matching a query (@NAME searches a crew member)"
+    def search(args, _unused = nil)
+      robots = get_robots
+      return "Error: No active chat sessions found." if robots.nil? || robots.empty?
+
+      ConversationSearch.call(args, robots: robots, chief: HistoryTransfer.chief_of(AIA.client))
+    end
+    alias find search
+
     desc "List all available checkpoints"
     def checkpoints_list(args, _unused = nil)
       if @checkpoint_store.empty?
@@ -158,6 +174,7 @@ module AIA
     def print_review_header(chats, total)
       puts "\n=== Chat Context (RubyLLM) ==="
       puts "Total messages: #{total}"
+      puts "Context use: #{review_context_use}"
       puts "Models: #{chats.keys.join(', ')}"
       puts "Checkpoints: #{checkpoint_names.join(', ')}" if checkpoint_names.any?
       puts
@@ -176,6 +193,11 @@ module AIA
       puts
     end
 
+    # The context-use line for the robot whose conversation /review shows.
+    def review_context_use
+      ContextUsage.of(get_robots.values.first, AIA.config)
+    end
+
     def checkpoint_positions
       positions = {}
       @checkpoint_store.each do |name, data|
@@ -186,17 +208,41 @@ module AIA
       positions
     end
 
-    def remove_invalid_checkpoints(max_position)
-      invalid_names = @checkpoint_store.select { |_name, data| data[:position] > max_position }.keys
-      invalid_names.each { |name| @checkpoint_store.delete(name) }
-      invalid_names.size
+    # Store a snapshot of every chat under +name+. The store keeps checkpoints
+    # in the order they were saved (saving under an existing name moves it to
+    # the end): after /compact a later checkpoint can have a lower position
+    # than an earlier one, so position no longer says which came first.
+    #
+    # @param name [String]
+    # @param chats [Hash{String => RubyLLM::Chat}]
+    def save_checkpoint(name, chats)
+      first_chat_messages = chats.values.first&.messages || []
+      @checkpoint_store.delete(name)
+      @checkpoint_store[name] = {
+        messages: chats.transform_values { |chat| chat.messages.map { |msg| deep_copy_message(msg) } },
+        position: first_chat_messages.size,
+        created_at: Time.now,
+        topic_preview: extract_last_user_message(first_chat_messages)
+      }
     end
 
-    def find_previous_checkpoint
-      return nil if @checkpoint_store.size < 2
+    # Forget the checkpoints saved after +name+: restoring it abandons them.
+    #
+    # @return [Integer] how many were removed
+    def remove_checkpoints_after(name)
+      later = checkpoint_names.drop_while { it != name }.drop(1)
+      later.each { @checkpoint_store.delete(it) }
+      later.size
+    end
 
-      sorted = @checkpoint_store.sort_by { |_name, data| -data[:position] }
-      sorted[1]&.first
+    # The checkpoint saved before the most recent one, for a bare /restore.
+    # The automatic pre-compact checkpoint is not counted, so /compact does not
+    # change where a bare /restore goes; /restore pre-compact undoes /compact.
+    #
+    # @return [String, nil] nil with fewer than two checkpoints
+    def find_previous_checkpoint
+      names = checkpoint_names - [ContextCompactor::CHECKPOINT]
+      names.size < 2 ? nil : names[-2]
     end
 
     private
