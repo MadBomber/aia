@@ -174,7 +174,13 @@ With `--summary`, each robot's whole conversation is replaced by one summary mes
 
 The summaries come from a separate short-lived robot with no tools and no MCP servers, so the requests don't appear in your conversation. It has the same [`robot`](config-keys.md#robot) budgets as any other robot. If it can't be set up, the default mode drops the in-between messages instead and says so, and `--summary` stops with an error.
 
-Before changing anything, AIA saves the conversation as the checkpoint `pre-compact` (replacing an earlier one), so `/restore pre-compact` undoes the compaction. When there is nothing to compact, AIA says so and saves no checkpoint. If a summary request fails, nothing is changed and AIA prints one line saying why. The relevance mode needs the `classifier` gem, which AIA installs.
+Before changing anything, AIA saves the conversation as the checkpoint `pre-compact` (replacing an earlier one), so `/restore pre-compact` undoes the compaction. When there is nothing to compact, AIA says so and saves no checkpoint. If a summary request fails, nothing is changed and AIA prints one line saying why. When the summarizer uses up its token or cost budget, that line names the limit and the setting to raise:
+
+```text
+Compaction stopped, conversation unchanged: the summarizer hit its limit (Token budget reached: 51,200 tokens used of 50,000). Raise robot.token_budget with /config, or use /compact --summary (one request per robot instead of one per condensed message).
+```
+
+The relevance mode needs the `classifier` gem, which AIA installs.
 
 ```text
 /compact

@@ -155,6 +155,27 @@ class ContextCompactorTest < Minitest::Test
     assert_equal 13, tobor.messages.size
   end
 
+  def test_a_guard_stop_is_one_line_naming_the_setting_and_the_alternative
+    tobor = robot
+    stop  = ->(_prompt) { raise AIA::CompactionSummarizer::Stopped.new('Token budget reached: 15 tokens used of 10', 'robot.token_budget') }
+
+    report = compactor([tobor], summarizer: stop).call([])
+
+    assert_equal 'Compaction stopped, conversation unchanged: the summarizer hit its limit ' \
+                 '(Token budget reached: 15 tokens used of 10). Raise robot.token_budget with /config, ' \
+                 'or use /compact --summary (one request per robot instead of one per condensed message).', report
+    assert_equal 13, tobor.messages.size
+    assert_equal 0, @checkpoints
+  end
+
+  def test_a_guard_stop_in_summary_mode_only_suggests_the_setting
+    stop = ->(_prompt) { raise AIA::CompactionSummarizer::Stopped.new('Cost budget reached: $0.0200 spent of $0.0100', 'robot.cost_budget') }
+
+    report = compactor([robot], summarizer: stop).call(['--summary'])
+
+    assert report.end_with?('Raise robot.cost_budget with /config.')
+  end
+
   # --- pieces -----------------------------------------------------------------
 
   def test_change_detects_a_same_size_history_with_new_messages

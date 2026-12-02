@@ -60,6 +60,31 @@ class CompactionSummarizerTest < Minitest::Test
     assert_equal [['first', 0], ['second', 0]], asked
   end
 
+  # The call that crosses the token budget: Stopped names the limit and the
+  # setting, and the GuardMonitor notice (with crew advice) is withdrawn.
+  def test_a_guard_stop_raises_stopped_and_leaves_no_guard_notice
+    AIA::GuardMonitor.install!
+    AIA::GuardMonitor.drain
+    @config.robot.token_budget = 10
+    summarizer = AIA::CompactionSummarizer.build(@config)
+    answering(summarizer.instance_variable_get(:@robot), 'the gist')
+    stops = AIA::GuardMonitor.stops
+
+    error = assert_raises(AIA::CompactionSummarizer::Stopped) { summarizer.call('anything') }
+
+    assert_equal 'Token budget reached: 15 tokens used of 10', error.message
+    assert_equal 'robot.token_budget', error.setting
+    assert_empty AIA::GuardMonitor.drain
+    assert_operator AIA::GuardMonitor.stops, :>, stops
+  end
+
+  def test_other_errors_pass_through
+    summarizer = AIA::CompactionSummarizer.build(@config)
+    summarizer.instance_variable_get(:@robot).define_singleton_method(:ask) { |*, **| raise RobotLab::InferenceError, 'API 500' }
+
+    assert_raises(RobotLab::InferenceError) { summarizer.call('anything') }
+  end
+
   def test_call_raises_on_an_empty_reply
     summarizer = AIA::CompactionSummarizer.build(@config)
     answering(summarizer.instance_variable_get(:@robot), '')

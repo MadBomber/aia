@@ -58,11 +58,37 @@ class CompactionNoticeTest < Minitest::Test
     assert_empty AIA::CompactionNotice.drain
   end
 
+  # Counts after_compaction calls on one robot.
+  class Fired < RobotLab::Hook
+    class << self
+      attr_accessor :count
+
+      def after_compaction(_ctx)
+        self.count += 1
+      end
+    end
+  end
+
+  # With robot.context_window set, auto_compact is AutoCompactor's Proc and
+  # robot_lab runs the compaction hooks on every turn; below the threshold
+  # nothing is compressed and nothing is said.
+  def test_context_window_proc_fires_every_turn_but_speaks_only_on_a_drop
+    Fired.count = 0
+    bot = robot(AIA::AutoCompactor.for_window(1_000_000, 0.8))
+    bot.on(Fired)
+
+    3.times { bot.run("turn #{it}") }
+
+    assert_equal 3, Fired.count
+    assert_empty AIA::CompactionNotice.drain
+  end
+
   def test_notice_is_nil_without_a_result_or_a_change
     before = [Msg.new('a'), Msg.new('b')]
 
     assert_nil AIA::CompactionNotice.notice(nil, before, nil)
     assert_nil AIA::CompactionNotice.notice(nil, before, before.dup)
+    assert_nil AIA::CompactionNotice.notice(nil, before.first(1), before)
     assert_match(/\AA robot: conversation compacted/, AIA::CompactionNotice.notice(nil, before, before.first(1)))
   end
 end

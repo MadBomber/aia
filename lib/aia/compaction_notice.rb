@@ -27,14 +27,16 @@ module AIA
         nil
       end
 
-      # The one-line notice, or nil when the message count did not change.
+      # The one-line notice, or nil unless the message count dropped. With
+      # robot.context_window set the strategy is a Proc, which robot_lab runs
+      # (and wraps in these hooks) on every turn, compacting or not.
       #
       # @param robot [RobotLab::Robot, nil]
       # @param before [Array<#content>]
       # @param after [Array<#content>, nil] nil when the strategy left no result
       # @return [String, nil]
       def notice(robot, before, after)
-        return nil if after.nil? || after.size == before.size
+        return nil if after.nil? || after.size >= before.size
 
         name = robot.respond_to?(:name) ? robot.name : 'A robot'
         "#{name}: conversation compacted automatically to fit the context window " \

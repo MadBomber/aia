@@ -80,6 +80,52 @@ class CompactAndSearchDirectivesTest < Minitest::Test
     assert_includes report, 'Spark: 13 → 11 messages'
   end
 
+  # The summarizer is a real robot whose budget runs out: /compact says so in
+  # one line, and no guard notice (meant for crew robots) follows it.
+  def test_a_summarizer_out_of_budget_is_reported_once_by_compact
+    config = AIA::Config.new
+    config.models = AIA::Config::TO_MODEL_SPECS.call(['gpt-4o-mini'])
+    config.robot.token_budget = 10
+    AIA.stubs(:config).returns(config)
+    AIA::CompactionSummarizer.unstub(:build) # setup stubs it with a lambda
+    summarizer = AIA::CompactionSummarizer.build(config)
+    # As ask does, the answer lands in the chat, where robot_lab counts its tokens.
+    summarizer.instance_variable_get(:@robot).define_singleton_method(:ask) do |*, **|
+      chat.add_message(RubyLLM::Message.new(role: :assistant, content: 'short', input_tokens: 20, output_tokens: 5))
+    end
+    AIA::CompactionSummarizer.stubs(:build).returns(summarizer)
+    AIA::GuardMonitor.install!
+    AIA::GuardMonitor.drain
+
+    report = @directives.compact(['--summary'])
+
+    assert_match(%r{\ACompaction stopped, conversation unchanged: .*Raise robot\.token_budget with /config\.\z}, report)
+    assert_equal 13, @tobor.messages.size
+    assert_empty @directives.checkpoint_names
+    assert_empty AIA::GuardMonitor.drain
+    assert_empty AIA::CompactionNotice.drain
+  end
+
+  # In the chat loop, a /compact shows its own report and nothing else: it
+  # does not run robot_lab's compaction hooks, so no auto-compaction notice
+  # follows, and no robot guard stopped anything.
+  def test_compact_in_the_chat_loop_shows_only_its_report
+    config = AIA::Config.new
+    config.models = AIA::Config::TO_MODEL_SPECS.call(['gpt-4o-mini'])
+    AIA.stubs(:config).returns(config)
+    AIA::Directive.register_all
+    AIA::GuardMonitor.drain
+    AIA::CompactionNotice.drain
+    ui = stub_everything('ui_presenter')
+    ui.expects(:display_info).never # anything but the report below
+    ui.expects(:display_info).with(regexp_matches(/\ACompacted the conversation by relevance\./)).once
+    chat_loop = AIA::ChatLoop.new(@tobor, ui, AIA::DirectiveProcessor.new)
+
+    chat_loop.send(:process_input, '/compact')
+
+    assert_equal 11, @tobor.messages.size
+  end
+
   # A bare /restore goes to the checkpoint before the most recent one the
   # user saved; the automatic pre-compact checkpoint does not shift it.
   def test_bare_restore_ignores_the_pre_compact_checkpoint

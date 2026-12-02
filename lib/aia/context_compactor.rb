@@ -73,6 +73,8 @@ module AIA
       @checkpoint.call
       apply(changes)
       report(summary, changes)
+    rescue CompactionSummarizer::Stopped => e
+      stopped(e, summary)
     rescue StandardError => e
       "Compaction failed, conversation unchanged: #{RobotGuard.describe(e)}"
     end
@@ -129,6 +131,17 @@ module AIA
       'Condense this message from earlier in a conversation to one or two sentences. Keep facts, decisions, ' \
         "file paths and identifiers exactly as written.#{emphasis} Reply with the condensed text only.\n\n" \
         "Message:\n#{text}"
+    end
+
+    # The one-line report when a robot guard stopped the summarizer.
+    #
+    # @param error [CompactionSummarizer::Stopped]
+    # @param summary [Boolean] whether this was /compact --summary
+    # @return [String]
+    def stopped(error, summary)
+      alternative = summary ? '' : ', or use /compact --summary (one request per robot instead of one per condensed message)'
+      "Compaction stopped, conversation unchanged: the summarizer hit its limit (#{error.message}). " \
+        "Raise #{error.setting} with /config#{alternative}."
     end
 
     def apply(changes)

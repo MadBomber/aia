@@ -9,10 +9,26 @@
 # robot: guards as every other robot aia builds, so robot.token_budget and
 # robot.cost_budget cap what one /compact may spend. Its own history is
 # cleared before every request: each summary starts from a blank slate.
+#
+# When one of those guards stops it, #call raises Stopped, naming the limit
+# and the robot: setting that controls it, and withdraws the GuardMonitor
+# notice, whose advice (/model to rebuild the crew) is for crew robots;
+# /compact reports the stop itself.
 
 module AIA
   class CompactionSummarizer
     NAME = 'aia-summarizer'
+
+    # A robot guard stopped the summarizer. The message says which limit and
+    # how much was used; +setting+ is the robot: key that controls it.
+    class Stopped < Error
+      attr_reader :setting
+
+      def initialize(message, setting)
+        super(message)
+        @setting = setting
+      end
+    end
 
     # A summarizer for the primary model in +config+, or nil when one can't
     # be built (no model configured, or the build failed).
@@ -39,15 +55,34 @@ module AIA
     #
     # @param prompt [String]
     # @return [String]
-    # @raise [AIA::Error] when the reply is empty; whatever Robot#run raises
+    # @raise [Stopped] when a robot guard stopped the request
+    # @raise [AIA::Error] when the reply is empty; whatever else Robot#run raises
     def call(prompt)
-      robot = @robot
-      robot.clear_messages(keep_system: false)
-      result = robot.run(prompt, mcp: :none, tools: :none)
+      @robot.clear_messages(keep_system: false)
+      result = run(prompt)
       text   = (result.respond_to?(:reply) ? result.reply : result).to_s.strip
       raise Error, 'the summarizer returned an empty reply' if text.empty?
 
       text
+    end
+
+    private
+
+    # Robot#run, with a guard stop turned into Stopped.
+    def run(prompt)
+      @robot.run(prompt, mcp: :none, tools: :none)
+    rescue StandardError => e
+      raise unless RobotGuard.guard_error?(e)
+
+      raise stopped(e)
+    end
+
+    # The Stopped error for guard error +error+, withdrawing the GuardMonitor
+    # notice the stop queued.
+    def stopped(error)
+      robot = @robot
+      GuardMonitor.withdraw(error)
+      Stopped.new(RobotGuard.describe(error, robot), "robot.#{RobotGuard.budget_key(error)}")
     end
   end
 end
