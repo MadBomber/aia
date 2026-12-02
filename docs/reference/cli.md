@@ -589,6 +589,52 @@ aia --chat --learnings --learnings-scope project
 
 ---
 
+## Extension Gems
+
+Settings that turn on an optional robot_lab extension gem. Each needs its gem installed (`gem install NAME`); without it AIA prints one line and carries on, except for `--sandbox`, which stops. See [Optional extension gems](../extending/extension-gems.md).
+
+### `--audit-db PATH`
+
+Record every robot run, LLM call and tool call in the SQLite file `PATH` with `robot_lab-audit`. The file holds your prompts and what tools returned; it is created mode 0600.
+
+| Default | Config key | Env |
+|---|---|---|
+| unset | `audit.db` | `AIA_AUDIT__DB` |
+
+```bash
+aia --chat --audit-db ~/.config/aia/audit.db
+```
+
+### `--[no-]durable-memory`
+
+Give the robots of the conversation `robot_lab-durable`'s long-term memory (its `recall_knowledge` and `record_knowledge` tools). Takes no value.
+
+| Default | Config key | Env |
+|---|---|---|
+| `false` | `memory.durable` | `AIA_MEMORY__DURABLE` |
+
+### `--[no-]sandbox`
+
+Load `robot_lab-sandbox`, which confines AgentSkill scripts (on macOS, with `sandbox-exec`). Takes no value. If the gem is not installed AIA stops rather than run skill scripts unconfined.
+
+| Default | Config key | Env |
+|---|---|---|
+| `false` | `sandbox.enabled` | `AIA_SANDBOX__ENABLED` |
+
+### `--skills-mode MODE`
+
+`inline` (the default) pastes the `--skill` skills into the system prompt. `auto` also lets robot_lab match the other skills in `~/.prompts/skills` to each message and offer their scripts as tools; it needs `robot_lab-document_store`. Any other value stops AIA with an `invalid argument` error.
+
+| Default | Config key | Env |
+|---|---|---|
+| `inline` | `skills.mode` | `AIA_SKILLS__MODE` |
+
+```bash
+aia --chat --skills-mode auto --sandbox
+```
+
+---
+
 ## Audio & Image Options
 
 See [Images & Speech](../extending/images-and-speech.md) for walkthroughs.

@@ -449,6 +449,15 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | `learnings.max` | | `20` | `AIA_LEARNINGS__MAX` |
 | `learnings.dir` | | `~` (`<paths.aia_dir>/learnings`) | `AIA_LEARNINGS__DIR` |
 
+**Optional extension gems** (each needs its gem installed; see [Optional extension gems](https://madbomber.github.io/aia/extending/extension-gems/)):
+
+| Config Path | CLI Options | Default | Environment Variable |
+|-------------|-------------|---------|---------------------|
+| `audit.db` | `--audit-db` | `~` (unset) | `AIA_AUDIT__DB` |
+| `memory.durable` | `--[no-]durable-memory` | `false` | `AIA_MEMORY__DURABLE` |
+| `sandbox.enabled` | `--[no-]sandbox` | `false` | `AIA_SANDBOX__ENABLED` |
+| `skills.mode` | `--skills-mode` | `inline` | `AIA_SKILLS__MODE` |
+
 **Prompts & Roles:**
 
 | Config Path | CLI Options | Default | Environment Variable |
@@ -550,6 +559,8 @@ Directives are special commands in prompt files and chat sessions that begin wit
 | `/webpage` | `/web`, `/website` | Fetch and insert a webpage's text content | `/webpage https://example.com` |
 | `/skill` | | Include an AIA skill from the skills directory | `/skill code-quality` |
 | `/skills` | | List available AIA skills (supports search terms) | `/skills ruby -test` |
+| `/index` | | Add files to the session's document index (needs `robot_lab-document_store`) | `/index docs/**/*.md` |
+| `/recall` | | Show the indexed passages that best match a query; `--send` sends them | `/recall --send retry policy` |
 
 #### Execution & Code
 

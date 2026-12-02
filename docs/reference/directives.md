@@ -42,6 +42,7 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/forget`](#forget) | | Chat | Shown | Remove a learning |
 | [`/help`](#help) | | Chat | Shown | List all directives |
 | [`/include`](#include) | | Both | Sent | Insert another file, processed as a prompt |
+| [`/index`](#index) | | Chat | Shown | Add files to the session's document index |
 | [`/insert`](#insert) | `/read` | Both | Sent | Insert a file's raw text |
 | [`/learn`](#learn) | | Chat | Shown | Teach a robot something to keep in mind |
 | [`/learnings`](#learnings) | | Chat | Shown | List the learnings |
@@ -52,6 +53,7 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/paste`](#paste) | `/clipboard` | Both | Sent | Insert the clipboard contents |
 | [`/plan`](#plan) | | Chat | Sent | Create a TrakFlow plan |
 | [`/plugins`](#plugins) | | Chat | Shown | List loaded plugins |
+| [`/recall`](#recall) | | Chat | Shown (`--send`: Sent) | Find passages in the indexed files |
 | [`/reskill`](#reskill) | | Chat | Shown | Reset a crew member with new skills |
 | [`/restore`](#restore) | | Chat | Shown | Go back to a checkpoint |
 | [`/review`](#review) | `/context` | Chat | Shown | Show the conversation |
@@ -386,6 +388,23 @@ Inserts another file after processing it as a prompt. Its shell references, ERB 
 <%= include 'shared/house_style.md' %>
 ```
 
+## /index
+
+**Use in:** Chat · **Chat output:** Shown · **Needs:** the `robot_lab-document_store` gem
+
+```text
+/index [PATH...]
+```
+
+Reads files into the session's document index, for [`/recall`](#recall). `PATH` can be a file or a glob (`docs/**/*.md`), relative to the current directory. Each file is cut into passages of at most 1,500 characters at blank lines; indexing a file again replaces its passages. Directories, missing files, files over 1 MB, empty or binary files and text that is not UTF-8 are skipped and named, and one `/index` takes at most 200 files. Without a path it lists the indexed files. The index is kept in memory: it survives `/model` and `/clear`, but not the end of AIA, and is not saved with `--session`. See [Optional extension gems](../extending/extension-gems.md#document-index-robot_lab-document_store).
+
+```text
+/index docs/**/*.md
+Indexed 12 files; the index holds 87 passages.
+  docs/configuration/security.md (6 passages)
+  ...
+```
+
 ## /insert
 
 **Aliases:** `/read` · **Use in:** Both · **Chat output:** Sent
@@ -540,6 +559,24 @@ Creates a TrakFlow item from the description. AIA starts TrakFlow on first use, 
 **Use in:** Chat · **Chat output:** Shown
 
 Lists the [plugins](../prompts/plugins.md) that are currently loaded, by file name without `.rb`.
+
+## /recall
+
+**Use in:** Chat · **Chat output:** Shown; with `--send`, Sent · **Needs:** the `robot_lab-document_store` gem
+
+```text
+/recall QUERY...
+/recall --send QUERY...
+```
+
+Finds the five passages in the [`/index`](#index)ed files most like `QUERY` and prints them, best first, with their file, passage number, score and the start of the text. Nothing is sent to the model. With `--send` the passages are sent, in full, as your message, so the model answers with them in front of it; you see exactly what is sent. Matching goes by meaning when the gem can use fastembed, and by shared words otherwise.
+
+```text
+/recall how are API keys protected
+Passages for "how are API keys protected" (shown, not sent; /recall --send QUERY sends them):
+1. docs/configuration/security.md #1  score 0.71
+   Protect your API keys ...
+```
 
 ## /reskill
 
