@@ -161,29 +161,40 @@ module AIA
 
     private
 
-    # :reek:FeatureEnvy -- reads the fields of the session Hash it summarizes
     def summary_for(name)
       data   = load(name)
       robots = Hash(data['robots']).values
       Summary.new(name: name, updated_at: data['updated_at'], error: nil,
-                  message_count: self.class.message_count(robots), models: robots.filter_map { it['model'] }.uniq)
+                  message_count: self.class.message_count(robots), models: models_of(robots))
     rescue SessionError => e
       Summary.new(name: name, updated_at: nil, message_count: nil, models: nil, error: e.message)
     end
 
-    # :reek:FeatureEnvy -- validates the parsed document's shape
+    # @param robots [Array<Hash>] saved robot entries
+    # @return [Array<String>] their models, each once
+    def models_of(robots)
+      robots.filter_map { it['model'] }.uniq
+    end
+
     def parse(json, path)
-      data = JSON.parse(json)
+      data = parse_json(json, path)
       raise SessionError, "Session file #{path} is not a JSON object" unless data.is_a?(Hash)
 
-      version = data['schema_version']
-      unless version == SCHEMA_VERSION
-        raise SessionError, "Session file #{path} has schema_version #{version.inspect}; " \
-                            "this aia reads version #{SCHEMA_VERSION}"
-      end
+      check_schema!(data['schema_version'], path)
       data
+    end
+
+    def parse_json(json, path)
+      JSON.parse(json)
     rescue JSON::ParserError => e
       raise SessionError, "Session file #{path} is not valid JSON (#{e.message.lines.first.to_s.strip})"
+    end
+
+    def check_schema!(version, path)
+      return if version == SCHEMA_VERSION
+
+      raise SessionError, "Session file #{path} has schema_version #{version.inspect}; " \
+                          "this aia reads version #{SCHEMA_VERSION}"
     end
 
     def guard_unchanged!(name, path, expected)
