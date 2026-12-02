@@ -40,6 +40,7 @@ module AIA
         adopt_pipeline_head(config)
         process_role_configuration(config)
         validate_model_roles(config)
+        validate_robot_settings(config)
         validate_required_prompt_id(config)
         validate_plugins_dir(config)
         handle_fuzzy_search_prompt_id(config)
@@ -430,6 +431,12 @@ module AIA
 
           AIA::RoleCatalog.validate!(role, dir: prompts.dir, prefix: prompts.roles_prefix, extname: prompts.extname)
         end
+      end
+
+      # The robot: guards (budgets, tool-call limit, auto-compaction) must be
+      # valid before any robot is built.
+      def validate_robot_settings(config)
+        AIA::RobotSettings.validate!(AIA::RobotSettings.values(config))
       end
 
       # The local tools a session would offer: loaded the same way

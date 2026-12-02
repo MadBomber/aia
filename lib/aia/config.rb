@@ -48,7 +48,7 @@ module AIA
 
     # Nested section attributes (defined as hashes, converted to ConfigSection)
     SECTIONS = %i[service llm prompts skills output audio image
-                  tools flags registry paths logger concurrency tool_filter].freeze
+                  tools flags registry paths logger concurrency tool_filter robot].freeze
 
     attr_config(*SECTIONS)
 
@@ -122,6 +122,7 @@ module AIA
       paths: config_section_coercion(:paths),
       concurrency: config_section_coercion(:concurrency),
       tool_filter: config_section_coercion(:tool_filter),
+      robot: config_section_coercion(:robot),
 
       # Arrays
       models: TO_MODEL_SPECS,
@@ -209,6 +210,11 @@ module AIA
       tool_approval: %i[tools approval],
       # registry section
       refresh: %i[registry refresh],
+      # robot section (robot_lab guards)
+      auto_compact: %i[robot auto_compact],
+      max_tool_rounds: %i[robot max_tool_rounds],
+      token_budget: %i[robot token_budget],
+      cost_budget: %i[robot cost_budget],
       # paths section
       plugins_dir: %i[paths plugins_dir]
     }.freeze

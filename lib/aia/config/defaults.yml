@@ -227,6 +227,34 @@ defaults:
   model_switch_history: summarize
 
   # ---------------------------------------------------------------------------
+  # Robot Guards
+  # Limits and housekeeping robot_lab applies to every robot aia builds (the
+  # chief, multi-model robots, recruits, /spawn specialists and the robots of
+  # the special modes). Every key is off when unset; budgets and the tool-call
+  # limit apply to each robot separately.
+  #   auto_compact:        none | context_window -- compress old turns once the
+  #                        conversation fills compact_threshold of the window
+  #   compact_threshold:   fraction (0..1) of the context window that triggers it
+  #   context_window:      the model's window in tokens, when the model registry
+  #                        doesn't know it (local models loaded with a small window)
+  #   max_tool_rounds:     tool calls one robot turn may make before it is stopped
+  #   doom_loop_threshold: repeats of a tool-call pattern before the model is
+  #                        warned (robot_lab's default is 3)
+  #   token_budget:        tokens (input + output) one robot may use
+  #   cost_budget:         US dollars one robot may spend
+  # Access: AIA.config.robot.max_tool_rounds, etc.
+  # Env: AIA_ROBOT__MAX_TOOL_ROUNDS, AIA_ROBOT__AUTO_COMPACT, etc.
+  # ---------------------------------------------------------------------------
+  robot:
+    auto_compact: none
+    compact_threshold: 0.80
+    context_window: ~
+    max_tool_rounds: ~
+    doom_loop_threshold: ~
+    token_budget: ~
+    cost_budget: ~
+
+  # ---------------------------------------------------------------------------
   # Concurrency Configuration
   # Controls automatic MCP server parallelization.
   # Access: AIA.config.concurrency.auto, etc.
