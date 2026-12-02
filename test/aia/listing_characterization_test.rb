@@ -44,9 +44,31 @@ class ListingCharacterizationTest < Minitest::Test
 
       _No front matter found in SKILL.md_
 
+      ## Problems
+
+      - bare: SKILL.md has no front matter, so no name or description
     OUT
 
+    # The listing above the Problems section is unchanged from before the
+    # skills check; the section itself is new.
+    assert_equal "#{expected}\n", AIA::SkillUtils.list_skills_markdown(config)
+  end
+
+  def test_clean_skills_listing_has_no_problems_section
+    write('alpha/SKILL.md', "---\nname: alpha\ndescription: Does it.\n---\nBody\n")
+    config = OpenStruct.new(skills: OpenStruct.new(dir: @dir))
+
+    expected = "## alpha\n\n| Key | Value |\n|-----|-------|\n| name | alpha |\n| description | Does it. |\n"
     assert_equal expected, AIA::SkillUtils.list_skills_markdown(config)
+  end
+
+  def test_problems_section_follows_a_no_skills_message
+    FileUtils.mkdir_p(File.join(@dir, 'empty'))
+    config = OpenStruct.new(skills: OpenStruct.new(dir: @dir))
+
+    assert_equal "No skills found in #{@dir}\nCreate subdirectories with a SKILL.md file to define skills.\n\n" \
+                 "## Problems\n\n- empty: no SKILL.md; AIA cannot load this folder as a skill\n",
+                 AIA::SkillUtils.list_skills_markdown(config)
   end
 
   def test_skills_listing_empty_and_missing_dir_output

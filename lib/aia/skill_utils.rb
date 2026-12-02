@@ -3,6 +3,7 @@
 require 'date'
 require 'yaml'
 require_relative 'errors'
+require_relative 'skill_check'
 
 module AIA
   module SkillUtils
@@ -35,13 +36,19 @@ module AIA
       File.extname(expanded).empty? ? "#{expanded}#{extname}" : expanded
     end
 
+    # The YAML between a leading "---" line and the next "---", or nil when
+    # +content+ has no front matter block.
+    def front_matter_text(content)
+      return unless content.start_with?('---')
+
+      end_marker = content.index("\n---", 3)
+      content[3...end_marker] if end_marker
+    end
+
     def parse_front_matter(path)
       return {} unless File.exist?(path)
-      content = File.read(path)
-      return {} unless content.start_with?('---')
-      end_marker = content.index("\n---", 3)
-      return {} unless end_marker
-      yaml_text = content[3...end_marker]
+      yaml_text = front_matter_text(File.read(path))
+      return {} unless yaml_text
       front_matter = YAML.safe_load(yaml_text, permitted_classes: [Date, Time])
       front_matter.is_a?(Hash) ? front_matter : {}
     rescue StandardError
@@ -110,41 +117,87 @@ module AIA
     # @param config [AIA::Config]
     # @return [String] markdown listing, or a "no skills" message
     def list_skills_markdown(config)
-      dir = skills_base_dir(config)
+      skills_markdown(skill_catalog(skills_base_dir(config)))
+    end
 
-      unless dir && Dir.exist?(dir)
+    # The data behind --list-skills (both the markdown and the --json
+    # output): every skill folder with a SKILL.md, plus the problems
+    # AIA::SkillCheck finds in the directory.
+    #
+    # @param dir [String, nil] the skills directory
+    # @return [Hash] { dir:, dir_exists:, skills: [...], problems: [...] }
+    def skill_catalog(dir)
+      exists = !dir.nil? && Dir.exist?(dir)
+      ids = exists ? Dir.glob("*/SKILL.md", base: dir).map { |f| File.dirname(f) }.sort : []
+      { dir: dir, dir_exists: exists, skills: ids.map { skill_catalog_entry(dir, it) }, problems: SkillCheck.problems(dir) }
+    end
+
+    # One skill: its folder name, path, and SKILL.md front matter.
+    def skill_catalog_entry(dir, skill_id)
+      path = File.join(dir, skill_id)
+      front_matter = parse_front_matter(File.join(path, 'SKILL.md'))
+      { id: skill_id, name: front_matter['name'], description: front_matter['description'],
+        path: path, front_matter: front_matter }
+    end
+
+    # Render a skill_catalog as the --list-skills markdown report. A
+    # "Problems" section follows the listing only when there are problems,
+    # so a clean directory lists exactly as it always has.
+    def skills_markdown(catalog)
+      listing = skills_listing_markdown(catalog)
+      problems = catalog[:problems]
+      return listing if problems.empty?
+
+      "#{listing.chomp}\n\n#{skill_problems_markdown(problems)}"
+    end
+
+    def skills_listing_markdown(catalog)
+      dir = catalog[:dir]
+      unless catalog[:dir_exists]
         return "No skills directory found at #{dir}\n" \
                "Create this directory and add skill subdirectories to use skills."
       end
 
-      skill_ids = Dir.glob("*/SKILL.md", base: dir).map { |f| File.dirname(f) }.sort
-      if skill_ids.empty?
+      skills = catalog[:skills]
+      if skills.empty?
         return "No skills found in #{dir}\n" \
                "Create subdirectories with a SKILL.md file to define skills."
       end
 
-      skill_ids.flat_map { |id| skill_markdown_entry(dir, id) }.join("\n")
+      skills.flat_map { skill_markdown_entry(it) }.join("\n")
+    end
+
+    # The "Problems" section: one line per AIA::SkillCheck problem.
+    def skill_problems_markdown(problems)
+      lines = problems.map { |problem| "- #{problem[:skill]}: #{problem[:message]}" }
+      "## Problems\n\n#{lines.join("\n")}\n"
     end
 
     # Markdown lines for a single skill entry (heading + front-matter table).
     # Escapes pipe characters so values can't break the table.
     #
     # @return [Array<String>]
-    def skill_markdown_entry(dir, skill_id)
-      front_matter = parse_front_matter(File.join(dir, skill_id, 'SKILL.md'))
-      lines = ["## #{skill_id}", ""]
+    def skill_markdown_entry(entry)
+      front_matter = entry[:front_matter]
+      lines = ["## #{entry[:id]}", ""]
 
       if front_matter.empty?
         lines << "_No front matter found in SKILL.md_"
       else
-        lines << "| Key | Value |" << "|-----|-------|"
-        front_matter.each do |key, value|
-          lines << "| #{key} | #{value.to_s.gsub('|', '\\|')} |"
-        end
+        lines.push(*front_matter_table(front_matter))
       end
 
       lines << ""
       lines
+    end
+
+    # A markdown Key/Value table of front matter, one row per key. Pipe
+    # characters are escaped so values can't break the table.
+    #
+    # @return [Array<String>]
+    def front_matter_table(front_matter)
+      rows = front_matter.map { |key, value| "| #{key} | #{value.to_s.gsub('|', '\\|')} |" }
+      ['| Key | Value |', '|-----|-------|', *rows]
     end
 
     # Load and concatenate content from multiple skills.
