@@ -39,6 +39,17 @@ module AIA
       nil
     end
 
+    # The hint for a /learn whose text starts with an @word that names no
+    # robot (a misspelled name, perhaps): "(no robot named @alcie; taught as
+    # text)", or nil.
+    #
+    # @param text [String] the text from .split
+    # @return [String, nil]
+    def stray_mention(text)
+      word = text[/\A@\w+(?=\s|\z)/]
+      "(no robot named #{word}; taught as text)" if word
+    end
+
     # The robots of +runnable+ named by +names+: the chief when there are
     # none, every robot for @crew.
     #

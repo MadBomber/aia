@@ -122,7 +122,9 @@ module AIA
     end
 
     def evict_oldest!
-      @spawned.delete(@spawned.keys.first)
+      role = @spawned.keys.first
+      @spawned.delete(role)
+      @taught.delete(role)
     end
 
     def detect_specialist(primary, prompt)

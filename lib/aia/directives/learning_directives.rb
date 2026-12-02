@@ -55,7 +55,8 @@ module AIA
     end
 
     def learned_line(text, fresh, known)
-      [LearningReport.learned(text, fresh.map(&:name), known.map(&:name)), save_outcome].compact.join(' ')
+      learned = LearningReport.learned(text, fresh.map(&:name), known.map(&:name))
+      [learned, LearningTargets.stray_mention(text), save_outcome].compact.join(' ')
     end
 
     # What happened when the learning was written to the store, if it was.
@@ -105,7 +106,16 @@ module AIA
     # take them out of the store. A failed rebuild changes nothing.
     def refresh(texts)
       holders = held.select { |_name, list| list.intersect?(texts) }.keys
-      holders.empty? ? "#{forgot(texts)}.#{unsaved_note(texts)}" : rebuild_without(texts, holders)
+      holders.empty? ? unsave_only(texts) : rebuild_without(texts, holders)
+    end
+
+    # Forget +texts+ that only the saved file holds; nothing is forgotten
+    # when the file cannot be changed.
+    def unsave_only(texts)
+      problem = unsave(texts)
+      return "#{forgot(texts)}." unless problem
+
+      "Nothing forgotten: #{problem}."
     end
 
     # Rebuild the crew without +texts+, then take them out of the store.

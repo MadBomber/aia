@@ -164,8 +164,10 @@ class LearningDirectivesTest < Minitest::Test
     start
     helper = AIA::Crew.recruit(name: 'helper')
 
-    assert_equal 'Learned by Tobor: "@param tags are required" -- saved.', learn('@param tags are required')
-    assert_equal 'Learned by helper: "@nobody is a word here" -- saved.', learn('@helper @nobody is a word here')
+    assert_equal 'Learned by Tobor: "@param tags are required" (no robot named @param; taught as text) -- saved.',
+                 learn('@param tags are required')
+    assert_equal 'Learned by helper: "@nobody is a word here" (no robot named @nobody; taught as text) -- saved.',
+                 learn('@helper @nobody is a word here')
     assert_equal ['@param tags are required'], chief.learnings
     assert_equal ['@nobody is a word here'], helper.learnings
   end
@@ -311,6 +313,14 @@ class LearningDirectivesTest < Minitest::Test
     assert_equal "Forgot \"drop me\" (held by Tobor and helper); rebuilt the crew without it, conversation kept.\n" \
                  'Could not recruit helper (model gone) again.', @directives.forget(['1'])
     assert_equal ['Tobor'], AIA.client.crew.map(&:name)
+  end
+
+  def test_forget_a_file_only_learning_that_cannot_be_removed_says_nothing_was_forgotten
+    start
+    on_disk("- on disk only\n")
+    AIA::Learnings.store.stubs(:remove).raises(AIA::LearningStoreError, 'cannot read x.md (denied)')
+
+    assert_equal 'Nothing forgotten: cannot read x.md (denied).', @directives.forget(['1'])
   end
 
   def test_forget_with_a_bad_number_shows_usage
