@@ -32,10 +32,21 @@ module AIA
     # @param names [Array<String>]
     # @return [Found]
     def resolve(runnable, names)
-      members = HistoryTransfer.recipients(runnable)
       return Found.new(robots: [HistoryTransfer.chief_of(runnable)], unknown: []) if names.empty?
-      return Found.new(robots: members, unknown: []) if names.any? { it.casecmp?(MentionRouter::BROADCAST_TOKEN) }
 
+      members = HistoryTransfer.recipients(runnable)
+      crew?(names) ? Found.new(robots: members, unknown: []) : matching(members, names)
+    end
+
+    # True when +names+ include @crew.
+    def crew?(names)
+      names.any? { it.casecmp?(MentionRouter::BROADCAST_TOKEN) }
+    end
+
+    # The members named by +names+ (case ignored), and the names no member has.
+    #
+    # @return [Found]
+    def matching(members, names)
       matched = names.to_h { |name| [name, members.find { it.name.to_s.casecmp?(name) }] }
       Found.new(robots: matched.values.compact.uniq, unknown: matched.select { |_name, robot| robot.nil? }.keys)
     end

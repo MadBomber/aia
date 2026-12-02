@@ -13,6 +13,7 @@
 module AIA
   module LearningReport
     PREVIEW = 60
+    EMPTY   = 'No learnings yet. Teach one with /learn TEXT.'
 
     module_function
 
@@ -34,22 +35,38 @@ module AIA
     def render(held, saved, footer: nil)
       held  = held.reject { |_name, list| list.empty? }
       known = catalog(held, saved)
-      return ['No learnings yet. Teach one with /learn TEXT.', footer].compact.join("\n") if known.empty?
+      body  = known.empty? ? [EMPTY] : listing(held, saved, known)
+      [*body, footer].compact.join("\n")
+    end
 
-      line  = ->(text) { item(known.index(text) + 1, text, saved.include?(text)) }
+    # The numbered lines: flat for one robot, per robot for more, then the
+    # saved learnings no robot holds.
+    def listing(held, saved, known)
+      line  = numbering(known, saved)
       lines = held.size == 1 ? flat(held, line) : grouped(held, line)
-      unheld = saved - held.values.flatten
-      lines += ['Saved, not loaded into any robot:', *unheld.map { "  #{line.call(it)}" }] unless unheld.empty?
-      [*lines, footer].compact.join("\n")
+      lines + unheld(saved - held.values.flatten, line)
+    end
+
+    # A callable turning a learning into its numbered line.
+    def numbering(known, saved)
+      ->(text) { item(known.index(text) + 1, text, saved.include?(text)) }
     end
 
     def flat(held, line)
       name, list = held.first
-      ["Learnings (#{name}):", *list.map { "  #{line.call(it)}" }]
+      ["Learnings (#{name}):", *indented(list, line)]
     end
 
     def grouped(held, line)
-      held.flat_map { |name, list| ["#{name}:", *list.map { "  #{line.call(it)}" }] }.unshift('Learnings:')
+      held.flat_map { |name, list| ["#{name}:", *indented(list, line)] }.unshift('Learnings:')
+    end
+
+    def unheld(texts, line)
+      texts.empty? ? [] : ['Saved, not loaded into any robot:', *indented(texts, line)]
+    end
+
+    def indented(texts, line)
+      texts.map { "  #{line.call(it)}" }
     end
 
     # One numbered entry; continuation lines are indented under the text.

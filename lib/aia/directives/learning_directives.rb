@@ -21,8 +21,9 @@ module AIA
       names, text = LearningTargets.split(args)
       return 'Usage: /learn [@name|@crew] TEXT' if text.empty?
 
-      found = LearningTargets.resolve(AIA.client, names)
-      return "Unknown robot: #{found.unknown.map { "@#{it}" }.join(', ')}  (available: #{crew_names})" unless found.unknown.empty?
+      found   = LearningTargets.resolve(AIA.client, names)
+      unknown = found.unknown
+      return unknown_robots(unknown) unless unknown.empty?
 
       fresh, known = found.robots.partition { teach(it, text) }
       [learned_line(text, fresh, known), saved_note].compact.join("\n")
@@ -55,11 +56,25 @@ module AIA
       new_to_it
     end
 
+    def unknown_robots(names)
+      "Unknown robot: #{names.map { "@#{it}" }.join(', ')}  (available: #{crew_names})"
+    end
+
     def learned_line(text, fresh, known)
-      parts = []
-      parts << "Learned by #{LearningReport.names(fresh.map(&:name))}: #{LearningReport.quote(text)}" unless fresh.empty?
-      parts << "#{LearningReport.names(known.map(&:name))} already #{known.one? ? 'knows' : 'know'} that (duplicate)" unless known.empty?
+      parts = [learned_by(fresh, text), already_known(known)].compact
       [parts.join('; '), save_outcome].compact.join(' ')
+    end
+
+    def learned_by(robots, text)
+      "Learned by #{robot_names(robots)}: #{LearningReport.quote(text)}" unless robots.empty?
+    end
+
+    def already_known(robots)
+      "#{robot_names(robots)} already #{robots.one? ? 'knows' : 'know'} that (duplicate)" unless robots.empty?
+    end
+
+    def robot_names(robots)
+      LearningReport.names(robots.map(&:name))
     end
 
     # What happened when the learning was written to the store, if it was.
@@ -115,13 +130,16 @@ module AIA
     # Rebuild the crew without +texts+ when a robot holds one of them.
     def refresh(texts)
       holders = held.select { |_name, list| list.intersect?(texts) }.keys
-      one     = texts.size == 1
-      summary = one ? "Forgot #{LearningReport.quote(texts.first)}" : "Forgot #{texts.size} learnings"
+      summary = forgot(texts)
       return "#{summary}." if holders.empty?
 
       lost = LearningRefresh.new.call(AIA.config, AIA.client, forget: texts).lost
       "#{summary} (held by #{LearningReport.names(holders)}); " \
-        "rebuilt the crew without #{one ? 'it' : 'them'}, conversation kept.#{lost_note(lost)}"
+        "rebuilt the crew without #{texts.one? ? 'it' : 'them'}, conversation kept.#{lost_note(lost)}"
+    end
+
+    def forgot(texts)
+      texts.one? ? "Forgot #{LearningReport.quote(texts.first)}" : "Forgot #{texts.size} learnings"
     end
 
     def lost_note(lost)

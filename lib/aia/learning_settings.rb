@@ -104,16 +104,24 @@ module AIA
     # @param settings [Hash] from #values
     # @return [Array<String>]
     def problems(settings)
-      found = []
-      enabled = settings[:enabled]
-      found << "learnings.enabled must be true or false, got #{enabled.inspect}" unless [true, false, nil].include?(enabled)
-      scope = settings[:scope]
-      unless scope.nil? || LearningScope::SCOPES.include?(scope.to_s.strip.downcase)
-        found << "learnings.scope must be #{LearningScope::SCOPES.join(', ')}, got #{scope.inspect}"
-      end
-      max = settings[:max]
-      found << "learnings.max must be a positive whole number, got #{max.inspect}" unless max.nil? || (max.is_a?(Integer) && max.positive?)
-      found
+      [enabled_problem(settings[:enabled]), scope_problem(settings[:scope]), max_problem(settings[:max])].compact
+    end
+
+    # @return [String, nil]
+    def enabled_problem(enabled)
+      "learnings.enabled must be true or false, got #{enabled.inspect}" unless [true, false, nil].include?(enabled)
+    end
+
+    # @return [String, nil]
+    def scope_problem(scope)
+      return nil if scope.nil? || LearningScope::SCOPES.include?(scope.to_s.strip.downcase)
+
+      "learnings.scope must be #{LearningScope::SCOPES.join(', ')}, got #{scope.inspect}"
+    end
+
+    # @return [String, nil]
+    def max_problem(max)
+      "learnings.max must be a positive whole number, got #{max.inspect}" unless max.nil? || (max.is_a?(Integer) && max.positive?)
     end
   end
 end
