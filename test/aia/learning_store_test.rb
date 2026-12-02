@@ -206,7 +206,7 @@ class LearningStoreTest < Minitest::Test
   end
 
   def test_the_write_is_synced_before_the_rename
-    File.any_instance.expects(:fsync).once
+    File.any_instance.expects(:fsync).twice # the temp file, then the directory (PrivateFile)
 
     store.add('one')
   end
