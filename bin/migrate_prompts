@@ -60,7 +60,9 @@ class PromptMigrator
     'tool_approval' => 'tools.approval', 'refresh' => 'registry.refresh', 'plugins_dir' => 'paths.plugins_dir',
     'auto_compact' => 'robot.auto_compact', 'max_tool_rounds' => 'robot.max_tool_rounds',
     'token_budget' => 'robot.token_budget', 'cost_budget' => 'robot.cost_budget',
-    'learnings_enabled' => 'learnings.enabled', 'learnings_scope' => 'learnings.scope'
+    'learnings_enabled' => 'learnings.enabled', 'learnings_scope' => 'learnings.scope',
+    'skills_mode' => 'skills.mode', 'audit_db' => 'audit.db', 'durable_memory' => 'memory.durable',
+    'sandbox_enabled' => 'sandbox.enabled'
   }.freeze
 
   def initialize(options)

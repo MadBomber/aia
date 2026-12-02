@@ -25,6 +25,15 @@ group :development do
   # The network/robot tests use claude_code/sonnet-5.5 because the provider
   # accepts any model id without registry lookup or API keys in ENV.
   gem 'ruby_llm-providers-claude_code'
+
+  # Not aia dependencies: optional robot_lab extensions aia uses when a
+  # setting asks for one (audit.db, /index and /recall, skills.mode auto,
+  # sandbox.enabled). Users install the ones they want. Listed here so the
+  # tests run against the released gems. robot_lab-durable is left out: its
+  # htm dependency needs PostgreSQL and conflicts with this bundle's json.
+  gem 'robot_lab-audit', '~> 0.6'
+  gem 'robot_lab-document_store', '~> 0.6'
+  gem 'robot_lab-sandbox', '~> 0.6'
 end
 
 gemspec

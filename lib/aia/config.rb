@@ -49,7 +49,7 @@ module AIA
     # Nested section attributes (defined as hashes, converted to ConfigSection)
     SECTIONS = %i[service llm prompts skills output audio image
                   tools flags registry paths logger concurrency tool_filter robot
-                  learnings sessions].freeze
+                  learnings sessions audit memory sandbox].freeze
 
     attr_config(*SECTIONS)
 
@@ -132,6 +132,9 @@ module AIA
       robot: config_section_coercion(:robot),
       learnings: config_section_coercion(:learnings),
       sessions: config_section_coercion(:sessions),
+      audit: config_section_coercion(:audit),
+      memory: config_section_coercion(:memory),
+      sandbox: config_section_coercion(:sandbox),
 
       # Arrays
       models: TO_MODEL_SPECS,
@@ -195,6 +198,7 @@ module AIA
       roles_prefix: %i[prompts roles_prefix],
       role: %i[prompts role],
       skills_dir: %i[skills dir],
+      skills_mode: %i[skills mode],
       skills: %i[prompts skills],
       system_prompt: %i[prompts system_prompt],
       # output section
@@ -228,6 +232,10 @@ module AIA
       # learnings section
       learnings_enabled: %i[learnings enabled],
       learnings_scope: %i[learnings scope],
+      # optional extension gems
+      audit_db: %i[audit db],
+      durable_memory: %i[memory durable],
+      sandbox_enabled: %i[sandbox enabled],
       # paths section
       plugins_dir: %i[paths plugins_dir]
     }.freeze

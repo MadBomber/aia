@@ -67,8 +67,19 @@ defaults:
     #
     system_prompt: ~
 
+  # ---------------------------------------------------------------------------
+  # Skills
+  #   dir:  the folders of SKILL.md skills (--skills-dir)
+  #   mode: inline | auto -- inline pastes the skills named with --skill;
+  #         auto also offers every skill in dir to robot_lab, which adds a
+  #         skill to a message it matches and its scripts/ as tools (needs
+  #         the robot_lab-document_store gem)
+  # Access: AIA.config.skills.dir, AIA.config.skills.mode
+  # Env: AIA_SKILLS__DIR, AIA_SKILLS__MODE
+  # ---------------------------------------------------------------------------
   skills:
     dir: ~/.prompts/skills
+    mode: inline
 
   # ---------------------------------------------------------------------------
   # Output Configuration
@@ -293,6 +304,27 @@ defaults:
     scope: global
     max: 20
     dir: ~
+
+  # ---------------------------------------------------------------------------
+  # Optional robot_lab extension gems (none is an aia dependency; each is
+  # loaded only when its setting is on -- see "Optional extension gems")
+  #   audit.db:        SQLite file robot_lab-audit records every robot run
+  #                    and tool call in (prompts and tool output included)
+  #   memory.durable:  robot_lab-durable's long-term memory (PostgreSQL via
+  #                    htm) and its recall/record tools for the crew
+  #   sandbox.enabled: confine AgentSkill scripts with robot_lab-sandbox;
+  #                    its limits are robot_lab's own sandbox.* settings
+  # Access: AIA.config.audit.db, AIA.config.memory.durable, AIA.config.sandbox.enabled
+  # Env: AIA_AUDIT__DB, AIA_MEMORY__DURABLE, AIA_SANDBOX__ENABLED
+  # ---------------------------------------------------------------------------
+  audit:
+    db: ~
+
+  memory:
+    durable: false
+
+  sandbox:
+    enabled: false
 
   # ---------------------------------------------------------------------------
   # Concurrency Configuration
