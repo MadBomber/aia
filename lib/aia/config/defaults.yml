@@ -255,6 +255,27 @@ defaults:
     cost_budget: ~
 
   # ---------------------------------------------------------------------------
+  # Learnings
+  # /learn teaches a robot something it keeps in mind: robot_lab adds every
+  # learning to every message the robot is sent. With enabled: true aia also
+  # saves them, one "- " bullet each, in <dir>/<scope>.md (a file you can edit
+  # by hand) and loads them into the robots of later sessions; one-shot runs
+  # read them but never write.
+  #   enabled: persist and reload learnings across sessions
+  #   scope:   global | project | role -- project keys the file by the git
+  #            top-level directory (else the current directory); role by --role
+  #   max:     most learnings kept per scope; the oldest is dropped first
+  #   dir:     where the files live (default <paths.aia_dir>/learnings)
+  # Access: AIA.config.learnings.enabled, etc.
+  # Env: AIA_LEARNINGS__ENABLED, AIA_LEARNINGS__SCOPE, etc.
+  # ---------------------------------------------------------------------------
+  learnings:
+    enabled: false
+    scope: global
+    max: 20
+    dir: ~
+
+  # ---------------------------------------------------------------------------
   # Concurrency Configuration
   # Controls automatic MCP server parallelization.
   # Access: AIA.config.concurrency.auto, etc.

@@ -346,7 +346,7 @@ class CLIToNestedMapCompletenessTest < Minitest::Test
 
   def test_cli_to_nested_map_targets_valid_sections
     schema_sections = %i[service llm prompts skills output audio image tools flags registry paths logger concurrency
-                         tool_filter robot]
+                         tool_filter robot learnings]
 
     AIA::Config::CLI_TO_NESTED_MAP.each do |cli_key, (section, _nested_key)|
       assert_includes schema_sections, section,

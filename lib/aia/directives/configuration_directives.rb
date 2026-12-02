@@ -90,11 +90,12 @@ module AIA
         return
       end
 
-      problem = robot_setting_problem(config_item, new_value)
+      problem = robot_setting_problem(config_item, new_value) || learnings_setting_problem(config_item, new_value)
       return $stderr.puts("Warning: #{problem}") if problem
 
       if write_config_value(config_item, new_value)
         AIA::LoggerManager.reconfigure_levels!
+        $stderr.puts(LearningSettings::NEXT_SESSION_NOTE) if setting_key(config_item, :learnings)
       else
         $stderr.puts "Warning: Unknown config option '#{config_item}'"
         AIA::LoggerManager.aia_logger.warn("Unknown config option '#{config_item}'")
@@ -103,7 +104,7 @@ module AIA
 
     # A boolean key takes yes/no words; any other key the type of its default.
     def coerce_config_value(config_item, raw)
-      robot_key = robot_setting_path(config_item)&.last
+      robot_key = setting_key(config_item, :robot)
       return robot_unset_value(robot_key) if robot_key && RobotSettings.unset_word?(raw)
 
       # Resolve the leaf key name regardless of dot-notation (flags.debug → debug)
@@ -113,16 +114,23 @@ module AIA
       typed_config_value(config_item, raw)
     end
 
-    # The robot: section path [:robot, key] for a /config key, else nil.
-    def robot_setting_path(config_item)
+    # The key of a /config key in the +section+ config section
+    # (robot.token_budget -> :token_budget for :robot), else nil.
+    def setting_key(config_item, section)
       path = config_key_path(config_item)
-      path if path&.first == :robot && path.size == 2
+      path.last if path&.first == section && path.size == 2
     end
 
     # What is wrong with a robot: value (RobotSettings.problem), or nil.
     def robot_setting_problem(config_item, value)
-      path = robot_setting_path(config_item)
-      path && RobotSettings.problem(path.last, value)
+      key = setting_key(config_item, :robot)
+      key && RobotSettings.problem(key, value)
+    end
+
+    # What is wrong with a learnings: value (LearningSettings.problems), or nil.
+    def learnings_setting_problem(config_item, value)
+      key = setting_key(config_item, :learnings)
+      key && LearningSettings.problems(key => value).first
     end
 
     # The value that removes a robot: setting (/config robot.KEY none):
@@ -263,8 +271,14 @@ module AIA
       path.reduce(cfg) do |obj, part|
         break nil unless obj.respond_to?(part)
 
-        obj.public_send(part)
+        config_value_at(obj, part)
       end
+    end
+
+    # A section's own key wins over a same-named method: learnings.max is
+    # the setting, not Enumerable#max.
+    def config_value_at(obj, part)
+      obj.is_a?(MywayConfig::ConfigSection) && obj.key?(part.to_sym) ? obj[part.to_sym] : obj.public_send(part)
     end
 
     # The defaults.yml path for a /config key: "llm.temperature", a flat CLI
