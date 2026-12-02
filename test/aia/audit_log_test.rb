@@ -88,6 +88,16 @@ class AuditLogTest < Minitest::Test
     assert_equal [['Tobor', 'read_file', '{"path":"a.rb"}', '"secret"']], rows
   end
 
+  def test_an_existing_directory_keeps_its_permissions
+    FileUtils.mkdir_p(File.dirname(db_path))
+    File.chmod(0o750, File.dirname(db_path))
+
+    AIA::AuditLog.enable(config(db_path), registry: @registry)
+
+    assert_equal 0o750, File.stat(File.dirname(db_path)).mode & 0o777
+    assert_equal 0o600, File.stat(db_path).mode & 0o777
+  end
+
   def test_an_existing_file_keeps_its_permissions
     FileUtils.mkdir_p(File.dirname(db_path))
     File.write(db_path, '')

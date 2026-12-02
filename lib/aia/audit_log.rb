@@ -20,7 +20,7 @@
 # With audit.db set and the gem missing, aia says so in one line and goes
 # on without the log.
 
-require 'fileutils'
+require_relative 'private_file'
 require_relative 'extensions'
 require_relative 'extension_settings'
 require_relative 'hook_installer'
@@ -58,12 +58,13 @@ module AIA
         @path = nil
       end
 
-      # Create the file 0600 in a directory created 0700, unless it exists.
+      # Create the file 0600 in a directory created 0700. A directory or
+      # file that exists already keeps its mode: the path is the user's.
       #
       # @param db [String]
       def prepare(db)
-        FileUtils.mkdir_p(File.dirname(db), mode: 0o700)
-        File.open(db, 'a', 0o600, &:close)
+        PrivateFile.prepare_dir(File.dirname(db), enforce: false)
+        File.open(db, 'a', PrivateFile::FILE_MODE, &:close)
       end
 
       # RobotLab::Audit.enable registers its hook with RobotLab.on, every
