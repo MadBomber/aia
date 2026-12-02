@@ -10,7 +10,10 @@
 # unchanged, without any request to a model:
 #
 #   * each robot's whole conversation, tool traffic included, through
-#     Robot#replace_messages (as /restore does), matched by robot name;
+#     Robot#replace_messages (as /restore does), matched by robot name,
+#     with the learnings block robot_lab put in front of each user message
+#     taken off (LearningsBlock), so the forgotten learning is not still
+#     there in earlier messages; the next message gets the current ones;
 #   * the recruits, recruited again (Crew.recruit) with the same model,
 #     provider and role, then given their learnings and conversation.
 #
@@ -18,6 +21,7 @@
 # and the token/cost budgets start again from zero.
 
 require_relative 'learning_replay'
+require_relative 'learnings_block'
 
 module AIA
   class LearningRefresh
@@ -50,23 +54,31 @@ module AIA
     # @return [Array<String>] names that could not be recruited again
     def recruit_again(old, fresh, learned, forget)
       present = HistoryTransfer.recipients(fresh).map { it.name.to_s }
-      missing = old.reject { present.include?(it.name.to_s) }
-      missing.filter_map do |robot|
-        LearningReplay.restore(@crew.recruit(self.class.recruit_spec(robot)), learned, except: forget)
-        nil
-      rescue CrewError
-        robot.name.to_s
-      end
+      old.reject { present.include?(it.name.to_s) }.filter_map { recruit(it, learned, forget) }
+    end
+
+    # Recruit +robot+ again with its learnings, less +forget+.
+    #
+    # @return [String, nil] its name when it could not be recruited
+    def recruit(robot, learned, forget)
+      LearningReplay.restore(@crew.recruit(self.class.recruit_spec(robot)), learned, except: forget)
+      nil
+    rescue CrewError
+      robot.name.to_s
     end
 
     # Give each robot of +client+ the conversation of the old robot of the
     # same name.
     def carry_conversations(old, client)
       by_name = old.to_h { [it.name.to_s, it] }
-      HistoryTransfer.recipients(client).each do |robot|
-        source = by_name[robot.name.to_s]
-        robot.replace_messages(Array(source.messages)) if source.respond_to?(:messages) && robot.respond_to?(:replace_messages)
-      end
+      HistoryTransfer.recipients(client).each { carry(by_name[it.name.to_s], it) }
+    end
+
+    # Replace +robot+'s conversation with +source+'s, without learnings blocks.
+    def carry(source, robot)
+      return unless source.respond_to?(:messages)
+
+      robot.replace_messages(Array(source.messages).map { LearningsBlock.strip_message(it) })
     end
 
     # A Crew.recruit spec that rebuilds +robot+: same name, model, provider

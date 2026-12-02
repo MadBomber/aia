@@ -180,7 +180,7 @@ module AIA
       emphasis = words.empty? ? '' : " Keep anything about: #{words}."
       'Condense this message from earlier in a conversation to one or two sentences. Keep facts, decisions, ' \
         "file paths and identifiers exactly as written.#{emphasis} Reply with the condensed text only.\n\n" \
-        "Message:\n#{text}"
+        "Message:\n#{LearningsBlock.strip(text)}"
     end
 
     # The one-line report when a robot guard stopped the summarizer before

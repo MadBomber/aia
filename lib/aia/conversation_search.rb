@@ -67,9 +67,10 @@ module AIA
              pos: hit.index + 1, role: hit.role.to_s.capitalize, score: hit.score, text: excerpt(hit.text))
     end
 
-    # +text+ on one line, cut to EXCERPT characters.
+    # +text+ on one line, cut to EXCERPT characters, without the learnings
+    # block robot_lab put in front of a user message.
     def excerpt(text)
-      line = text.to_s.gsub(/\s+/, ' ').strip
+      line = LearningsBlock.strip(text.to_s).gsub(/\s+/, ' ').strip
       line.length > EXCERPT ? "#{line[0, EXCERPT - 3]}..." : line
     end
   end

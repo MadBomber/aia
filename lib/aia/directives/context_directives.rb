@@ -73,7 +73,9 @@ module AIA
         robot = robots[model_id]
         next unless robot
 
-        restored_messages = saved_messages.map { |msg| deep_copy_message(msg) }
+        # Without the learnings block: the robot puts its current learnings
+        # in front of the next message, so a /forget stays forgotten.
+        restored_messages = saved_messages.map { |msg| LearningsBlock.strip_message(deep_copy_message(msg)) }
         robot.replace_messages(restored_messages)
       end
 
@@ -234,8 +236,10 @@ module AIA
       saved.each_with_index.all? { |msg, i| same_message?(msg, messages[i]) }
     end
 
+    # The learnings block in front of a user message is not part of it:
+    # /forget carries messages over without it (see LearningsBlock).
     def same_message?(one, other)
-      one.role == other.role && one.content.to_s == other.content.to_s
+      one.role == other.role && LearningsBlock.strip(one.content.to_s) == LearningsBlock.strip(other.content.to_s)
     end
 
     def reserved_name_error
@@ -343,7 +347,7 @@ module AIA
         result_preview = msg.content.to_s[0..50]
         "[Tool result for: #{msg.tool_call_id}] #{result_preview}..."
       else
-        content = msg.content.to_s
+        content = LearningsBlock.strip(msg.content.to_s)
         content.length > 150 ? "#{content[0..147]}..." : content
       end
     end
@@ -354,7 +358,7 @@ module AIA
       last_user_msg = messages.rfind { |msg| msg.role == :user }
       return "" unless last_user_msg
 
-      content = last_user_msg.content.to_s.strip
+      content = LearningsBlock.strip(last_user_msg.content.to_s).strip
       content = content.gsub(/\s+/, ' ')
       content.length > max_length ? "#{content[0..(max_length - 4)]}..." : content
     end
