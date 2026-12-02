@@ -122,6 +122,28 @@ class DirectivesCheckpointHelpersTest < Minitest::Test
     assert_nil @instance.find_previous_checkpoint
   end
 
+  # Order comes from the sequence number, not from where the entry sits in
+  # the store (which a serialized store need not keep).
+  def test_sequence_numbers_decide_the_order
+    @instance.checkpoint_store['b'] = { position: 4, sequence: 2 }
+    @instance.checkpoint_store['c'] = { position: 9, sequence: 3 }
+    @instance.checkpoint_store['a'] = { position: 1, sequence: 1 }
+
+    assert_equal 'b', @instance.find_previous_checkpoint
+    assert_equal 2, @instance.remove_checkpoints_after('a')
+    assert_equal ['a'], @instance.checkpoint_names
+  end
+
+  def test_checkpoints_get_increasing_sequence_numbers
+    chat = Struct.new(:messages).new([RubyLLM::Message.new(role: :user, content: 'hi')])
+
+    @instance.save_checkpoint('one', { 'Tobor' => chat })
+    @instance.save_checkpoint('two', { 'Tobor' => chat })
+    @instance.save_checkpoint('one', { 'Tobor' => chat })
+
+    assert_equal([2, 3], %w[two one].map { @instance.checkpoint_store[it][:sequence] })
+  end
+
   def test_aliases_exist
     assert_respond_to @instance, :ckp
     assert_respond_to @instance, :cp

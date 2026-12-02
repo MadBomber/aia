@@ -13,6 +13,16 @@ class CompactionSummarizerTest < Minitest::Test
     @config = AIA::Config.new
     @config.models = AIA::Config::TO_MODEL_SPECS.call(['gpt-4o-mini'])
     @config.flags.no_mcp = true
+    # A private hook registry, so GuardMonitor is not left on the global one.
+    @hooks = RobotLab::HookRegistry.new
+    RobotLab.stubs(:hooks).returns(@hooks)
+    AIA::GuardMonitor.install!
+    AIA::GuardMonitor.drain
+  end
+
+  def teardown
+    AIA::GuardMonitor.drain
+    super
   end
 
   # A real robot whose LLM call answers +reply+, records each request with
@@ -60,22 +70,47 @@ class CompactionSummarizerTest < Minitest::Test
     assert_equal [['first', 0], ['second', 0]], asked
   end
 
-  # The call that crosses the token budget: Stopped names the limit and the
-  # setting, and the GuardMonitor notice (with crew advice) is withdrawn.
-  def test_a_guard_stop_raises_stopped_and_leaves_no_guard_notice
-    AIA::GuardMonitor.install!
-    AIA::GuardMonitor.drain
+  # The call that crosses the token budget completed and was paid for: its
+  # reply is used, #overrun says what happened, and the GuardMonitor notice
+  # (with crew advice) is withdrawn. The next request is refused: Stopped
+  # names the limit and the setting.
+  def test_an_overrun_keeps_the_reply_and_the_next_request_is_stopped
     @config.robot.token_budget = 10
     summarizer = AIA::CompactionSummarizer.build(@config)
     answering(summarizer.instance_variable_get(:@robot), 'the gist')
     stops = AIA::GuardMonitor.stops
 
-    error = assert_raises(AIA::CompactionSummarizer::Stopped) { summarizer.call('anything') }
+    assert_equal 'the gist', summarizer.call('first')
+    assert_equal 'Token budget reached: 15 tokens used of 10', summarizer.overrun
+    assert_empty AIA::GuardMonitor.drain
+    assert_operator AIA::GuardMonitor.stops, :>, stops
+
+    error = assert_raises(AIA::CompactionSummarizer::Stopped) { summarizer.call('second') }
 
     assert_equal 'Token budget reached: 15 tokens used of 10', error.message
     assert_equal 'robot.token_budget', error.setting
     assert_empty AIA::GuardMonitor.drain
-    assert_operator AIA::GuardMonitor.stops, :>, stops
+  end
+
+  def test_completed_requests_are_recorded_for_cost
+    tracker    = AIA::SessionTracker.new
+    summarizer = AIA::CompactionSummarizer.build(@config, tracker: tracker)
+    answering(summarizer.instance_variable_get(:@robot), 'the gist')
+
+    summarizer.call('first')
+
+    assert_equal 1, tracker.turns.size
+    assert_equal 'gpt-4o-mini', tracker.turns.first[:model]
+    assert_equal 15, tracker.turns.first[:tokens]
+  end
+
+  def test_overrun_is_nil_until_a_budget_is_crossed
+    summarizer = AIA::CompactionSummarizer.build(@config)
+    answering(summarizer.instance_variable_get(:@robot), 'the gist')
+
+    summarizer.call('first')
+
+    assert_nil summarizer.overrun
   end
 
   def test_other_errors_pass_through
@@ -89,6 +124,6 @@ class CompactionSummarizerTest < Minitest::Test
     summarizer = AIA::CompactionSummarizer.build(@config)
     answering(summarizer.instance_variable_get(:@robot), '')
 
-    assert_raises(AIA::Error) { summarizer.call('anything') }
+    assert_raises(AIA::CompactionSummarizer::EmptyReply) { summarizer.call('anything') }
   end
 end

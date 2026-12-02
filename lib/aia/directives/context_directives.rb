@@ -21,12 +21,14 @@ module AIA
     def reset!
       @checkpoint_store     = {}
       @checkpoint_counter   = 0
+      @checkpoint_sequence  = 0
       @last_checkpoint_name = nil
     end
 
     desc "Create a named checkpoint of the current context"
     def checkpoint(args, _unused = nil)
       name = args.join(' ').strip
+      return reserved_name_error if name == ContextCompactor::CHECKPOINT
 
       if name.empty?
         @checkpoint_counter += 1
@@ -111,7 +113,7 @@ module AIA
       messages = chats.values.first&.messages || []
       print_review_header(chats, messages.size)
 
-      positions = checkpoint_positions
+      positions = checkpoint_positions(messages)
       messages.each_with_index do |msg, index|
         print_checkpoint_marker(positions[index])
         print_review_message(msg, index)
@@ -177,7 +179,16 @@ module AIA
       puts "Context use: #{review_context_use}"
       puts "Models: #{chats.keys.join(', ')}"
       puts "Checkpoints: #{checkpoint_names.join(', ')}" if checkpoint_names.any?
+      print_detached_checkpoints(chats.values.first&.messages || [])
       puts
+    end
+
+    # One line naming the checkpoints that are not part of the conversation
+    # shown (saved before a /compact or /restore changed it), which get no
+    # marker.
+    def print_detached_checkpoints(messages)
+      detached = checkpoint_names.reject { in_conversation?(@checkpoint_store[it], messages) }
+      puts "Not in this conversation (saved before it was compacted or restored): #{detached.join(', ')}" if detached.any?
     end
 
     # Print the marker block when checkpoint names exist at this position.
@@ -198,9 +209,13 @@ module AIA
       ContextUsage.of(get_robots.values.first, AIA.config)
     end
 
-    def checkpoint_positions
+    # { position => [names] } for the checkpoints that mark a point in
+    # +messages+ (all of them when no messages are given).
+    def checkpoint_positions(messages = nil)
       positions = {}
       @checkpoint_store.each do |name, data|
+        next if messages && !in_conversation?(data, messages)
+
         pos = data[:position]
         positions[pos] ||= []
         positions[pos] << name
@@ -208,10 +223,29 @@ module AIA
       positions
     end
 
-    # Store a snapshot of every chat under +name+. The store keeps checkpoints
-    # in the order they were saved (saving under an existing name moves it to
-    # the end): after /compact a later checkpoint can have a lower position
-    # than an earlier one, so position no longer says which came first.
+    # True when the conversation +data+ was saved from is the start of
+    # +messages+, so its position marks a real point in it. A checkpoint
+    # saved before /compact or /restore changed the conversation is not.
+    def in_conversation?(data, messages)
+      saved = data[:messages]&.values&.first
+      return true unless saved
+      return false if saved.size > messages.size
+
+      saved.each_with_index.all? { |msg, i| same_message?(msg, messages[i]) }
+    end
+
+    def same_message?(one, other)
+      one.role == other.role && one.content.to_s == other.content.to_s
+    end
+
+    def reserved_name_error
+      "Error: '#{ContextCompactor::CHECKPOINT}' is reserved for the checkpoint /compact saves; choose another name."
+    end
+
+    # Store a snapshot of every chat under +name+, with a sequence number
+    # saying when it was saved (saving under an existing name renumbers it):
+    # after /compact a later checkpoint can have a lower position than an
+    # earlier one, so position no longer says which came first.
     #
     # @param name [String]
     # @param chats [Hash{String => RubyLLM::Chat}]
@@ -221,6 +255,7 @@ module AIA
       @checkpoint_store[name] = {
         messages: chats.transform_values { |chat| chat.messages.map { |msg| deep_copy_message(msg) } },
         position: first_chat_messages.size,
+        sequence: @checkpoint_sequence += 1,
         created_at: Time.now,
         topic_preview: extract_last_user_message(first_chat_messages)
       }
@@ -230,7 +265,7 @@ module AIA
     #
     # @return [Integer] how many were removed
     def remove_checkpoints_after(name)
-      later = checkpoint_names.drop_while { it != name }.drop(1)
+      later = names_in_saved_order.drop_while { it != name }.drop(1)
       later.each { @checkpoint_store.delete(it) }
       later.size
     end
@@ -241,8 +276,15 @@ module AIA
     #
     # @return [String, nil] nil with fewer than two checkpoints
     def find_previous_checkpoint
-      names = checkpoint_names - [ContextCompactor::CHECKPOINT]
+      names = names_in_saved_order - [ContextCompactor::CHECKPOINT]
       names.size < 2 ? nil : names[-2]
+    end
+
+    # Checkpoint names, oldest first, by sequence number (store order for an
+    # entry without one).
+    def names_in_saved_order
+      store = @checkpoint_store
+      store.keys.sort_by.with_index { |name, index| store[name][:sequence] || index }
     end
 
     private

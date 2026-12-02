@@ -19,10 +19,17 @@ class CompactAndSearchDirectivesTest < Minitest::Test
     @tobor = robot
     AIA.stubs(:client).returns(@tobor)
     AIA::CompactionSummarizer.stubs(:build).returns(->(_prompt) { 'condensed' })
+    # A private hook registry, so hooks are not left on the global one.
+    @hooks = RobotLab::HookRegistry.new
+    RobotLab.stubs(:hooks).returns(@hooks)
+    AIA::GuardMonitor.drain
+    AIA::CompactionNotice.drain
   end
 
   def teardown
     $stdout = @original_stdout
+    AIA::GuardMonitor.drain
+    AIA::CompactionNotice.drain
     super
   end
 
@@ -80,9 +87,10 @@ class CompactAndSearchDirectivesTest < Minitest::Test
     assert_includes report, 'Spark: 13 → 11 messages'
   end
 
-  # The summarizer is a real robot whose budget runs out: /compact says so in
+  # The summarizer is a real robot whose budget runs out on the summary it
+  # writes: the paid-for summary is used, /compact notes the spent budget in
   # one line, and no guard notice (meant for crew robots) follows it.
-  def test_a_summarizer_out_of_budget_is_reported_once_by_compact
+  def test_a_summarizer_overrun_keeps_the_summary_and_is_reported_once
     config = AIA::Config.new
     config.models = AIA::Config::TO_MODEL_SPECS.call(['gpt-4o-mini'])
     config.robot.token_budget = 10
@@ -95,13 +103,12 @@ class CompactAndSearchDirectivesTest < Minitest::Test
     end
     AIA::CompactionSummarizer.stubs(:build).returns(summarizer)
     AIA::GuardMonitor.install!
-    AIA::GuardMonitor.drain
 
     report = @directives.compact(['--summary'])
 
-    assert_match(%r{\ACompaction stopped, conversation unchanged: .*Raise robot\.token_budget with /config\.\z}, report)
-    assert_equal 13, @tobor.messages.size
-    assert_empty @directives.checkpoint_names
+    assert_includes report, 'Tobor: 13 → 3 messages'
+    assert_includes report, "The summarizer's budget is now spent (Token budget reached: 25 tokens used of 10)"
+    assert_equal %i[system user assistant], @tobor.messages.map(&:role)
     assert_empty AIA::GuardMonitor.drain
     assert_empty AIA::CompactionNotice.drain
   end
@@ -124,6 +131,30 @@ class CompactAndSearchDirectivesTest < Minitest::Test
     chat_loop.send(:process_input, '/compact')
 
     assert_equal 11, @tobor.messages.size
+  end
+
+  def test_checkpoint_refuses_the_reserved_name
+    result = @directives.checkpoint(['pre-compact'])
+
+    assert_equal "Error: 'pre-compact' is reserved for the checkpoint /compact saves; choose another name.", result
+    assert_empty @directives.checkpoint_names
+  end
+
+  # After /compact the checkpoints saved before it no longer mark a point in
+  # the conversation: /review names them in one line instead of placing
+  # markers at stale positions. A checkpoint saved afterwards is marked.
+  def test_review_marks_only_checkpoints_in_the_current_conversation
+    @directives.checkpoint(['early'])
+    @directives.compact([])
+    @directives.checkpoint(['after'])
+    $stdout = StringIO.new
+
+    @directives.review([])
+
+    output = $stdout.string
+    assert_includes output, 'Not in this conversation (saved before it was compacted or restored): early, pre-compact'
+    assert_includes output, '📍 [Checkpoint: after]'
+    refute_includes output, '📍 [Checkpoint: early'
   end
 
   # A bare /restore goes to the checkpoint before the most recent one the

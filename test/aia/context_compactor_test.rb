@@ -12,6 +12,16 @@ require_relative 'compaction_fixtures'
 class ContextCompactorTest < Minitest::Test
   include CompactionFixtures
 
+  # A tool round about sourdough: the user's request, the tool call, its
+  # result and the answer. The topic differs from the rest, so relevance
+  # compression drops the request and the answer but keeps the tool traffic.
+  TOOL_ROUND = [
+    [:user, 'Read my sourdough bread notes file about the starter please'],
+    [:assistant, '', { 'call_1' => RubyLLM::ToolCall.new(id: 'call_1', name: 'read_file', arguments: { path: 'bread.md' }) }],
+    [:tool, 'starter: 100g flour 100g water', 'call_1'],
+    [:assistant, 'Your sourdough starter notes say equal flour and water by weight.']
+  ].freeze
+
   def setup
     @prompts     = []
     @checkpoints = 0
@@ -110,13 +120,14 @@ class ContextCompactorTest < Minitest::Test
 
     report = compactor([tobor]).call(['--summary'])
 
-    assert_equal %i[system user], tobor.messages.map(&:role)
+    assert_equal %i[system user assistant], tobor.messages.map(&:role)
     assert_equal 'Be brief.', tobor.messages.first.content
-    assert_equal "Summary of the conversation so far:\n\ncondensed", tobor.messages.last.content
+    assert_equal "Summary of the conversation so far:\n\ncondensed", tobor.messages[1].content
+    assert_equal AIA::ContextCompactor::SUMMARY_ACK, tobor.messages.last.content
     assert_equal 1, @prompts.size
     assert_includes @prompts.first, 'user: Tell me about baking sourdough'
     assert_includes report, 'Replaced the conversation with a summary.'
-    assert_includes report, 'Tobor: 13 → 2 messages'
+    assert_includes report, 'Tobor: 13 → 3 messages'
   end
 
   def test_summary_takes_focus_words
@@ -174,6 +185,84 @@ class ContextCompactorTest < Minitest::Test
     report = compactor([robot], summarizer: stop).call(['--summary'])
 
     assert report.end_with?('Raise robot.cost_budget with /config.')
+  end
+
+  # An empty reply to one condense request drops that message, as
+  # HistoryCompressor does with an empty summary; the rest goes ahead.
+  def test_an_empty_condensed_reply_drops_that_message_only
+    tobor = robot
+    calls = 0
+    spotty = lambda do |_prompt|
+      calls += 1
+      raise AIA::CompactionSummarizer::EmptyReply, 'empty' if calls == 1
+
+      'condensed'
+    end
+
+    report = compactor([tobor], summarizer: spotty).call([])
+
+    assert_equal 10, tobor.messages.size
+    assert_equal(3, tobor.messages.count { it.content == 'condensed' })
+    assert_includes report, 'Tobor: 13 → 10 messages'
+  end
+
+  def test_an_empty_summary_fails_and_changes_nothing
+    tobor = robot
+    empty = ->(_prompt) { raise AIA::CompactionSummarizer::EmptyReply, 'the summarizer returned an empty reply' }
+
+    report = compactor([tobor], summarizer: empty).call(['--summary'])
+
+    assert_equal 'Compaction failed, conversation unchanged: AIA::CompactionSummarizer::EmptyReply: ' \
+                 'the summarizer returned an empty reply', report
+    assert_equal 13, tobor.messages.size
+    assert_equal 0, @checkpoints
+  end
+
+  def test_a_summarizer_overrun_is_noted_in_the_report
+    overrun = summarizer
+    overrun.define_singleton_method(:overrun) { 'Token budget reached: 15 tokens used of 10' }
+
+    report = compactor([robot], summarizer: overrun).call(['--summary'])
+
+    assert_includes report, "The summarizer's budget is now spent (Token budget reached: 15 tokens used of 10); " \
+                            'its last reply was still used.'
+  end
+
+  # A robot whose replace_messages fails: the robots already changed get
+  # their old history back, so "unchanged" is true.
+  def test_a_failed_apply_is_rolled_back
+    tobor = robot
+    spark = robot('Spark')
+    spark.stubs(:replace_messages).raises(RuntimeError, 'disk full').then.returns(spark)
+
+    report = compactor([tobor, spark]).call([])
+
+    assert_equal 'Compaction failed, conversation unchanged: RuntimeError: disk full', report
+    assert_equal 13, tobor.messages.size
+    assert_includes tobor.messages[1].content, 'sourdough'
+  end
+
+  def test_a_failed_roll_back_is_reported_as_partly_applied
+    tobor = robot
+    spark = robot('Spark')
+    spark.stubs(:replace_messages).raises(RuntimeError, 'disk full')
+
+    report = compactor([tobor, spark]).call([])
+
+    assert_equal 'Compaction failed part way (disk full), and putting the conversations back failed too; ' \
+                 '/restore pre-compact brings them back.', report
+  end
+
+  # HistoryCompressor keeps a tool round but may drop the user message that
+  # asked for it; the compacted history must not open on an assistant tool call.
+  def test_relevance_keeps_the_user_message_that_opened_a_kept_tool_round
+    tobor = robot(turns: TOOL_ROUND + CONVERSATION.drop(2))
+
+    compactor([tobor], summarizer: nil).call([])
+
+    roles = tobor.messages.map(&:role)
+    assert_equal %i[system user assistant tool], roles.first(4)
+    assert_includes tobor.messages[1].content, 'sourdough bread notes'
   end
 
   # --- pieces -----------------------------------------------------------------

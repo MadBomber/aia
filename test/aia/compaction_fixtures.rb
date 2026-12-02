@@ -27,7 +27,16 @@ module CompactionFixtures
   # A robot named +name+ whose chat holds a system prompt and +turns+.
   def robot(name = 'Tobor', turns: CONVERSATION)
     RobotLab.build(name: name, model: 'gpt-4o-mini', system_prompt: 'Be brief.').tap do |bot|
-      turns.each { |role, content| bot.chat.add_message(role: role, content: content) }
+      turns.each { |role, content, extra| bot.chat.add_message(fixture_message(role, content, extra)) }
     end
+  end
+
+  # A RubyLLM message; +extra+ is the tool calls of an assistant message or
+  # the call id of a tool result.
+  def fixture_message(role, content, extra = nil)
+    return RubyLLM::Message.new(role: role, content: content) unless extra
+
+    key = role == :tool ? :tool_call_id : :tool_calls
+    RubyLLM::Message.new(role: role, content: content, key => extra)
   end
 end

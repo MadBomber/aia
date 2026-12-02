@@ -27,8 +27,6 @@ module AIA
     # @return [String]
     def call(args, robots:, chief:)
       robot, words = target(args, robots, chief)
-      return robot if robot.is_a?(String)
-
       query = words.join(' ').strip
       return USAGE if query.empty?
 
@@ -38,18 +36,14 @@ module AIA
     end
 
     # The robot to search and the query words: the crew member named by a
-    # leading @name, else +chief+. A String in place of the robot is the
-    # message for an unknown name.
+    # leading @name, else +chief+ with every word. A leading @word that names
+    # no robot ("/search @param docs") is part of the query.
     #
-    # @return [Array(RobotLab::Robot, Array<String>), Array(String, nil)]
+    # @return [Array(RobotLab::Robot, Array<String>)]
     def target(args, robots, chief)
       mention = args.first.to_s[/\A@(\w+)\z/, 1]
-      return [chief, args] unless mention
-
-      robot = robots.values.find { it.name.casecmp?(mention) }
-      return [robot, args.drop(1)] if robot
-
-      ["Unknown robot: @#{mention}  (available: #{robots.values.map(&:name).join(', ')})", nil]
+      robot   = mention && robots.values.find { it.name.casecmp?(mention) }
+      robot ? [robot, args.drop(1)] : [chief, args]
     end
 
     # The best LIMIT user/assistant messages for +query+.

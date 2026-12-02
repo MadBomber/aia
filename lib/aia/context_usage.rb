@@ -29,7 +29,14 @@ module AIA
     # @param config [AIA::Config, nil]
     # @return [Integer, nil] nil when neither knows
     def window(model_id, config = nil)
-      RobotSettings.values(config)[:context_window] || registry_window(model_id)
+      positive_tokens(RobotSettings.values(config)[:context_window]) || positive_tokens(registry_window(model_id))
+    end
+
+    # +value+ as a positive Integer, or nil (a String such as "8192" is
+    # converted; anything else is unknown).
+    def positive_tokens(value)
+      number = Integer(value, exception: false) if value.is_a?(Numeric) || value.is_a?(String)
+      number&.positive? ? number : nil
     end
 
     # @param model_id [String, nil]
@@ -59,8 +66,9 @@ module AIA
     # @param window [Integer, nil]
     # @return [String]
     def describe(tokens, window)
-      text = "#{approximate(tokens)} tokens"
-      return "#{text} (context window unknown)" unless window.to_i.positive?
+      text   = "#{approximate(tokens)} tokens"
+      window = positive_tokens(window)
+      return "#{text} (context window unknown)" unless window
 
       "#{text} (#{percent(tokens, window)}% of a #{RobotGuard.group_digits(window)}-token window)"
     end

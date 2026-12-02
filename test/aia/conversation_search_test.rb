@@ -48,8 +48,13 @@ class ConversationSearchTest < Minitest::Test
     assert_includes report, '#2 [User]'
   end
 
-  def test_an_unknown_mention_names_the_crew
-    assert_equal 'Unknown robot: @nobody  (available: Tobor, Spark)', search('@nobody', 'x')
+  # "/search @param docs" with no robot named param: the @word is part of the
+  # query, searched on the chief.
+  def test_a_leading_at_word_that_names_no_robot_is_part_of_the_query
+    report = search('@hashes', 'ruby')
+
+    assert_match(/\AMessages in Tobor's conversation matching "@hashes ruby"/, report)
+    assert_includes report, '[User]'
   end
 
   def test_an_empty_query_shows_usage

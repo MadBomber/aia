@@ -34,6 +34,13 @@ module AIA
 
     SUMMARY_HEADER = 'Summary of the conversation so far:'
 
+    # The reply that completes the summary exchange, so the history ends on
+    # an answer and the next prompt does not follow another user message.
+    SUMMARY_ACK = 'Understood. I will continue from this summary.'
+
+    # replace_messages failed part way and putting the robots back failed too.
+    class PartlyApplied < Error; end
+
     # One robot's history before and after compaction.
     Change = Data.define(:name, :before, :after) do
       # True when a message was removed, added or replaced.
@@ -73,10 +80,23 @@ module AIA
       @checkpoint.call
       apply(changes)
       report(summary, changes)
-    rescue CompactionSummarizer::Stopped => e
-      stopped(e, summary)
     rescue StandardError => e
-      "Compaction failed, conversation unchanged: #{RobotGuard.describe(e)}"
+      failure(e, summary)
+    end
+
+    # The one-line report for an error that ended /compact.
+    #
+    # @param error [StandardError]
+    # @param summary [Boolean] whether this was /compact --summary
+    # @return [String]
+    def failure(error, summary)
+      case error
+      when CompactionSummarizer::Stopped then stopped(error, summary)
+      when PartlyApplied
+        "Compaction failed part way (#{error.message}), and putting the conversations back failed too; " \
+        "/restore #{CHECKPOINT} brings them back."
+      else "Compaction failed, conversation unchanged: #{RobotGuard.describe(error)}"
+      end
     end
 
     # The new history of every robot; nothing is changed yet.
@@ -93,12 +113,17 @@ module AIA
     # Relevance compression of +messages+, condensing middling turns when a
     # summarizer is available and dropping them otherwise.
     #
+    # A retained tool round keeps the user message that opened it (see
+    # ToolRoundOpeners).
+    #
     # @return [Array] the compressed messages (+messages+ itself when unchanged)
     def compressed(messages, focus)
-      RobotLab::HistoryCompressor.new(messages: messages, summarizer: condenser(focus), **COMPRESS_OPTIONS).call
+      result = RobotLab::HistoryCompressor.new(messages: messages, summarizer: condenser(focus), **COMPRESS_OPTIONS).call
+      result.equal?(messages) ? result : ToolRoundOpeners.restore(messages, result)
     end
 
-    # The system prompt(s) of +messages+ followed by one summary message.
+    # The system prompt(s) of +messages+ followed by one summary message and
+    # a short acknowledgement, the shape /model's summary hand-over leaves.
     #
     # @return [Array] +messages+ itself when the conversation is too short
     def summarized(robot, messages, focus)
@@ -106,18 +131,27 @@ module AIA
       return messages if turns.size < MIN_SUMMARY_MESSAGES
 
       text = @summarizer.call(HistoryTransfer.summary_prompt(HistoryTransfer.transcript(turns), focus))
-      messages.select { it.role == :system } + [RubyLLM::Message.new(role: :user, content: "#{SUMMARY_HEADER}\n\n#{text}")]
+      messages.select { it.role == :system } +
+        [RubyLLM::Message.new(role: :user, content: "#{SUMMARY_HEADER}\n\n#{text}"),
+         RubyLLM::Message.new(role: :assistant, content: SUMMARY_ACK)]
     end
 
     # The callable HistoryCompressor uses on a middling turn, or nil (drop it)
-    # without a summarizer.
+    # without a summarizer. An empty reply drops that one message, as
+    # HistoryCompressor does with an empty summary, instead of failing.
     #
     # @return [Proc, nil]
     def condenser(focus)
-      summarizer = @summarizer
-      return nil unless summarizer
+      return nil unless @summarizer
 
-      ->(text) { summarizer.call(condense_prompt(text, focus)) }
+      ->(text) { condense(text, focus) }
+    end
+
+    # @return [String] the condensed text, or '' to drop the message
+    def condense(text, focus)
+      @summarizer.call(condense_prompt(text, focus))
+    rescue CompactionSummarizer::EmptyReply
+      ''
     end
 
     # The prompt for condensing one earlier message.
@@ -144,8 +178,32 @@ module AIA
         "Raise #{error.setting} with /config#{alternative}."
     end
 
+    # Give each changed robot its new history. If that fails part way, the
+    # robots already touched get their old history back, so "unchanged" in
+    # the failure report stays true; PartlyApplied when that fails too.
     def apply(changes)
-      changes.select(&:changed?).each { @robots[it.name].replace_messages(it.after) }
+      touched = []
+      changes.select(&:changed?).each do |change|
+        touched << change
+        @robots[change.name].replace_messages(change.after)
+      end
+    rescue StandardError
+      roll_back(touched)
+      raise
+    end
+
+    def roll_back(touched)
+      touched.each { @robots[it.name].replace_messages(it.before) }
+    rescue StandardError => e
+      raise PartlyApplied, e.message
+    end
+
+    # One line when the last summary request crossed the summarizer's budget:
+    # that reply was used, and a further request in this /compact would have
+    # been refused.
+    def overrun_note
+      overrun = @summarizer.respond_to?(:overrun) ? @summarizer.overrun : nil
+      "The summarizer's budget is now spent (#{overrun}); its last reply was still used." if overrun
     end
 
     def nothing_to_compact(summary)
@@ -157,6 +215,7 @@ module AIA
       lines = [summary ? 'Replaced the conversation with a summary.' : 'Compacted the conversation by relevance.']
       lines << 'No model was available to summarize, so less relevant turns were dropped.' unless summary || @summarizer
       lines.concat(changes.map { "  #{it}" })
+      lines << overrun_note if overrun_note
       lines << "/restore #{CHECKPOINT} undoes this."
       lines.join("\n")
     end

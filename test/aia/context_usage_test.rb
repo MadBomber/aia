@@ -46,6 +46,16 @@ class ContextUsageTest < Minitest::Test
     assert_equal '~40 tokens (context window unknown)', AIA::ContextUsage.describe(40, nil)
   end
 
+  def test_a_string_window_is_converted_and_nonsense_is_unknown
+    config = AIA::Config.new
+    config.robot.context_window = '8192'
+
+    assert_equal 8192, AIA::ContextUsage.window('no-such-model-xyz', config)
+    assert_equal '~40 tokens (0% of a 8,192-token window)', AIA::ContextUsage.describe(40, '8192')
+    assert_equal '~40 tokens (context window unknown)', AIA::ContextUsage.describe(40, 'lots')
+    assert_equal '~40 tokens (context window unknown)', AIA::ContextUsage.describe(40, 0)
+  end
+
   def test_shrinkage
     before = [Msg.new('a' * 4000), Msg.new('b' * 400)]
     after  = [Msg.new('a' * 400)]

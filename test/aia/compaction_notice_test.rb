@@ -14,6 +14,9 @@ class CompactionNoticeTest < Minitest::Test
 
   def setup
     AIA::CompactionNotice.drain
+    # A private hook registry, so the hook is not left on the global one.
+    @hooks = RobotLab::HookRegistry.new
+    RobotLab.stubs(:hooks).returns(@hooks)
     AIA::CompactionNotice.install!
   end
 
