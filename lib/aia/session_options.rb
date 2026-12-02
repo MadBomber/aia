@@ -8,6 +8,7 @@
 # recently updated session.
 
 require_relative 'session_store'
+require_relative 'narration'
 
 module AIA
   module SessionOptions
@@ -45,7 +46,7 @@ module AIA
 
     # @return [String] the most recently updated session's name
     # @raise [AIA::SessionError] when there is none
-    def most_recent!(config, notify: ->(line) { $stderr.puts(line) })
+    def most_recent!(config, notify: ->(line) { NarrationOutput.note(line) })
       store = SessionStore.for(config)
       store.most_recent(notify: notify) || raise(SessionError, "No saved session to resume in #{store.dir}")
     end
