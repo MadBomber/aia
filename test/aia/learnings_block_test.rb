@@ -45,11 +45,43 @@ class LearningsBlockTest < Minitest::Test
     assert_nil AIA::LearningsBlock.strip(nil)
   end
 
-  def test_strip_message_rebuilds_a_user_message
-    stripped = AIA::LearningsBlock.strip_message(RubyLLM::Message.new(role: :user, content: "#{BLOCK}How far?"))
+  def test_a_multi_line_learning_is_stripped_whole
+    block = "LEARNINGS FROM PREVIOUS RUNS:\n- The staging database is read-only;\nask before suggesting migrations.\n- Be brief.\n\n"
 
-    assert_equal :user, stripped.role
+    assert_equal "How far?\n\nMore.", AIA::LearningsBlock.strip("#{block}How far?\n\nMore.")
+  end
+
+  def test_a_learning_taught_with_a_blank_line_is_stripped_whole
+    robot = RobotLab.build(name: 'Tobor', model: 'gpt-4o-mini', system_prompt: 'x')
+    AIA::LearningReplay.teach([robot], ["Forgotten first line\n\nsecond paragraph of it"])
+    robot.chat.define_singleton_method(:complete) { |*, **, &| add_message(role: :assistant, content: 'ok') }
+
+    robot.run('How far?', mcp: :none, tools: :none)
+
+    assert_equal 'How far?', AIA::LearningsBlock.strip(robot.messages.find { it.role == :user }.content)
+  end
+
+  def test_a_doubled_block_is_stripped
+    assert_equal 'How far?', AIA::LearningsBlock.strip("#{BLOCK}#{BLOCK}How far?")
+  end
+
+  def test_text_that_only_starts_with_the_header_is_left_alone
+    typed = "LEARNINGS FROM PREVIOUS RUNS:\nwhat does this heading mean?\n\nThanks."
+
+    assert_same typed, AIA::LearningsBlock.strip(typed)
+  end
+
+  def test_strip_message_keeps_every_other_field
+    message = RubyLLM::Message.new(role: :user, content: "#{BLOCK}How far?",
+                                   attachments: [RubyLLM::Attachment.new(__FILE__)])
+    message.cache_until_here
+
+    stripped = AIA::LearningsBlock.strip_message(message)
+
     assert_equal 'How far?', stripped.content
+    assert_equal message.attachments.map(&:source), stripped.attachments.map(&:source)
+    assert_predicate stripped, :cache_until_here?
+    assert_equal "#{BLOCK}How far?", message.content, 'the original is left alone'
   end
 
   def test_strip_message_keeps_other_messages

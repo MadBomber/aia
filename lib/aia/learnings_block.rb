@@ -8,45 +8,61 @@
 #
 #   LEARNINGS FROM PREVIOUS RUNS:
 #   - Answer in metric units.
+#   - The staging database is read-only;
+#   ask before suggesting migrations.
 #
 #   How far is it to Lyon?
 #
 # The block is not what the user wrote. LearningsBlock takes it off again
-# where aia shows, compares or summarizes stored messages (/review, /search,
-# checkpoint markers, /compact and /model summaries), and where /forget
-# carries a conversation to the rebuilt crew, so a forgotten learning does
-# not linger in earlier messages. The current learnings are added to the
-# next message anyway.
+# where aia shows, compares, searches or summarizes stored messages
+# (/review, /search, checkpoint markers, /compact, /model summaries and
+# replays), and where /forget and /restore put messages back, so a
+# forgotten learning does not linger in earlier messages. The current
+# learnings are added to the next message anyway.
+#
+# The block is recognized by its shape: the header, a "- " line, any
+# further non-blank lines (more items, or the continuation lines of a
+# multi-line learning), then a blank line. A learning never holds a blank
+# line (LearningText), so the first blank line ends the block. A block
+# added twice (as an older aia's /model replay did) is taken off whole.
+# A message the user typed that starts with the header followed by such a
+# list cannot be told apart and loses it too; one that starts with the
+# header but has no "- " line after it is left alone.
 
 module AIA
   module LearningsBlock
     HEADER = "LEARNINGS FROM PREVIOUS RUNS:\n"
 
-    # The block: the header and the lines after it up to the first blank line.
-    PATTERN = /\A#{Regexp.escape(HEADER)}.*?\n\n/m
+    # One block: the header, a "- " item, further non-blank lines, a blank line.
+    BLOCK = /#{Regexp.escape(HEADER)}- [^\n]*(?:\n[^\n]+)*\n\n/
+
+    # One or more blocks at the start of a message.
+    PATTERN = /\A(?:#{BLOCK})+/
 
     module_function
 
-    # +text+ without a leading learnings block; anything else unchanged.
+    # +text+ without the learnings block(s) at its start; anything else
+    # unchanged.
     #
     # @param text [Object] a message's content
     # @return [Object] a String without the block, or +text+ itself
     def strip(text)
-      text.is_a?(String) && text.start_with?(HEADER) ? text.sub(PATTERN, '') : text
+      found = text.is_a?(String) && text.start_with?(HEADER) && PATTERN.match(text)
+      found ? found.post_match : text
     end
 
-    # +message+ without the learnings block, as a new user message; any
-    # other message (assistant, tool, system, or a user message with
-    # attachments, or anything that is not a message) is returned as it is.
+    # +message+ without the learnings block, as a copy that keeps every
+    # other field (attachments, tokens, model, cache markers); any message
+    # that is not a user message with a block is returned as it is.
     #
     # @param message [RubyLLM::Message]
     # @return [RubyLLM::Message]
     def strip_message(message)
-      return message unless message.respond_to?(:role)
+      return message unless message.respond_to?(:role) && message.role == :user
 
       content  = message.content
-      stripped = message.role == :user ? strip(content) : content
-      stripped.equal?(content) ? message : RubyLLM::Message.new(role: :user, content: stripped)
+      stripped = strip(content)
+      stripped.equal?(content) ? message : message.with(content: stripped)
     end
   end
 end

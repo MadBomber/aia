@@ -7,9 +7,11 @@
 #
 #   .load     -- the stored learnings, into every robot of a newly built
 #                client (the chief, a multi-model roster) or a new recruit.
-#                Throwaway robots (the decompose and orchestrate probes,
-#                verifiers, the foreman, /spawn specialists) are built
-#                elsewhere and get none.
+#                A /spawn specialist is taught its chief's learnings (the
+#                saved ones and those taught this session; see
+#                SpawnHandler). Throwaway robots (the decompose and
+#                orchestrate probes, verifiers, the foreman, the /compact
+#                summarizer) are built elsewhere and get none.
 #   .capture / .restore
 #             -- each robot's live learnings, including those taught this
 #                session and never saved, carried by robot name from a
@@ -17,16 +19,18 @@
 
 require_relative 'learning_recorder'
 require_relative 'history_transfer'
+require_relative 'learning_text'
 
 module AIA
   module LearningReplay
     module_function
 
-    # Teach +texts+ to each robot, quietly.
+    # Teach +texts+ (normalized, see LearningText) to each robot, quietly.
     #
     # @param robots [Array<RobotLab::Robot>]
     # @param texts [Array<String>]
     def teach(robots, texts)
+      texts = texts.map { LearningText.normalize(it) }.reject(&:empty?)
       return if texts.empty?
 
       LearningRecorder.quietly do

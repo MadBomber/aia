@@ -116,12 +116,18 @@ module AIA
     # A retained tool round keeps the user message that opened it (see
     # ToolRoundOpeners).
     #
+    # The compressor scores user messages without the learnings block
+    # robot_lab put in front of them (LearningsBlock): the same block in
+    # every user message would make each look relevant to the recent ones.
+    # The messages it keeps are kept without the block.
+    #
     # @return [Array] the compressed messages (+messages+ itself when unchanged)
     def compressed(messages, focus)
       condensed = {}
-      result = RobotLab::HistoryCompressor.new(messages: messages, summarizer: condenser(focus, condensed),
+      plain  = messages.map { LearningsBlock.strip_message(it) }
+      result = RobotLab::HistoryCompressor.new(messages: plain, summarizer: condenser(focus, condensed),
                                                **COMPRESS_OPTIONS).call
-      result.equal?(messages) ? result : ToolRoundOpeners.restore(messages, result, condensed)
+      result.equal?(plain) ? messages : ToolRoundOpeners.restore(plain, result, condensed)
     end
 
     # The system prompt(s) of +messages+ followed by one summary message and
@@ -180,7 +186,7 @@ module AIA
       emphasis = words.empty? ? '' : " Keep anything about: #{words}."
       'Condense this message from earlier in a conversation to one or two sentences. Keep facts, decisions, ' \
         "file paths and identifiers exactly as written.#{emphasis} Reply with the condensed text only.\n\n" \
-        "Message:\n#{LearningsBlock.strip(text)}"
+        "Message:\n#{text}"
     end
 
     # The one-line report when a robot guard stopped the summarizer before
