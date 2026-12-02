@@ -11,6 +11,7 @@
 require 'async'
 
 module AIA
+  # :reek:TooManyMethods -- one handle_* method per special mode (see MODES) plus the presentation helpers each needs
   class SpecialModeHandler
     include ContentExtractor
 
@@ -111,13 +112,29 @@ module AIA
       require_relative 'verification_network'
       @ui_presenter.display_info("Running verification (2 independent + reconciliation)...")
 
-      network = VerificationNetwork.build(AIA.config, temperature_delta: taken&.dig(:verify_delta))
-      result = @ui_presenter.with_spinner("Verifying") { network.run(message: prompt) }
+      gate    = VerificationNetwork.gate
+      network = VerificationNetwork.build(AIA.config, temperature_delta: taken&.dig(:verify_delta), gate: gate)
+      result  = @ui_presenter.with_spinner("Verifying") { network.run(message: prompt) }
 
-      present_result(result, prompt: prompt, ui_presenter: @ui_presenter, tracker: @tracker)
+      outcome = gate.outcome
+      if outcome&.agreed
+        present_agreement(result, prompt, outcome)
+      else
+        present_result(result, prompt: prompt, ui_presenter: @ui_presenter, tracker: @tracker)
+      end
       true
     rescue StandardError => e
       ends_turn?('Verification', e)
+    end
+
+    # The two verifiers agreed, so no reconciliation was requested: say so,
+    # record both answers, and show the first.
+    def present_agreement(result, prompt, outcome)
+      @ui_presenter.display_info(
+        format('The two answers agree (similarity %.2f); reconciliation skipped.', outcome.score)
+      )
+      @tracker.record_turn(model: AIA.config.models.first.name, input: prompt, result: result)
+      display_and_save(extract_content(result.context[VerificationNetwork::ANSWERS.first]))
     end
 
     # :reek:TooManyStatements -- benchmark-instrumented pipeline: decompose, concurrent fan-out, synthesis, reporting
