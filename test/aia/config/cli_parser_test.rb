@@ -305,6 +305,7 @@ class CLIToNestedMapCompletenessTest < Minitest::Test
     mcp_files
     pipeline
     require_libs
+    hooks
     context_files
     mcp_use
     mcp_skip

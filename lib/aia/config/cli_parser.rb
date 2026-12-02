@@ -332,8 +332,11 @@ module AIA
         end
 
         opts.on("--rq LIBS", "--require LIBS", "Require Ruby libraries for Ruby directive") do |libs|
-          options[:require_libs] ||= []
-          options[:require_libs] += libs.split(',').map(&:strip).reject(&:empty?)
+          append_names(options, :require_libs, libs)
+        end
+
+        opts.on("--hook CLASS", "Register a robot_lab hook handler class (repeatable or comma-separated)") do |names|
+          append_names(options, :hooks, names)
         end
 
         opts.on("--tools PATH_LIST", "Load tool(s) from path") do |path_list|
@@ -359,6 +362,11 @@ module AIA
         opts.on("--list-tools", "List available tools and exit (combine with --mcp-list for MCP tools)") do
           options[:list_tools] = true
         end
+      end
+
+      # Add the comma-separated names in +list+ to options[+key+], blanks dropped.
+      def append_names(options, key, list)
+        (options[key] ||= []).concat(list.split(',').map(&:strip).reject(&:empty?))
       end
 
       def setup_utility_options(opts, options)

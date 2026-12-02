@@ -202,6 +202,16 @@ defaults:
   require_libs: []
 
   # ---------------------------------------------------------------------------
+  # robot_lab Hooks
+  # Class names of RobotLab::Hook subclasses to register for every robot run
+  # (audit, tracing, your own extensions). Load the files that define them
+  # with require_libs (--require).
+  # Access: AIA.config.hooks (array)
+  # Env: AIA_HOOKS (comma-separated)
+  # ---------------------------------------------------------------------------
+  hooks: []
+
+  # ---------------------------------------------------------------------------
   # MCP Servers Configuration
   # Access: AIA.config.mcp_servers (array of server configs)
   # ---------------------------------------------------------------------------
