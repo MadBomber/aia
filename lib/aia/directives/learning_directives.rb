@@ -10,6 +10,7 @@
 require_relative '../learning_report'
 require_relative '../learning_targets'
 require_relative '../learning_refresh'
+require_relative '../learning_text'
 
 module AIA
   class LearningDirectives < Directive
@@ -18,14 +19,12 @@ module AIA
     desc "Teach the chief something to keep in mind (added to every message); " \
          "@name or @crew teaches others. Usage: /learn [@name|@crew] TEXT"
     def learn(args, _unused = nil)
-      names, text = LearningTargets.split(args)
+      client      = AIA.client
+      names, text = LearningTargets.split(args, client)
+      text        = LearningText.normalize(text)
       return 'Usage: /learn [@name|@crew] TEXT' if text.empty?
 
-      found   = LearningTargets.resolve(AIA.client, names)
-      unknown = found.unknown
-      return unknown_robots(unknown) unless unknown.empty?
-
-      fresh, known = found.robots.partition { teach(it, text) }
+      fresh, known = LearningTargets.resolve(client, names).partition { teach(it, text) }
       [learned_line(text, fresh, known), saved_note].compact.join("\n")
     end
 
@@ -42,7 +41,6 @@ module AIA
       return 'Usage: /forget N  |  /forget all  (numbers as shown by /learnings)' if texts.empty? && choice != 'all'
       return 'No learnings to forget.' if texts.empty?
 
-      unsave(texts)
       refresh(texts)
     end
 
@@ -56,39 +54,14 @@ module AIA
       new_to_it
     end
 
-    def unknown_robots(names)
-      "Unknown robot: #{names.map { "@#{it}" }.join(', ')}  (available: #{crew_names})"
-    end
-
     def learned_line(text, fresh, known)
-      parts = [learned_by(fresh, text), already_known(known)].compact
-      [parts.join('; '), save_outcome].compact.join(' ')
-    end
-
-    def learned_by(robots, text)
-      "Learned by #{robot_names(robots)}: #{LearningReport.quote(text)}" unless robots.empty?
-    end
-
-    def already_known(robots)
-      "#{robot_names(robots)} already #{robots.one? ? 'knows' : 'know'} that (duplicate)" unless robots.empty?
-    end
-
-    def robot_names(robots)
-      LearningReport.names(robots.map(&:name))
+      [LearningReport.learned(text, fresh.map(&:name), known.map(&:name)), save_outcome].compact.join(' ')
     end
 
     # What happened when the learning was written to the store, if it was.
     def save_outcome
       results = LearningRecorder.drain
-      return nil if results.empty?
-
-      failure = results.find { it.is_a?(Exception) }
-      return "-- not saved: #{failure.message}" if failure
-
-      dropped = results.flat_map(&:dropped)
-      return '-- saved.' if dropped.empty?
-
-      "-- saved; learnings.max (#{Learnings.store.max}) reached, dropped the oldest: #{dropped.map { LearningReport.quote(it) }.join(', ')}"
+      LearningReport.save_outcome(results, max: Learnings.store&.max) unless results.empty?
     end
 
     def saved_note
@@ -108,11 +81,7 @@ module AIA
       store = Learnings.store
       return "Not saved across sessions (learnings.enabled is false)." unless store
 
-      "Saved in #{store.path} (#{Learnings.scope.label} scope)."
-    end
-
-    def crew_names
-      HistoryTransfer.recipients(AIA.client).map(&:name).join(', ')
+      "Saved in #{store.location} (#{Learnings.scope.label} scope)."
     end
 
     # The learning numbered +choice+ (from 1), or nil.
@@ -122,28 +91,49 @@ module AIA
     end
 
     # Remove +texts+ from the store, when this session writes one.
+    #
+    # @return [String, nil] why they could not be removed
     def unsave(texts)
       store = Learnings.writable_store
       texts.each { store.remove(it) } if store
+      nil
+    rescue *Learnings.write_errors => e
+      e.message
     end
 
-    # Rebuild the crew without +texts+ when a robot holds one of them.
+    # Rebuild the crew without +texts+ when a robot holds one of them, then
+    # take them out of the store. A failed rebuild changes nothing.
     def refresh(texts)
       holders = held.select { |_name, list| list.intersect?(texts) }.keys
-      summary = forgot(texts)
-      return "#{summary}." if holders.empty?
+      holders.empty? ? "#{forgot(texts)}.#{unsaved_note(texts)}" : rebuild_without(texts, holders)
+    end
 
+    # Rebuild the crew without +texts+, then take them out of the store.
+    def rebuild_without(texts, holders)
       lost = LearningRefresh.new.call(AIA.config, AIA.client, forget: texts).lost
-      "#{summary} (held by #{LearningReport.names(holders)}); " \
-        "rebuilt the crew without #{texts.one? ? 'it' : 'them'}, conversation kept.#{lost_note(lost)}"
+      rebuilt_line(texts, holders) + unsaved_note(texts) + lost_note(lost)
+    rescue LearningRefresh::Failed => e
+      "Could not forget: #{e.message}; the robots and the saved learnings are unchanged."
+    end
+
+    def rebuilt_line(texts, holders)
+      "#{forgot(texts)} (held by #{LearningReport.names(holders)}); " \
+        "rebuilt the crew without #{texts.one? ? 'it' : 'them'}, conversation kept."
+    end
+
+    # "" when +texts+ left the store (or there is none), else why not.
+    def unsaved_note(texts)
+      problem = unsave(texts)
+      problem ? " Still saved: #{problem}." : ''
     end
 
     def forgot(texts)
       texts.one? ? "Forgot #{LearningReport.quote(texts.first)}" : "Forgot #{texts.size} learnings"
     end
 
+    # One line per recruit that could not be recruited again.
     def lost_note(lost)
-      lost.empty? ? '' : " Could not recruit #{LearningReport.names(lost)} again."
+      lost.map { "\nCould not recruit #{it} again." }.join
     end
   end
 end

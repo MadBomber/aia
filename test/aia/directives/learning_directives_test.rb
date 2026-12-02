@@ -48,6 +48,13 @@ class LearningDirectivesTest < Minitest::Test
 
   def saved = AIA::Learnings.stored
 
+  # Put +bytes+ in the learnings file, as a hand edit would.
+  def on_disk(bytes)
+    path = AIA::Learnings.store.path
+    FileUtils.mkdir_p(File.dirname(path))
+    File.binwrite(path, bytes)
+  end
+
   def test_the_directives_are_registered_and_shown_not_sent
     PM.reset_directives!
     processor = AIA::DirectiveProcessor.new
@@ -80,7 +87,7 @@ class LearningDirectivesTest < Minitest::Test
     start(max: 1)
     learn('one')
 
-    assert_equal 'Learned by Tobor: "two" -- saved; learnings.max (1) reached, dropped the oldest: "one"', learn('two')
+    assert_equal 'Learned by Tobor: "two" -- saved; learnings.max (1) reached, dropped the oldest: "one".', learn('two')
     assert_equal ['two'], saved
   end
 
@@ -117,8 +124,31 @@ class LearningDirectivesTest < Minitest::Test
     AIA::Crew.recruit(name: 'helper')
     learn('@helper always be brief')
 
-    assert_equal 'Learned by Tobor: "be brief"; helper already knows that (duplicate) -- saved.',
+    assert_equal 'Learned by Tobor: "be brief"; helper already knows that (duplicate) -- already saved.',
                  learn('@crew be brief')
+  end
+
+  def test_learn_does_not_say_saved_when_the_store_already_holds_it
+    start
+    on_disk("- be brief\n")
+
+    assert_equal 'Learned by Tobor: "be brief" -- already saved.', learn('be brief')
+  end
+
+  def test_learn_names_the_saved_learnings_it_replaces
+    start
+    learn('metric')
+
+    assert_equal 'Learned by Tobor: "always use metric units" -- saved; replacing "metric".', learn('always use metric units')
+    assert_equal ['always use metric units'], saved
+  end
+
+  def test_learn_does_not_save_over_a_file_it_cannot_read
+    start
+    on_disk("- broken \xE9 byte\n".b)
+
+    assert_match(/\ALearned by Tobor: "x" -- not saved: cannot read .*global\.md \(invalid UTF-8\)\z/, learn('x'))
+    assert_equal "- broken \xE9 byte\n".b, File.binread(AIA::Learnings.store.path)
   end
 
   def test_learn_at_the_crew_teaches_everyone
@@ -130,11 +160,14 @@ class LearningDirectivesTest < Minitest::Test
     assert_equal ['be brief'], saved
   end
 
-  def test_learn_at_an_unknown_robot
+  def test_an_unknown_at_word_is_part_of_the_text
     start
+    helper = AIA::Crew.recruit(name: 'helper')
 
-    assert_equal 'Unknown robot: @nobody  (available: Tobor)', learn('@nobody hi')
-    assert_empty chief.learnings
+    assert_equal 'Learned by Tobor: "@param tags are required" -- saved.', learn('@param tags are required')
+    assert_equal 'Learned by helper: "@nobody is a word here" -- saved.', learn('@helper @nobody is a word here')
+    assert_equal ['@param tags are required'], chief.learnings
+    assert_equal ['@nobody is a word here'], helper.learnings
   end
 
   def test_learn_without_text_shows_usage
@@ -243,6 +276,41 @@ class LearningDirectivesTest < Minitest::Test
     assert_equal 'Forgot "on disk only".', @directives.forget(['1'])
     assert_same client, AIA.client
     assert_empty saved
+  end
+
+  def test_forget_when_the_rebuild_fails_changes_nothing
+    start
+    learn('keep me')
+    learn('drop me')
+    client = AIA.client
+    AIA::RobotFactory.stubs(:rebuild).raises(RuntimeError, 'no model')
+
+    assert_equal 'Could not forget: rebuilding the crew failed (no model); the robots and the saved learnings are unchanged.',
+                 @directives.forget(['2'])
+    assert_same client, AIA.client
+    assert_equal ['keep me', 'drop me'], chief.learnings
+    assert_equal ['keep me', 'drop me'], saved
+  end
+
+  def test_forget_says_when_the_saved_file_cannot_be_changed
+    start
+    learn('drop me')
+    AIA::Learnings.store.stubs(:remove).raises(AIA::LearningStoreError, 'cannot read x.md (denied)')
+
+    assert_equal 'Forgot "drop me" (held by Tobor); rebuilt the crew without it, conversation kept. ' \
+                 'Still saved: cannot read x.md (denied).', @directives.forget(['1'])
+    assert_empty chief.learnings
+  end
+
+  def test_forget_names_each_recruit_that_cannot_come_back
+    start(enabled: false)
+    AIA::Crew.recruit(name: 'helper')
+    learn('@crew drop me')
+    AIA::Crew.stubs(:recruit).raises(RuntimeError, 'model gone')
+
+    assert_equal "Forgot \"drop me\" (held by Tobor and helper); rebuilt the crew without it, conversation kept.\n" \
+                 'Could not recruit helper (model gone) again.', @directives.forget(['1'])
+    assert_equal ['Tobor'], AIA.client.crew.map(&:name)
   end
 
   def test_forget_with_a_bad_number_shows_usage

@@ -16,10 +16,11 @@ module AIA
     # to @name. With no model it inherits the chief's model and provider.
     #
     # @param spec [Hash] {name:, model:, provider:, system_prompt:, skills:} (e.g. from SpawnSpecParser)
+    # @param crew [RobotLab::Network] the crew to join: AIA.client, or a
+    #   rebuilt crew not yet in place (/forget)
     # @return [RobotLab::Robot] the recruited robot
     # @raise [AIA::CrewError]
-    def recruit(spec)
-      crew  = require_crew
+    def recruit(spec, crew = require_crew)
       chief = crew.chief
       name  = spec[:name].to_s
       if name.casecmp?(MentionRouter::BROADCAST_TOKEN)

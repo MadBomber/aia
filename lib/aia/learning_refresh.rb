@@ -19,14 +19,25 @@
 #
 # What does not carry over is what a rebuild always resets: token totals
 # and the token/cost budgets start again from zero.
+#
+# The new crew is put in place (AIA.client) only once it is complete, so a
+# rebuild or carry-over that fails leaves the running crew as it was. The
+# forgotten learnings are still saved while the new crew is built
+# (/forget removes them from the store afterwards); Learnings.without keeps
+# them out of the robots built here. A recruit that cannot be recruited
+# again is left out and named in Result#lost.
 
 require_relative 'learning_replay'
 require_relative 'learnings_block'
 
 module AIA
   class LearningRefresh
-    # client: the new crew; lost: recruits that could not be recruited again.
+    # client: the new crew; lost: "NAME (reason)" for each recruit that
+    # could not be recruited again.
     Result = Data.define(:client, :lost)
+
+    # The rebuild or a carry-over failed; the running crew is unchanged.
+    class Failed < Error; end
 
     # @param factory [#rebuild] builds the new crew
     # @param crew [#recruit] recruits into AIA.client
@@ -39,32 +50,47 @@ module AIA
     # @param client [RobotLab::Robot, RobotLab::Network] the running crew
     # @param forget [Array<String>] the learnings to take out
     # @return [Result]
+    # @raise [Failed] when the rebuild or a carry-over fails; the running
+    #   crew is left in place
     def call(config, client, forget:)
       old     = HistoryTransfer.recipients(client)
       learned = LearningReplay.capture(client)
-      fresh   = @factory.rebuild(config, history_mode: :clean, forget: forget)
+      fresh, lost = Learnings.without(forget) { built(config, old, learned, forget) }
       AIA.client = fresh
-      lost = recruit_again(old, fresh, learned, forget)
-      carry_conversations(old, AIA.client)
-      Result.new(client: AIA.client, lost: lost)
+      Result.new(client: fresh, lost: lost)
     end
 
-    # Recruit the robots of +old+ that the rebuild did not bring back.
+    # The rebuilt crew, with the conversations and recruits carried over,
+    # and the recruits that could not be.
     #
-    # @return [Array<String>] names that could not be recruited again
+    # @return [Array(RobotLab::Network, Array<String>)]
+    def built(config, old, learned, forget)
+      fresh = @factory.rebuild(config, history_mode: :clean, forget: forget)
+      carry_conversations(old, fresh)
+      [fresh, recruit_again(old, fresh, learned, forget)]
+    rescue StandardError => e
+      raise Failed, "rebuilding the crew failed (#{e.message})"
+    end
+
+    # Recruit into +fresh+ the robots of +old+ that the rebuild did not
+    # bring back, each with its learnings (less +forget+) and conversation.
+    #
+    # @return [Array<String>] "NAME (reason)" for each that could not be
     def recruit_again(old, fresh, learned, forget)
       present = HistoryTransfer.recipients(fresh).map { it.name.to_s }
-      old.reject { present.include?(it.name.to_s) }.filter_map { recruit(it, learned, forget) }
+      old.reject { present.include?(it.name.to_s) }.filter_map { recruit(it, fresh, learned, forget) }
     end
 
-    # Recruit +robot+ again with its learnings, less +forget+.
+    # Recruit +robot+ again into +fresh+.
     #
-    # @return [String, nil] its name when it could not be recruited
-    def recruit(robot, learned, forget)
-      LearningReplay.restore(@crew.recruit(self.class.recruit_spec(robot)), learned, except: forget)
+    # @return [String, nil] "NAME (reason)" when it could not be recruited
+    def recruit(robot, fresh, learned, forget)
+      recruit = @crew.recruit(self.class.recruit_spec(robot), fresh)
+      LearningReplay.restore(recruit, learned, except: forget)
+      carry(robot, recruit)
       nil
-    rescue CrewError
-      robot.name.to_s
+    rescue StandardError => e
+      "#{robot.name} (#{e.message})"
     end
 
     # Give each robot of +client+ the conversation of the old robot of the

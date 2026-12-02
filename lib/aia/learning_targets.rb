@@ -4,51 +4,59 @@
 #
 # Which robots a /learn is for. The text may open with @mentions, as a chat
 # message can: /learn @alice TEXT teaches Alice, /learn @crew TEXT teaches
-# every crew member, and /learn TEXT teaches the chief.
+# every crew member, and /learn TEXT teaches the chief. A leading @word
+# that names no robot is part of the text, as with /search
+# ("/learn @param tags are required" teaches the chief that sentence).
 
 require_relative 'history_transfer'
 
 module AIA
   module LearningTargets
-    # robots: the robots to teach; unknown: @names that match no robot.
-    Found = Data.define(:robots, :unknown)
-
     module_function
 
-    # Split /learn's words into the leading @mentions and the text.
+    # Split /learn's words into the leading @mentions of robots of
+    # +runnable+ (or @crew) and the text.
     #
     # @param words [Array<String>]
+    # @param runnable [RobotLab::Robot, RobotLab::Network]
     # @return [Array(Array<String>, String)] mention names (without @) and the text
-    def split(words)
+    def split(words, runnable)
       words   = Array(words).map(&:to_s)
-      leading = words.take_while { it.match?(/\A@\w+\z/) }
-      [leading.map { it.delete_prefix('@') }, words.drop(leading.size).join(' ').strip]
+      members = HistoryTransfer.recipients(runnable)
+      leading = words.take_while { mention(it, members) }
+      [leading.map { mention(it, members) }, words.drop(leading.size).join(' ').strip]
+    end
+
+    # The name in +word+ ("@alice" -> "alice") when it is @crew or names one
+    # of +members+ (case ignored); nil otherwise.
+    #
+    # @return [String, nil]
+    def mention(word, members)
+      name = word[/\A@(\w+)\z/, 1]
+      return nil unless name
+      return name if crew?([name]) || members.any? { it.name.to_s.casecmp?(name) }
+
+      nil
     end
 
     # The robots of +runnable+ named by +names+: the chief when there are
     # none, every robot for @crew.
     #
     # @param runnable [RobotLab::Robot, RobotLab::Network]
-    # @param names [Array<String>]
-    # @return [Found]
+    # @param names [Array<String>] names from .split
+    # @return [Array<RobotLab::Robot>]
     def resolve(runnable, names)
-      return Found.new(robots: [HistoryTransfer.chief_of(runnable)], unknown: []) if names.empty?
+      return [HistoryTransfer.chief_of(runnable)] if names.empty?
 
       members = HistoryTransfer.recipients(runnable)
-      crew?(names) ? Found.new(robots: members, unknown: []) : matching(members, names)
+      return members if crew?(names)
+
+      members.select { |robot| names.any? { robot.name.to_s.casecmp?(it) } }
     end
 
     # True when +names+ include @crew.
     def crew?(names)
       names.any? { it.casecmp?(MentionRouter::BROADCAST_TOKEN) }
-    end
-
-    # The members named by +names+ (case ignored), and the names no member has.
-    #
-    # @return [Found]
-    def matching(members, names)
-      matched = names.to_h { |name| [name, members.find { it.name.to_s.casecmp?(name) }] }
-      Found.new(robots: matched.values.compact.uniq, unknown: matched.select { |_name, robot| robot.nil? }.keys)
     end
   end
 end

@@ -69,6 +69,45 @@ module AIA
       texts.map { "  #{line.call(it)}" }
     end
 
+    # "Learned by A and B: \"text\"; C already knows that (duplicate)".
+    #
+    # @param text [String]
+    # @param fresh [Array<String>] the robots that learned it
+    # @param known [Array<String>] the robots that already held it
+    # @return [String]
+    def learned(text, fresh, known)
+      parts = [("Learned by #{names(fresh)}: #{quote(text)}" unless fresh.empty?),
+               ("#{names(known)} already #{known.one? ? 'knows' : 'know'} that (duplicate)" unless known.empty?)]
+      parts.compact.join('; ')
+    end
+
+    # /learn's report of the store writes in +results+ (LearningRecorder):
+    # "-- not saved: why", "-- already saved.", or "-- saved." naming the
+    # entries it replaced and those learnings.max dropped. With @crew each
+    # robot that learned it reports a write; the store keeps it once.
+    #
+    # @param results [Array<LearningStore::Change, Exception>]
+    # @param max [Integer, nil] learnings.max
+    # @return [String]
+    def save_outcome(results, max:)
+      failure = results.find { it.is_a?(Exception) }
+      return "-- not saved: #{failure.message}" if failure
+
+      changes = results.select(&:stored)
+      changes.empty? ? '-- already saved.' : saved(changes, max)
+    end
+
+    def saved(changes, max)
+      parts = [listed('replacing', changes.flat_map(&:replaced)),
+               listed("learnings.max (#{max}) reached, dropped the oldest:", changes.flat_map(&:dropped))]
+      "#{['-- saved', *parts.compact].join('; ')}."
+    end
+
+    # "LABEL \"a\", \"b\"", or nil without +texts+.
+    def listed(label, texts)
+      "#{label} #{texts.map { quote(it) }.join(', ')}" unless texts.empty?
+    end
+
     # One numbered entry; continuation lines are indented under the text.
     def item(number, text, saved)
       tag = saved ? 'saved' : 'this session only'
