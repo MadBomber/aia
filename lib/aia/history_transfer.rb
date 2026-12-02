@@ -82,7 +82,9 @@ module AIA
     #
     # The summary is asked of the old chief. When its token or cost budget
     # is used up it would refuse, so the turns are carried over as they were
-    # without asking; the same happens when the summary fails.
+    # without asking; the same happens when the summary fails. A guard stop
+    # of the old chief here is not reported with GuardMonitor's usual advice
+    # ("/model to rebuild the crew"): the crew is being rebuilt right now.
     def summarize_history(old_robot, new_robot)
       turns = conversation(old_robot)
       return if turns.empty?
@@ -92,15 +94,26 @@ module AIA
 
       inject_summary(summarize(chief, turns), new_robot)
     rescue StandardError => e
+      GuardMonitor.withdraw(e)
       carry_over(turns, new_robot, "Summarizing the conversation failed (#{e.message})")
     end
 
-    # The old chief's summary of +turns+.
+    # The old chief's summary of +turns+. When writing it is what pushed the
+    # old chief over its budget, the summary was still written: use it.
     def summarize(chief, turns)
       transcript = turns.map { "#{it.role}: #{it.content}" }.join("\n")
-      summary    = chief.run("Summarize this conversation concisely for context transfer:\n#{transcript}",
-                             mcp: :none, tools: :none)
+      summary    = ask_for_summary(chief, "Summarize this conversation concisely for context transfer:\n#{transcript}")
       summary.respond_to?(:reply) ? summary.reply : summary.to_s
+    end
+
+    def ask_for_summary(chief, request)
+      chief.run(request, mcp: :none, tools: :none)
+    rescue RobotLab::InferenceError => e
+      answer = RobotGuard.completed_result(e, chief)
+      raise unless answer
+
+      GuardMonitor.withdraw(e)
+      answer
     end
 
     def inject_summary(content, new_robot)

@@ -94,7 +94,8 @@ class RobotGuardTest < Minitest::Test
     trimmed = AIA::RobotGuard.notice(TOOL_LOOP, FakeRobot.new, recovery: :trimmed)
 
     assert_match(/\ATobor: Tool-call limit reached/, trimmed)
-    assert_includes trimmed, "Tobor's unfinished tool calls were dropped from its conversation; the rest of the conversation is kept."
+    assert_includes trimmed, 'The stopped turn (the last message Tobor was given and its unfinished tool calls) was removed ' \
+                             'from its conversation; the rest is kept. Ask again if you still need an answer.'
     refute_includes trimmed, "\n"
     assert_includes AIA::RobotGuard.notice(TOOL_LOOP, FakeRobot.new, recovery: :intact), "Tobor's conversation is unchanged."
     assert_includes AIA::RobotGuard.notice(TOOL_LOOP, FakeRobot.new, recovery: :cleared),
@@ -155,6 +156,9 @@ class RobotGuardTest < Minitest::Test
     assert_nil AIA::RobotGuard.completed_result(OVER_TOKENS, robot_ending_with(nil))
     assert_nil AIA::RobotGuard.completed_result(OVER_TOKENS, robot_ending_with(RubyLLM::Message.new(role: :assistant, content: ' ')))
     assert_nil AIA::RobotGuard.completed_result(OVER_TOKENS, nil)
+    tool_round = RubyLLM::Message.new(role: :assistant, content: 'Let me look that up.',
+                                      tool_calls: [RubyLLM::ToolCall.new(id: 'c1', name: 'lookup')])
+    assert_nil AIA::RobotGuard.completed_result(OVER_TOKENS, robot_ending_with(tool_round))
     assert_nil AIA::RobotGuard.completed_result(REFUSED, robot_ending_with(RubyLLM::Message.new(role: :assistant, content: 'x')))
     assert_nil AIA::RobotGuard.completed_result(OTHER, robot_ending_with(RubyLLM::Message.new(role: :assistant, content: 'x')))
   end

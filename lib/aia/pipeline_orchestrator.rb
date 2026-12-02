@@ -118,11 +118,18 @@ module AIA
     # A call that completed but pushed a robot over its budget was paid for:
     # show, save and record its answer like any other before the step is
     # reported as failed. (robot_lab's Network replaced it with an
-    # "Error: ..." reply; LLMErrorCollector recovered it.)
+    # "Error: ..." reply; LLMErrorCollector recovered it.) With several
+    # robots each answer is labelled with its robot and model, as an
+    # @mention reply is; the other robots' answers are not shown, since the
+    # step fails.
     def present_overrun_answers(prompt_text, config)
+      several = HistoryTransfer.recipients(@robot).size > 1
       LLMErrorCollector.answers.each do |answer|
-        @tracker.record_turn(model: config.models.first.name, input: prompt_text, result: answer)
-        present_result(extract_content(answer), answer, config)
+        model   = Utility.token_usage(answer)&.dig(:model_id) || config.models.first.name
+        content = extract_content(answer)
+        content = "**#{answer.robot_name}** [#{model}]:\n#{content}" if several
+        @tracker.record_turn(model: model, input: prompt_text, result: answer)
+        present_result(content, answer, config)
       end
     end
 

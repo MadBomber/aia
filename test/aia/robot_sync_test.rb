@@ -174,14 +174,16 @@ class RobotSyncTest < Minitest::Test
     assert_equal [:max_tool_rounds], sync.changed_guard_keys
   end
 
-  def test_default_notify_prints_to_stdout
+  # stderr, so a one-shot `aia p1 p2 > out.txt` keeps the note out of out.txt.
+  def test_default_notify_prints_to_stderr
     client = chief_with([turn(:user, 'hi')])
     sync   = AIA::RobotSync.new(@config, client, factory: @factory)
     @config.robot = { token_budget: 1000 }
 
-    out, = capture_io { sync.call(client) }
+    out, err = capture_io { sync.call(client) }
 
-    assert_match(/robot\.token_budget applies/, out)
+    assert_empty out
+    assert_match(/robot\.token_budget applies/, err)
   end
 
   def test_guard_change_keeps_a_client_with_recruits

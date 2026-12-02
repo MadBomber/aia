@@ -39,13 +39,14 @@ class GuardErrorHandlingTest < Minitest::Test
   # A real robot whose LLM call answers 'hi' using +tokens+ tokens, or
   # raises +error+. Like ruby_llm's, the call adds the user message and the
   # answer to the robot's chat.
-  def real_robot(name: 'Tobor', tokens: 25, error: nil, answer: 'hi', **guards)
-    robot = RobotLab.build(name: name, model: 'gpt-4o-mini', system_prompt: 'Be brief.', **guards)
+  def real_robot(name: 'Tobor', tokens: 25, error: nil, answer: 'hi', model: 'gpt-4o-mini', **guards)
+    robot = RobotLab.build(name: name, model: model, system_prompt: 'Be brief.', **guards)
     robot.define_singleton_method(:ask) do |prompt = nil, *, **|
       chat.add_message(role: :user, content: prompt.to_s)
       raise error if error
 
-      reply = RubyLLM::Message.new(role: :assistant, content: answer, input_tokens: tokens - 5, output_tokens: 5)
+      reply = RubyLLM::Message.new(role: :assistant, content: answer, input_tokens: tokens - 5, output_tokens: 5,
+                                   model: model)
       chat.add_message(reply)
       reply
     end
@@ -66,7 +67,7 @@ class GuardErrorHandlingTest < Minitest::Test
 
   # The breaker raises in before_tool_call, after the assistant's tool round
   # was added to the chat and before any result.
-  def test_tool_loop_drops_only_the_unfinished_round
+  def test_tool_loop_drops_only_the_stopped_turn
     robot = real_robot(max_tool_rounds: 2)
     robot.chat.add_message(role: :user, content: 'earlier turn')
     robot.chat.add_message(role: :assistant, content: 'earlier answer')
@@ -79,11 +80,11 @@ class GuardErrorHandlingTest < Minitest::Test
 
     assert_raises(RobotLab::ToolLoopError) { robot.run('loop') }
 
-    assert_equal ['Be brief.', 'earlier turn', 'earlier answer', 'loop'], robot.messages.map(&:content)
+    assert_equal ['Be brief.', 'earlier turn', 'earlier answer'], robot.messages.map(&:content)
     robot.chat.ask_later('next') # ruby_llm accepts a new request
     notice = AIA::GuardMonitor.drain.first
     assert_match(/\ATobor: Tool-call limit reached/, notice)
-    assert_includes notice, "Tobor's unfinished tool calls were dropped from its conversation; the rest of the conversation is kept."
+    assert_includes notice, 'The stopped turn (the last message Tobor was given and its unfinished tool calls) was removed'
   end
 
   def test_budget_overrun_in_a_crew_is_reported_with_spent_and_limit
@@ -124,6 +125,20 @@ class GuardErrorHandlingTest < Minitest::Test
     @ui.expects(:display_info).with(regexp_matches(overrun_notice)).once
 
     orchestrator.send(:run_step, 'p', config, nil)
+  end
+
+  # Several robots: the over-budget robot's answer is shown labelled with
+  # its robot and model; the step still fails, so the others are not shown.
+  def test_multi_model_step_labels_the_recovered_answer
+    over = real_robot(name: 'Ace', token_budget: 10, answer: 'Ace answer.', model: 'gpt-4o')
+    orchestrator, config = pipeline(crew_of(over, real_robot(name: 'Bo', answer: 'Bo answer.')))
+    AIA.stubs(:chat?).returns(false)
+    @ui.expects(:display_ai_response).with("**Ace** [gpt-4o]:\nAce answer.").once
+    @ui.expects(:display_ai_response).with(regexp_matches(/Bo answer/)).never
+    @tracker.expects(:record_turn).with(has_entries(model: 'gpt-4o', input: 'hello')).once
+
+    error = assert_raises(AIA::LLMError) { orchestrator.send(:run_step, 'p', config, nil) }
+    assert_match(/Ace: Token budget reached/, error.message)
   end
 
   def test_pipeline_step_in_chat_still_names_other_errors
@@ -234,6 +249,24 @@ class GuardErrorHandlingTest < Minitest::Test
     assert_empty AIA::GuardMonitor.drain
   ensure
     AIA.client = nil
+  end
+
+  # The summary /model asks for is what crosses the old chief's budget: the
+  # summary was written and is used, and no "/model to rebuild" advice is
+  # left behind -- the crew was just rebuilt.
+  def test_a_summary_that_crosses_the_old_budget_is_still_used
+    old_chief = real_robot(token_budget: 30, answer: 'the gist')
+    old_chief.run('What is 2 + 2?')
+    injected = []
+    new_robot = Object.new
+    new_robot.define_singleton_method(:run) { |prompt, **| injected << prompt }
+
+    _, err = capture_io { AIA::HistoryTransfer.summarize_history(old_chief, new_robot) }
+
+    assert_empty err
+    assert_equal ['Context from previous conversation: the gist'], injected
+    assert_empty AIA::GuardMonitor.drain
+    assert_raises(RobotLab::BudgetExceeded) { old_chief.run('more') } # it did cross the budget
   end
 
   def test_rebuilding_the_client_drops_the_cached_foreman

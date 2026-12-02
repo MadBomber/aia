@@ -58,6 +58,22 @@ class RobotSectionTest < Minitest::Test
     assert_equal 'context_window', robot.auto_compact
   end
 
+  def test_an_empty_environment_variable_means_unset
+    ENV['AIA_ROBOT__TOKEN_BUDGET'] = ''
+    ENV['AIA_ROBOT__MAX_TOOL_ROUNDS'] = '  '
+    config = AIA::Config.new
+
+    assert_nil AIA::ConfigValidator.validate_robot_settings(config)
+    assert_empty AIA::RobotFactory.infra_params(config)
+  end
+
+  def test_a_zero_environment_variable_is_still_rejected
+    ENV['AIA_ROBOT__TOKEN_BUDGET'] = '0'
+
+    error = assert_raises(AIA::ConfigurationError) { AIA::ConfigValidator.validate_robot_settings(AIA::Config.new) }
+    assert_includes error.message, 'robot.token_budget must be a positive whole number of tokens, got 0'
+  end
+
   # --- CLI --------------------------------------------------------------------
 
   def test_cli_options

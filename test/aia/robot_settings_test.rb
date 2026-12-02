@@ -33,9 +33,10 @@ class RobotSettingsTest < Minitest::Test
   end
 
   def test_unset_word
-    %w[none off no false nil null ~ NONE].each { assert AIA::RobotSettings.unset_word?(it), it }
+    ['none', 'off', 'no', 'false', 'nil', 'null', '~', 'NONE', '', '  ', :none].each { assert AIA::RobotSettings.unset_word?(it), it.inspect }
     assert AIA::RobotSettings.unset_word?(false)
     refute AIA::RobotSettings.unset_word?(0)
+    refute AIA::RobotSettings.unset_word?('0')
     refute AIA::RobotSettings.unset_word?('context_window')
     refute AIA::RobotSettings.unset_word?(nil)
   end

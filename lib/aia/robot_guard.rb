@@ -71,10 +71,12 @@ module AIA
       answer && result_for(robot.name, answer)
     end
 
-    # The robot's final assistant message with text, or nil.
+    # The robot's final assistant message with text, or nil. A message that
+    # asks for tool calls is not an answer, whatever text it carries.
     def last_answer(robot)
       last = robot.respond_to?(:messages) ? Array(robot.messages).last : nil
       return nil unless last.respond_to?(:role) && last.role == :assistant
+      return nil if last.respond_to?(:tool_call?) && last.tool_call?
 
       last.content.to_s.strip.empty? ? nil : last
     end
@@ -125,7 +127,8 @@ module AIA
     end
 
     RECOVERY_ADVICE = {
-      trimmed: "%s's unfinished tool calls were dropped from its conversation; the rest of the conversation is kept.",
+      trimmed: 'The stopped turn (the last message %s was given and its unfinished tool calls) was removed from its ' \
+               'conversation; the rest is kept. Ask again if you still need an answer.',
       intact:  "%s's conversation is unchanged.",
       cleared: "%s's conversation history was cleared so it can keep working."
     }.freeze

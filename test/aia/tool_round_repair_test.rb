@@ -45,12 +45,14 @@ class ToolRoundRepairTest < Minitest::Test
     assert_raises(RubyLLM::PendingToolCallsError) { @robot.chat.ask_later('next') }
   end
 
-  def test_repair_drops_only_the_unfinished_round
+  def test_repair_drops_only_the_stopped_turn
     stopped_conversation
 
     assert_equal :trimmed, AIA::ToolRoundRepair.repair!(@robot)
 
-    assert_equal %i[system user assistant tool assistant user assistant tool], roles
+    # Ends on the earlier, completed exchange: no two user messages in a row next time.
+    assert_equal %i[system user assistant tool assistant], roles
+    assert_equal 'earlier answer', @robot.messages.last.content
     assert_equal 'Be brief.', @robot.messages.first.content
     @robot.chat.ask_later('next') # no PendingToolCallsError: the robot is usable
     assert_equal 'next', @robot.messages.last.content
@@ -82,5 +84,13 @@ class ToolRoundRepairTest < Minitest::Test
     assert_equal 2, AIA::ToolRoundRepair.dangling_round_start(messages)
     assert_nil AIA::ToolRoundRepair.dangling_round_start(messages.first(2))
     assert_nil AIA::ToolRoundRepair.dangling_round_start([])
+  end
+
+  def test_stopped_turn_start
+    question = RubyLLM::Message.new(role: :user, content: 'q')
+
+    assert_equal 1, AIA::ToolRoundRepair.stopped_turn_start([tool_round('a1'), question, tool_round('b1')])
+    assert_equal 0, AIA::ToolRoundRepair.stopped_turn_start([tool_round('b1')])
+    assert_nil AIA::ToolRoundRepair.stopped_turn_start([question])
   end
 end

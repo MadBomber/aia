@@ -88,6 +88,27 @@ class GuardMonitorTest < Minitest::Test
     assert_equal 1, AIA::GuardMonitor.drain.size
   end
 
+  def test_token_and_cost_budget_stops_of_one_robot_are_separate_notices
+    AIA::GuardMonitor.handled?(RobotLab::BudgetExceeded.new('budget exceeded for tokens: 30 > 10'), @robot)
+    AIA::GuardMonitor.handled?(RobotLab::BudgetExceeded.new('budget exceeded for cost: 0.6 > 0.5'), @robot)
+    AIA::GuardMonitor.handled?(RobotLab::InferenceError.new('Cost budget exceeded: $0.6 used, budget is $0.5'), @robot)
+
+    assert_equal 2, AIA::GuardMonitor.drain.size
+  end
+
+  def test_withdraw_forgets_the_notice_for_an_error
+    refused = RobotLab::BudgetExceeded.new('budget exceeded for tokens: 30 > 10')
+    AIA::GuardMonitor.handled?(refused, @robot)
+    AIA::GuardMonitor.handled?(@loop, @robot)
+
+    AIA::GuardMonitor.withdraw(refused)
+    AIA::GuardMonitor.withdraw(RuntimeError.new('never recorded'))
+
+    notices = AIA::GuardMonitor.drain
+    assert_equal 1, notices.size
+    assert_match(/Tool-call limit/, notices.first)
+  end
+
   def test_every_tool_loop_repairs_the_robot_even_when_the_notice_is_collapsed
     2.times { AIA::GuardMonitor.handled?(RobotLab::ToolLoopError.new('Circuit breaker triggered'), @robot) }
 

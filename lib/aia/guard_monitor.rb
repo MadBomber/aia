@@ -13,7 +13,8 @@
 # Call sites that rescue a guard error themselves pass it to .handled?, which
 # records it the same way; an error already seen by the hook is not
 # recorded twice, and a robot stopped the same way again before the notices
-# are shown (a /debate runs each robot once per round) gets one notice.
+# are shown (a /debate runs each robot once per round) gets one notice; a
+# token-budget stop and a cost-budget stop count as different ways.
 #
 # .stops counts every guard stop and is never reset, so a caller can tell
 # whether a guard stopped a robot while it ran: compare .stops before and
@@ -85,19 +86,37 @@ module AIA
         end
       end
 
+      # Forget the notice recorded for +error+, when what it advises no
+      # longer applies (the old chief's budget ran out writing the /model
+      # summary: the crew it would have you rebuild was just rebuilt).
+      #
+      # @param error [Exception]
+      def withdraw(error)
+        @mutex.synchronize do
+          notice = @noticed.delete(@seen[error])
+          @notices.delete(notice) if notice
+        end
+      end
+
       private
 
       # Caller holds @mutex. The robot is repaired every time; the notice is
-      # kept once per robot and kind of stop.
+      # kept once per robot and kind of stop (and budget dimension).
       def record(error, robot)
-        @seen[error] = true
         @stops += 1
         recovery = RobotGuard.recover!(error, robot)
-        key = [robot.respond_to?(:name) ? robot.name : nil, RobotGuard.kind(error)]
+        key = notice_key(error, robot)
+        @seen[error] = key
         return if @noticed.key?(key)
 
-        @noticed[key] = true
-        @notices << RobotGuard.notice(error, robot, recovery: recovery)
+        @noticed[key] = RobotGuard.notice(error, robot, recovery: recovery)
+        @notices << @noticed[key]
+      end
+
+      # [robot name, :tool_loop | :budget, :tokens | :cost | nil]
+      def notice_key(error, robot)
+        kind = RobotGuard.kind(error)
+        [robot.respond_to?(:name) ? robot.name : nil, kind, kind == :budget ? RobotGuard.dimension(error) : nil]
       end
     end
   end

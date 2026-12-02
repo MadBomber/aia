@@ -30,8 +30,9 @@ module AIA
     # @param config [AIA::Config] the live configuration
     # @param client [RobotLab::Robot, RobotLab::Network, nil] the client as built
     # @param factory [#rebuild, #llm_params] builds and parameterizes clients
-    # @param notify [#call] shows a one-line note to the user
-    def initialize(config, client, factory: RobotFactory, notify: ->(line) { $stdout.puts(line) })
+    # @param notify [#call] shows a one-line note to the user; stderr by
+    #   default, so it never lands in piped output
+    def initialize(config, client, factory: RobotFactory, notify: ->(line) { $stderr.puts(line) })
       @config  = config
       @factory = factory
       @notify  = notify

@@ -119,12 +119,16 @@ module AIA
     end
 
     # Words that, as a robot: value, mean "not set": /config robot.KEY none
-    # removes a limit. YAML reads off/no/false as false, which also counts.
+    # removes a limit. YAML reads off/no/false as false, which also counts,
+    # and so does an empty string (AIA_ROBOT__TOKEN_BUDGET=).
     UNSET_WORDS = %w[none off no false nil null ~].freeze
 
     # @param value [Object] a value as typed or read from YAML
     def unset_word?(value)
-      value == false || UNSET_WORDS.include?(value.to_s.strip.downcase)
+      return value == false unless value.is_a?(String) || value.is_a?(Symbol)
+
+      word = value.to_s.strip.downcase
+      word.empty? || UNSET_WORDS.include?(word)
     end
 
     # The note shown when robot: keys change mid-session. robot_lab offers
