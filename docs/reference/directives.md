@@ -335,7 +335,7 @@ Dropped 'critic' from the crew.
 
 Removes learning `N` (as numbered by [`/learnings`](#learnings)) from every robot that holds it and, when learnings are saved, from the learnings file. `/forget all` removes every learning.
 
-robot_lab cannot take a learning out of a running robot, so when a robot holds it AIA rebuilds the crew without it, as [`/model`](#model) does. Each robot's conversation and the recruits are carried over unchanged, and no model is asked anything; token counts and budgets start again.
+robot_lab cannot take a learning out of a running robot, so when a robot holds it AIA rebuilds the crew without it, as [`/model`](#model) does. Each robot's conversation and the recruits are carried over, with the old learnings taken off the front of each message, and no model is asked anything; token counts and budgets start again.
 
 ```text
 /forget 2

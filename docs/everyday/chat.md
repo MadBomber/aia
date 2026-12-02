@@ -256,7 +256,7 @@ To bring a skill in partway through a conversation, use `/skill NAME`. See [Role
 
 ## Learnings: things the robots should keep in mind
 
-A learning is a short note you teach a robot during a chat, such as "the staging database is read-only" or "answer in metric units". robot_lab adds every learning the robot holds to the front of **every** message it is sent, under a `LEARNINGS FROM PREVIOUS RUNS:` heading.
+A learning is a short note you teach a robot during a chat, such as "the staging database is read-only" or "answer in metric units". robot_lab adds every learning the robot holds to the front of **every** message it is sent, under a `LEARNINGS FROM PREVIOUS RUNS:` heading. The heading and list are stored with each message, but AIA leaves them out wherever it shows or summarizes the conversation (`/review`, `/search`, `/compact`).
 
 ```text
 /learn The staging database is read-only; ask before suggesting migrations.
@@ -286,7 +286,7 @@ learnings:
   scope: project     # global | project | role
 ```
 
-AIA then saves each new learning and loads the saved ones into every robot that takes part in the conversation (the chief, the models of a multi-model chat, and recruits) when it starts, with a line such as `Loaded 3 learnings (scope: global)` (on stderr, and only when there are any). The throwaway robots of the special modes (`/verify`, `/decompose`, `/orchestrate`, `/spawn` and the like) don't get them. A one-shot run (`aia my_prompt`) with saving turned on uses the saved learnings but never adds to them.
+AIA then saves each new learning and loads the saved ones into every robot that takes part in the conversation (the chief, the models of a multi-model chat, recruits and `/spawn` specialists) when it starts, with a line such as `Loaded 3 learnings (scope: global)` (on stderr, and only when there are any). The throwaway robots of the other special modes (`/verify`, `/decompose`, `/orchestrate` and the like) and the summarizer `/compact` uses don't get them. A one-shot run (`aia my_prompt`) with saving turned on uses the saved learnings but never adds to them.
 
 The `scope` decides which file is used:
 
@@ -306,7 +306,7 @@ The files live in `~/.config/aia/learnings/` (change it with `learnings.dir`). E
   ask before suggesting migrations.
 ```
 
-When the list is full, the oldest learning is dropped and `/learn` tells you which. `/forget` cannot take a learning out of a robot that is already running (robot_lab has no way to do that), so it rebuilds the crew without it, as `/model` does, carrying every robot's conversation and the recruits over unchanged and without asking any model; token counts and budgets start again. `learnings.*` settings changed with `/config` apply from the next session.
+When the list is full, the oldest learning is dropped and `/learn` tells you which. `/forget` cannot take a learning out of a robot that is already running (robot_lab has no way to do that), so it rebuilds the crew without it, as `/model` does, carrying every robot's conversation (without the old learnings in front of each message) and the recruits over, without asking any model; token counts and budgets start again. `learnings.*` settings changed with `/config` apply from the next session.
 
 ## Talking to more than one model
 
