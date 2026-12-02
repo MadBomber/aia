@@ -185,13 +185,13 @@ aia --chat --auto-compact --max-tool-rounds 25 --cost-budget 1.00
 ```
 
 - **`--auto-compact`** compresses older turns before a turn once the conversation fills 80% (`robot.compact_threshold`) of the context window. For a local model, set `robot.context_window` to the window it was loaded with.
-- **`--max-tool-rounds N`** stops a turn after N tool calls. AIA tells you, drops the robot's unfinished tool round (tool calls without a result would make the next request fail) and carries on with the rest of the conversation intact:
+- **`--max-tool-rounds N`** stops a turn after N tool calls. AIA tells you and removes the stopped turn (your last message and the unfinished tool calls, which would make the next request fail) from that robot's conversation, keeping everything before it. Ask again if you still need the answer:
 
   ```text
-  Tobor: Tool-call limit reached (Circuit breaker triggered: 26 tool calls exceeded max_tool_rounds (25)). Tobor's unfinished tool calls were dropped from its conversation; the rest of the conversation is kept.
+  Tobor: Tool-call limit reached (Circuit breaker triggered: 26 tool calls exceeded max_tool_rounds (25)). The stopped turn (the last message Tobor was given and its unfinished tool calls) was removed from its conversation; the rest is kept. Ask again if you still need an answer.
   ```
 
-- **`--token-budget N`** and **`--cost-budget DOLLARS`** cap what each robot may use. The answer that crosses a budget is still shown and counted (except inside a multi-model turn or a special mode, where robot_lab replaces it with its error). Then AIA shows what was used and the session stays open; that robot refuses further requests:
+- **`--token-budget N`** and **`--cost-budget DOLLARS`** cap what each robot may use. The answer that crosses a budget is still shown and counted, except inside a multi-model chat turn or a special mode, where robot_lab replaces it with its error. Then AIA shows what was used and the session stays open; that robot refuses further requests:
 
   ```text
   Tobor: Cost budget reached: $1.0213 spent of $1.0000. Raise robot.cost_budget with /config, then /model to rebuild the crew.

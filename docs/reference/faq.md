@@ -209,7 +209,7 @@ Some local models write their reasoning inside `<think>` tags. aia hides it by d
 
 ### `Tool-call limit reached` / `Token budget reached` / `Cost budget reached`
 
-A [robot guard](config-keys.md#robot) stopped a robot: `robot.max_tool_rounds`, `robot.token_budget` or `robot.cost_budget`. In chat the session stays open. After a tool-call limit, the robot's unfinished tool round is dropped and the rest of its conversation kept. After a budget, the answer that crossed it is still shown, and the robot refuses further requests until you raise the limit (`/config robot.token_budget 500000`, or `none` to remove it) and rebuild the crew with `/model`, which keeps the conversation. In a one-shot run aia exits with status 1.
+A [robot guard](config-keys.md#robot) stopped a robot: `robot.max_tool_rounds`, `robot.token_budget` or `robot.cost_budget`. In chat the session stays open. After a tool-call limit, the stopped turn (the robot's last message and its unfinished tool calls) is removed and the rest of its conversation kept; ask again if you still need the answer. After a budget, the answer that crossed it is still shown, and the robot refuses further requests until you raise the limit (`/config robot.token_budget 500000`, or `none` to remove it) and rebuild the crew with `/model`, which keeps the conversation. In a one-shot run aia exits with status 1.
 
 ### `robot.compact_threshold must be a number greater than 0 and at most 1, got 1.5`
 

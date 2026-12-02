@@ -481,7 +481,7 @@ For a local model, also set `robot.context_window` to the window the model was l
 
 ### `--max-tool-rounds N`
 
-Stop a robot's turn after `N` tool calls. In chat, aia says so, drops that robot's unfinished tool round (the calls without a result, which would make the next request fail) while keeping the rest of its conversation, and keeps the session open.
+Stop a robot's turn after `N` tool calls. In chat, aia says so, removes the stopped turn (the message that started it and the tool calls without a result, which would make the next request fail) from that robot's conversation while keeping every earlier turn, and keeps the session open. Ask again if you still need the answer.
 
 | Default | Config key | Env |
 |---|---|---|
@@ -507,7 +507,7 @@ US dollars each robot may spend, from the model's pricing data.
 aia --token-budget 200000 --cost-budget 0.50 summarize_logs app.log
 ```
 
-When a budget runs out in chat, aia prints the amount used against the limit and keeps the session open. In a one-shot run it shows and saves the answer of the call that crossed the budget, then exits with status 1:
+When a budget runs out in chat, aia prints the amount used against the limit and keeps the session open. In a one-shot run it shows and saves the answer of the call that crossed the budget (labelled with the robot and model when the step runs several models; the other models' answers for that step are not shown), then exits with status 1:
 
 ```
 LLM error in prompt 'summarize_logs': Tobor: Token budget reached: 201,344 tokens used of 200,000
