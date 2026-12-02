@@ -15,8 +15,8 @@
 # request, #call raises Stopped, naming the limit and the robot: setting
 # that controls it. Either way the GuardMonitor notice, whose advice (/model
 # to rebuild the crew) is for crew robots, is withdrawn: /compact reports
-# the stop itself. Each completed request is recorded in the session
-# tracker, so /cost includes what compaction spent.
+# the stop itself. TurnRecorder counts each completed request in /cost; it
+# is not a chat turn, so the turn counter is left alone.
 
 module AIA
   class CompactionSummarizer
@@ -44,25 +44,21 @@ module AIA
     # be built (no model configured, or the build failed).
     #
     # @param config [AIA::Config, nil]
-    # @param tracker [AIA::SessionTracker, nil] records what each request cost
     # @return [CompactionSummarizer, nil]
-    def self.build(config = AIA.config, tracker: AIA.session_tracker)
+    def self.build(config = AIA.config)
       spec = config.respond_to?(:models) ? Array(config.models).first : nil
       return nil unless spec
 
       new(RobotFactory.build_robot(spec, name: NAME, system_prompt: nil,
-                                         config: RobotFactory.build_run_config(config, spec)),
-          tracker: tracker)
+                                         config: RobotFactory.build_run_config(config, spec)))
     rescue StandardError => e
       LoggerManager.aia_logger.warn("/compact summarizer unavailable: #{e.class}: #{e.message}")
       nil
     end
 
     # @param robot [RobotLab::Robot] a robot reserved for summarizing
-    # @param tracker [AIA::SessionTracker, nil]
-    def initialize(robot, tracker: nil)
+    def initialize(robot)
       @robot   = robot
-      @tracker = tracker
       @overrun = nil
     end
 
@@ -75,7 +71,6 @@ module AIA
     def call(prompt)
       @robot.clear_messages(keep_system: false)
       result = run(prompt)
-      record(prompt, result)
       text = (result.respond_to?(:reply) ? result.reply : result).to_s.strip
       raise EmptyReply, 'the summarizer returned an empty reply' if text.empty?
 
@@ -104,10 +99,6 @@ module AIA
       GuardMonitor.withdraw(error)
       @overrun = RobotGuard.describe(error, robot)
       answer
-    end
-
-    def record(prompt, result)
-      @tracker&.record_turn(model: @robot.model || 'unknown', input: prompt, result: result)
     end
 
     # The Stopped error for guard error +error+, withdrawing the GuardMonitor

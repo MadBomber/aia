@@ -93,7 +93,7 @@ class LearningsAndContextTest < Minitest::Test
 
   def test_the_compaction_summarizer_gets_no_learnings
     start
-    summarizer = AIA::CompactionSummarizer.build(@config, tracker: nil)
+    summarizer = AIA::CompactionSummarizer.build(@config)
     robot = summarizer.instance_variable_get(:@robot)
 
     assert_empty robot.learnings
@@ -103,7 +103,7 @@ class LearningsAndContextTest < Minitest::Test
   def test_learn_at_crew_does_not_reach_the_summarizer
     start
     AIA::LearningDirectives.new.learn(%w[@crew Prefer short answers.])
-    robot = AIA::CompactionSummarizer.build(@config, tracker: nil).instance_variable_get(:@robot)
+    robot = AIA::CompactionSummarizer.build(@config).instance_variable_get(:@robot)
 
     assert_empty robot.learnings
   end

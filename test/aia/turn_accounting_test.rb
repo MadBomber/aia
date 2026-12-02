@@ -157,12 +157,13 @@ class TurnAccountingTest < Minitest::Test
     assert_equal 1, @tracker.turns.size
   end
 
-  def test_a_compact_summary_is_counted_once_and_stays_a_turn
-    summarizer = AIA::CompactionSummarizer.new(robot('aia-summarizer', 'gpt-4o-mini', 1000, 500, 'Summary.'),
-                                               tracker: @tracker)
+  # /compact's summary requests cost money but are not chat turns: they are
+  # counted once and leave the turn counter alone.
+  def test_a_compact_summary_is_counted_once_and_is_not_a_turn
+    summarizer = AIA::CompactionSummarizer.new(robot(AIA::CompactionSummarizer::NAME, 'gpt-4o-mini', 1000, 500, 'Summary.'))
     summarizer.call('Summarize this.')
 
-    assert_equal 1, @tracker.turn_count
+    assert_equal 0, @tracker.turn_count
     assert_equal 1500, @tracker.total_tokens
     assert_equal 1, @tracker.turns.size
   end

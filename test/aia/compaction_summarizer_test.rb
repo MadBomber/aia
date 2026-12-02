@@ -92,16 +92,22 @@ class CompactionSummarizerTest < Minitest::Test
     assert_empty AIA::GuardMonitor.drain
   end
 
-  def test_completed_requests_are_recorded_for_cost
-    tracker    = AIA::SessionTracker.new
-    summarizer = AIA::CompactionSummarizer.build(@config, tracker: tracker)
+  # TurnRecorder counts each request for /cost; it is not a chat turn.
+  def test_completed_requests_are_recorded_for_cost_but_are_not_turns
+    tracker = AIA::SessionTracker.new
+    AIA::TurnRecorder.install!
+    AIA::TurnRecorder.tracker = tracker
+    summarizer = AIA::CompactionSummarizer.build(@config)
     answering(summarizer.instance_variable_get(:@robot), 'the gist')
 
     summarizer.call('first')
 
+    assert_equal 0, tracker.turn_count
     assert_equal 1, tracker.turns.size
     assert_equal 'gpt-4o-mini', tracker.turns.first[:model]
     assert_equal 15, tracker.turns.first[:tokens]
+  ensure
+    AIA::TurnRecorder.tracker = nil
   end
 
   def test_overrun_is_nil_until_a_budget_is_crossed
