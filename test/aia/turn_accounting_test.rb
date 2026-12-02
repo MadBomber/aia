@@ -5,11 +5,16 @@
 # What the session tracker shows for a plain chief turn and for a
 # multi-model turn: the turn counter, the token and cost totals, and the
 # /cost CSV. Real RobotLab robots run, with their LLM call (#ask) replaced,
-# so no request is made. These numbers pin the behaviour turn recording had
-# before it moved onto a robot_lab hook.
+# so no request is made. The first tests pinned these numbers before turn
+# recording moved onto a robot_lab hook (TurnRecorder) and still hold with
+# it installed; the rest cover the runs only the hook sees.
+#
+# The hooks are installed on a registry of this test's own (RobotLab.hooks
+# is stubbed), so they never leak into other tests.
 
 require_relative '../test_helper'
 require_relative '../../lib/aia'
+require_relative '../../lib/aia/debate_handler'
 require 'ostruct'
 
 class TurnAccountingTest < Minitest::Test
@@ -21,6 +26,9 @@ class TurnAccountingTest < Minitest::Test
   def setup
     @hooks = RobotLab::HookRegistry.new
     RobotLab.stubs(:hooks).returns(@hooks)
+    AIA::GuardMonitor.install!
+    AIA::TurnRecorder.install!
+    AIA::GuardMonitor.drain
     @tracker = AIA::SessionTracker.new
     AIA.stubs(:session_tracker).returns(@tracker)
     @config = OpenStruct.new(models: [OpenStruct.new(name: 'gpt-4o-mini')],
@@ -30,9 +38,14 @@ class TurnAccountingTest < Minitest::Test
     TTY::Spinner.stubs(:new).returns(stub_everything('spinner'))
   end
 
+  def teardown
+    AIA::GuardMonitor.drain
+    super
+  end
+
   # A real robot whose LLM call answers +reply+ with the given token counts.
-  def robot(name, model, input, output, reply)
-    RobotLab.build(name: name, model: model, system_prompt: 'Be brief.').tap do |bot|
+  def robot(name, model, input, output, reply, **guards)
+    RobotLab.build(name: name, model: model, system_prompt: 'Be brief.', **guards).tap do |bot|
       bot.define_singleton_method(:ask) do |prompt = nil, *, **|
         chat.add_message(role: :user, content: prompt.to_s)
         RubyLLM::Message.new(role: :assistant, content: reply, input_tokens: input, output_tokens: output,
@@ -99,5 +112,80 @@ class TurnAccountingTest < Minitest::Test
     assert_equal 2, @tracker.turn_count
     assert_equal 7500, @tracker.total_tokens
     assert_equal 3, @tracker.turns.size
+  end
+  # --- runs only the hook sees ------------------------------------------------
+
+  # A recruit the chief asks through a tool, a probe, a /model replay: no
+  # call site records them. They cost, but are not turns.
+  def test_a_run_no_call_site_records_is_counted_but_is_not_a_turn
+    robot('Scout', 'gpt-4o-mini', 1000, 500, 'Found it.').run('look')
+
+    assert_equal 0, @tracker.turn_count
+    assert_equal 1500, @tracker.total_tokens
+    assert_equal ['model,input_tokens,output_tokens,total_tokens,cost',
+                  'gpt-4o-mini,1000,500,1500,$0.00045',
+                  'TOTAL,1000,500,1500,$0.00045'], cost_rows
+    assert_equal 'Scout', @tracker.turns.first[:robot]
+  end
+
+  def test_a_chief_turn_with_a_recruit_counts_both_runs_and_one_turn
+    recruit = robot('Scout', 'gpt-4o', 2000, 400, 'Found it.')
+    chief = robot('Tobor', 'gpt-4o-mini', 1000, 500, 'Ruby is a programming language.')
+    chief.define_singleton_method(:ask) do |prompt = nil, *, **|
+      recruit.run('help') # as a recruit tool would, mid-turn
+      chat.add_message(role: :user, content: prompt.to_s)
+      RubyLLM::Message.new(role: :assistant, content: 'Done.', input_tokens: 1000, output_tokens: 500,
+                           model: 'gpt-4o-mini').tap { chat.add_message(it) }
+    end
+    result, _streamed, elapsed = AIA::StreamingRunner.new.run(chief, 'Go')
+    present(result, 'Go', elapsed)
+
+    assert_equal 1, @tracker.turn_count
+    assert_equal 3900, @tracker.total_tokens
+    assert_equal(%w[gpt-4o gpt-4o-mini], @tracker.turns.map { it[:model] })
+  end
+
+  # The answer of the call that crossed the budget is recorded by on_error
+  # and again by the chat turn that presents it: counted once.
+  def test_an_answer_that_crossed_the_budget_is_counted_once
+    chief = robot('Tobor', 'gpt-4o-mini', 20, 5, 'The answer.', token_budget: 10)
+    result, _streamed, elapsed = AIA::StreamingRunner.new.run(chief, 'Go')
+    present(result, 'Go', elapsed)
+
+    assert_equal 1, @tracker.turn_count
+    assert_equal 25, @tracker.total_tokens
+    assert_equal 1, @tracker.turns.size
+  end
+
+  def test_a_compact_summary_is_counted_once_and_stays_a_turn
+    summarizer = AIA::CompactionSummarizer.new(robot('aia-summarizer', 'gpt-4o-mini', 1000, 500, 'Summary.'),
+                                               tracker: @tracker)
+    summarizer.call('Summarize this.')
+
+    assert_equal 1, @tracker.turn_count
+    assert_equal 1500, @tracker.total_tokens
+    assert_equal 1, @tracker.turns.size
+  end
+
+  # Before, a debate was one turn with no tokens: its robots' runs were
+  # never recorded.
+  def test_a_debate_counts_every_robots_runs_as_one_turn
+    ace = robot('Ace', 'gpt-4o-mini', 100, 50, 'Postgres, for its transactions and mature tooling.')
+    bo  = robot('Bo', 'gpt-4o-mini', 100, 50, 'Postgres, for its transactions and mature tooling.')
+    crew = RobotLab.create_network(name: 'aia-crew') do
+      task :ace, ace, depends_on: :none
+      task :bo, bo, depends_on: :none
+    end
+    AIA::DebateHandler.new(robot: crew, ui_presenter: @ui, tracker: @tracker)
+                      .handle(AIA::HandlerContext.new(prompt: 'Which database?'))
+
+    assert_equal 1, @tracker.turn_count
+    assert_equal 4 * 150, @tracker.total_tokens # two rounds, two robots
+  end
+
+  def test_a_run_that_reports_no_tokens_is_not_listed
+    robot('Quiet', 'gpt-4o-mini', 0, 0, 'ok').run('hello')
+
+    assert_empty @tracker.turns
   end
 end

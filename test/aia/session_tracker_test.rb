@@ -459,6 +459,108 @@ class SessionTrackerTest < Minitest::Test
     assert_nil @tracker.turns[0][:similarity]
   end
 
+  # =========================================================================
+  # record_run — runs the TurnRecorder hook reports
+  # =========================================================================
+
+  def test_record_run_counts_usage_but_not_a_turn
+    @tracker.record_run(model: 'gpt-4o-mini', robot: 'Scout', elapsed: 1.5,
+                        result: robot_result(input_tokens: 100, output_tokens: 50))
+
+    assert_equal 0, @tracker.turn_count
+    assert_equal 150, @tracker.total_tokens
+    assert_equal ['gpt-4o-mini', 'Scout', 1.5, 0], @tracker.turns.first.values_at(:model, :robot, :elapsed, :input_length)
+  end
+
+  def test_record_run_prefers_the_model_the_response_names
+    @tracker.record_run(model: 'alias', result: robot_result(input_tokens: 1, output_tokens: 1, model_id: 'gpt-4o'))
+
+    assert_equal 'gpt-4o', @tracker.turns.first[:model]
+  end
+
+  def test_record_run_ignores_a_run_already_recorded
+    result = robot_result(input_tokens: 100, output_tokens: 50)
+    2.times { @tracker.record_run(model: 'gpt-4o-mini', result: result) }
+
+    assert_equal 1, @tracker.turns.size
+  end
+
+  def test_record_run_skips_a_run_without_tokens
+    @tracker.record_run(model: 'gpt-4o-mini', result: robot_result(input_tokens: 0, output_tokens: 0))
+
+    assert_empty @tracker.turns
+  end
+
+  def test_record_turn_takes_over_a_recorded_run
+    result = robot_result(input_tokens: 100, output_tokens: 50)
+    @tracker.record_run(model: 'gpt-4o-mini', result: result)
+
+    @tracker.record_turn(model: 'chief-model', input: 'hello', result: result)
+
+    assert_equal 1, @tracker.turn_count
+    assert_equal 150, @tracker.total_tokens
+    assert_equal(['chief-model'], @tracker.turns.map { it[:model] })
+  end
+
+  # An answer recovered after a budget stop is a new result around the same
+  # raw message as the one the hook recorded.
+  def test_record_turn_recognizes_a_run_by_its_raw_message
+    first = robot_result(input_tokens: 100, output_tokens: 50)
+    again = RobotLab::RobotResult.new(robot_name: 'Spark', output: [], raw: first.raw,
+                                      input_tokens: 100, output_tokens: 50)
+    @tracker.record_run(model: 'gpt-4o-mini', result: first)
+
+    @tracker.record_turn(model: 'gpt-4o-mini', input: 'hello', result: again)
+
+    assert_equal 150, @tracker.total_tokens
+  end
+
+  def test_a_run_reported_after_its_turn_is_not_counted_again
+    result = robot_result(input_tokens: 100, output_tokens: 50)
+    @tracker.record_turn(model: 'gpt-4o-mini', input: 'hello', result: result)
+
+    @tracker.record_run(model: 'gpt-4o-mini', result: result)
+
+    assert_equal 1, @tracker.turns.size
+  end
+
+  def test_record_turn_takes_over_each_robot_of_a_network_turn
+    a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'gpt-4o', robot_name: 'Lyric', reply: 'A')
+    b = robot_result(input_tokens: 200, output_tokens: 80, model_id: 'gpt-4o-mini', robot_name: 'Spark', reply: 'B')
+    other = robot_result(input_tokens: 7, output_tokens: 3)
+    [b, other, a].each { @tracker.record_run(model: 'x', result: it) }
+
+    @tracker.record_turn(model: 'ignored', input: 'hi',
+                         result: SimpleFlow::Result.new(:ok, context: { run_params: {}, lyric: a, spark: b }))
+
+    assert_equal([10, 150, 280], @tracker.turns.map { it[:tokens] })
+    assert_equal 440, @tracker.total_tokens
+  end
+
+  def test_usage_key_is_the_raw_message_or_the_result
+    result = robot_result(input_tokens: 1, output_tokens: 1)
+
+    assert_same result.raw, AIA::SessionTracker.usage_key(result)
+    assert_equal 'text', AIA::SessionTracker.usage_key('text')
+  end
+
+  def test_reset_forgets_recorded_runs
+    result = robot_result(input_tokens: 100, output_tokens: 50)
+    @tracker.record_run(model: 'gpt-4o-mini', result: result)
+    @tracker.reset!
+
+    @tracker.record_run(model: 'gpt-4o-mini', result: result)
+
+    assert_equal 1, @tracker.turns.size
+  end
+
+  def test_runs_recorded_from_many_threads_are_all_counted
+    results = Array.new(20) { robot_result(input_tokens: 1, output_tokens: 1) }
+    results.map { |r| Thread.new { @tracker.record_run(model: 'gpt-4o-mini', result: r) } }.each(&:join)
+
+    assert_equal 40, @tracker.total_tokens
+  end
+
   private
 
   def build_mock_result(input_tokens: 0, output_tokens: 0)

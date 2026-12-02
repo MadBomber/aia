@@ -58,6 +58,8 @@ module AIA
       GuardMonitor.install!
       # Say when robot.auto_compact compacted a conversation.
       CompactionNotice.install!
+      # Count what every robot run used (/cost).
+      TurnRecorder.install!
 
       # Saved learnings (learnings.enabled) for the robots built below;
       # a one-shot run reads them but never writes.
