@@ -87,14 +87,21 @@ module AIA
         follow_up_prompt = @ui_presenter.ask_question
         break if should_exit_chat?(follow_up_prompt)
 
-        log_user_input(follow_up_prompt)
-
-        processed_prompt = resolve_input(follow_up_prompt)
-        next if processed_prompt.nil?
-
-        sync_robot_settings
-        run_turn(processed_prompt)
+        process_input(follow_up_prompt)
       end
+    end
+
+    # One line of input: a directive is run, a prompt goes to the robot.
+    # Settings a directive changed (/config robot.*, /temperature ...) are
+    # applied straight away, and any robot guard that stopped a robot while
+    # a directive ran (e.g. /model summarizing the conversation) is reported
+    # now rather than after the next turn.
+    def process_input(input)
+      log_user_input(input)
+      processed_prompt = resolve_input(input)
+      sync_robot_settings
+      report_guard_notices
+      run_turn(processed_prompt) if processed_prompt
     end
 
     # Route one prompt (special mode, @mention, or a plain turn), then report

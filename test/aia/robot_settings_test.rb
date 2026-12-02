@@ -23,7 +23,21 @@ class RobotSettingsTest < Minitest::Test
   # --- values ---------------------------------------------------------------
 
   def test_values_drops_unset_keys
-    assert_equal({ auto_compact: 'none', compact_threshold: 0.80 }, AIA::RobotSettings.values(config))
+    assert_equal({ compact_threshold: 0.80 }, AIA::RobotSettings.values(config))
+  end
+
+  def test_values_treats_unset_words_as_unset
+    cfg = config(auto_compact: false, token_budget: 'none', cost_budget: 'off', max_tool_rounds: '~', context_window: 8192)
+
+    assert_equal({ compact_threshold: 0.80, context_window: 8192 }, AIA::RobotSettings.values(cfg))
+  end
+
+  def test_unset_word
+    %w[none off no false nil null ~ NONE].each { assert AIA::RobotSettings.unset_word?(it), it }
+    assert AIA::RobotSettings.unset_word?(false)
+    refute AIA::RobotSettings.unset_word?(0)
+    refute AIA::RobotSettings.unset_word?('context_window')
+    refute AIA::RobotSettings.unset_word?(nil)
   end
 
   def test_values_is_empty_without_a_robot_section
@@ -143,6 +157,8 @@ class RobotSettingsTest < Minitest::Test
   def test_compact_mode
     assert_equal :none, AIA::RobotSettings.compact_mode(nil)
     assert_equal :none, AIA::RobotSettings.compact_mode('none')
+    assert_equal :none, AIA::RobotSettings.compact_mode(false)
+    assert_equal :none, AIA::RobotSettings.compact_mode('off')
     assert_equal :context_window, AIA::RobotSettings.compact_mode(:context_window)
     assert_nil AIA::RobotSettings.compact_mode('sometimes')
   end
@@ -152,5 +168,11 @@ class RobotSettingsTest < Minitest::Test
 
     assert_match(/robot\.token_budget applies to robots built from now on/, note)
     refute_includes note, "\n"
+  end
+
+  def test_rebuild_note_names_several_keys
+    note = AIA::RobotSettings.rebuild_note(:token_budget, :cost_budget)
+
+    assert_match(/\ANote: robot\.token_budget, robot\.cost_budget apply to robots built from now on/, note)
   end
 end

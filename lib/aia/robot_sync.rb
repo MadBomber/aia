@@ -18,7 +18,10 @@
 #                                  rebuilt right away, since nothing is lost:
 #                                  that is how a prompt's front matter, or a
 #                                  /config before the first turn, reaches the
-#                                  chief.
+#                                  chief. Otherwise RobotSync says which keys
+#                                  changed and that they apply to robots built
+#                                  from now on. Either way the new values are
+#                                  checked first (RobotSettings.validate!).
 #
 # A client replaced elsewhere (e.g. by /model) becomes the new baseline.
 
@@ -27,9 +30,11 @@ module AIA
     # @param config [AIA::Config] the live configuration
     # @param client [RobotLab::Robot, RobotLab::Network, nil] the client as built
     # @param factory [#rebuild, #llm_params] builds and parameterizes clients
-    def initialize(config, client, factory: RobotFactory)
+    # @param notify [#call] shows a one-line note to the user
+    def initialize(config, client, factory: RobotFactory, notify: ->(line) { $stdout.puts(line) })
       @config  = config
       @factory = factory
+      @notify  = notify
       record(client)
     end
 
@@ -38,15 +43,22 @@ module AIA
     def call(client)
       return record(client) unless client.equal?(@client)
       return rebuild if model_signature != @models
-      return rebuild(:clean) if guards_changed? && fresh?(client)
+      return apply_guards(client) if guards_changed?
 
-      @guards = RobotSettings.values(@config)
-      @factory.llm_params(@config) == @params ? client : retune(client)
+      retune_if_changed(client)
     end
 
     # True when the robot: settings differ from those the client was built with.
     def guards_changed?
       RobotSettings.values(@config) != @guards
+    end
+
+    # The robot: keys whose value differs from the client's baseline.
+    #
+    # @return [Array<Symbol>]
+    def changed_guard_keys
+      current = RobotSettings.values(@config)
+      (current.keys | @guards.keys).reject { current[it] == @guards[it] }
     end
 
     # True when rebuilding +client+ loses nothing: it has no conversation yet
@@ -75,10 +87,27 @@ module AIA
 
     private
 
+    # Check the changed robot: settings, then rebuild a fresh client or say
+    # that the change reaches robots built from now on.
+    #
+    # @raise [AIA::ConfigurationError] for an invalid value
+    def apply_guards(client)
+      RobotSettings.validate!(RobotSettings.values(@config))
+      return rebuild(:clean) if fresh?(client)
+
+      @notify.call(RobotSettings.rebuild_note(*changed_guard_keys))
+      @guards = RobotSettings.values(@config)
+      retune_if_changed(client)
+    end
+
     def rebuild(history_mode = HistoryTransfer.mode_for(@config))
       client = @factory.rebuild(@config, history_mode: history_mode)
       AIA.client = client
       record(client)
+    end
+
+    def retune_if_changed(client)
+      @factory.llm_params(@config) == @params ? client : retune(client)
     end
 
     def retune(client)

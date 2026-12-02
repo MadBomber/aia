@@ -95,7 +95,6 @@ module AIA
 
       if write_config_value(config_item, new_value)
         AIA::LoggerManager.reconfigure_levels!
-        note_robot_setting(config_item)
       else
         $stderr.puts "Warning: Unknown config option '#{config_item}'"
         AIA::LoggerManager.aia_logger.warn("Unknown config option '#{config_item}'")
@@ -104,6 +103,9 @@ module AIA
 
     # A boolean key takes yes/no words; any other key the type of its default.
     def coerce_config_value(config_item, raw)
+      robot_key = robot_setting_path(config_item)&.last
+      return robot_unset_value(robot_key) if robot_key && RobotSettings.unset_word?(raw)
+
       # Resolve the leaf key name regardless of dot-notation (flags.debug → debug)
       leaf_key = config_item.to_s.split('.').last
       return %w[true t yes y on 1 yea yeah yep yup].include?(raw.downcase) if AIA.respond_to?("#{leaf_key}?")
@@ -123,10 +125,10 @@ module AIA
       path && RobotSettings.problem(path.last, value)
     end
 
-    # robot_lab cannot change a running robot's guards: say when they apply.
-    def note_robot_setting(config_item)
-      path = robot_setting_path(config_item)
-      puts RobotSettings.rebuild_note(path.last) if path
+    # The value that removes a robot: setting (/config robot.KEY none):
+    # auto_compact goes back to none, any other key to unset.
+    def robot_unset_value(key)
+      key == :auto_compact ? 'none' : nil
     end
 
     # One CSV row for a single recorded turn.

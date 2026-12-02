@@ -21,24 +21,27 @@ module AIA
     COMPACT_MODES     = %i[none context_window].freeze
     DEFAULT_THRESHOLD = 0.80
 
-    POSITIVE_INTEGER = ->(value) { value.is_a?(Integer) && value.positive? }
-    POSITIVE_NUMBER  = ->(value) { value.is_a?(Numeric) && value.positive? }
-    FRACTION         = ->(value) { value.is_a?(Numeric) && value.positive? && value <= 1 }
-
     # key => [check, what the value must be]
-    RULES = {
-      compact_threshold:   [FRACTION,         'a number greater than 0 and at most 1'],
-      context_window:      [POSITIVE_INTEGER, 'a positive whole number of tokens'],
-      max_tool_rounds:     [POSITIVE_INTEGER, 'a positive whole number'],
-      doom_loop_threshold: [POSITIVE_INTEGER, 'a positive whole number'],
-      token_budget:        [POSITIVE_INTEGER, 'a positive whole number of tokens'],
-      cost_budget:         [POSITIVE_NUMBER,  'a positive amount in US dollars']
-    }.freeze
+    RULES = lambda {
+      positive_integer = ->(value) { value.is_a?(Integer) && value.positive? }
+      positive_number  = ->(value) { value.is_a?(Numeric) && value.positive? }
+      fraction         = ->(value) { positive_number.call(value) && value <= 1 }
+      {
+        compact_threshold:   [fraction,         'a number greater than 0 and at most 1'],
+        context_window:      [positive_integer, 'a positive whole number of tokens'],
+        max_tool_rounds:     [positive_integer, 'a positive whole number'],
+        doom_loop_threshold: [positive_integer, 'a positive whole number'],
+        token_budget:        [positive_integer, 'a positive whole number of tokens'],
+        cost_budget:         [positive_number,  'a positive amount in US dollars']
+      }.freeze
+    }.call
 
     module_function
 
-    # The robot: values that are set, with symbol keys. A config without a
-    # robot section (or a test double) has none.
+    # The robot: values that are set, with symbol keys. A value that means
+    # "not set" (nil, false, none, off ...; see #unset_word?) is left out, so
+    # auto_compact: off is auto_compact: none and token_budget: none is no
+    # budget. A config without a robot section (or a test double) has none.
     #
     # @param config [AIA::Config, #robot]
     # @return [Hash{Symbol => Object}]
@@ -46,7 +49,7 @@ module AIA
       section = config.respond_to?(:robot) ? config.robot : nil
       return {} unless section.respond_to?(:to_h)
 
-      section.to_h.transform_keys(&:to_sym).slice(*KEYS).compact
+      section.to_h.transform_keys(&:to_sym).slice(*KEYS).reject { |_key, value| value.nil? || unset_word?(value) }
     end
 
     # The RunConfig fields for +config+'s robot: section: only the keys that
@@ -78,10 +81,11 @@ module AIA
     end
 
     # @param value [String, Symbol, nil] an auto_compact setting
-    # @return [Symbol, nil] :none or :context_window; nil when not a known mode
+    # @return [Symbol, nil] :none (also for off/no/false) or :context_window;
+    #   nil when not a known mode
     def compact_mode(value)
       word = value.to_s.strip.downcase
-      return :none if word.empty?
+      return :none if word.empty? || unset_word?(value)
 
       COMPACT_MODES.find { it.to_s == word }
     end
@@ -114,13 +118,24 @@ module AIA
       "robot.auto_compact must be #{COMPACT_MODES.join(' or ')}, got #{value.inspect}"
     end
 
-    # The note shown when a robot: key changes mid-session. robot_lab offers
+    # Words that, as a robot: value, mean "not set": /config robot.KEY none
+    # removes a limit. YAML reads off/no/false as false, which also counts.
+    UNSET_WORDS = %w[none off no false nil null ~].freeze
+
+    # @param value [Object] a value as typed or read from YAML
+    def unset_word?(value)
+      value == false || UNSET_WORDS.include?(value.to_s.strip.downcase)
+    end
+
+    # The note shown when robot: keys change mid-session. robot_lab offers
     # no public way to change these on a running robot.
     #
-    # @param key [String] the key as typed, e.g. "max_tool_rounds"
+    # @param keys [Array<String, Symbol>] the keys that changed, e.g. :max_tool_rounds
     # @return [String]
-    def rebuild_note(key)
-      "Note: robot.#{key} applies to robots built from now on (recruits, /spawn, special modes, /model); " \
+    def rebuild_note(*keys)
+      names = keys.map { "robot.#{it}" }.join(', ')
+      verb  = keys.size == 1 ? 'applies' : 'apply'
+      "Note: #{names} #{verb} to robots built from now on (recruits, /spawn, special modes, /model); " \
         'robots already in the conversation keep their current setting.'
     end
   end

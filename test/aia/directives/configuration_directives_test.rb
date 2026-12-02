@@ -176,14 +176,44 @@ class ConfigurationDirectivesTest < Minitest::Test
 
   # --- robot: guards ---
 
-  def test_config_sets_a_robot_guard_and_says_when_it_applies
+  # The "applies to robots built from now on" note comes from RobotSync,
+  # which the chat loop runs right after the directive (see RobotSyncTest).
+  def test_config_sets_a_robot_guard
     real_config = AIA::Config.new
     AIA.stubs(:config).returns(real_config)
 
     out, = capture_io { @instance.config(['robot.max_tool_rounds', '5']) }
 
     assert_equal 5, real_config.robot.max_tool_rounds
-    assert_includes out, 'robot.max_tool_rounds applies to robots built from now on'
+    refute_includes out, 'applies to robots'
+  end
+
+  def test_config_none_removes_a_robot_limit
+    real_config = AIA::Config.new
+    AIA.stubs(:config).returns(real_config)
+    real_config.robot.token_budget = 5000
+    real_config.robot.cost_budget  = 1.0
+    real_config.robot.max_tool_rounds = 9
+
+    capture_io do
+      @instance.config(['robot.token_budget', 'none'])
+      @instance.config(%w[cost_budget off])
+      @instance.config(['robot.max_tool_rounds', '~'])
+    end
+
+    assert_nil real_config.robot.token_budget
+    assert_nil real_config.robot.cost_budget
+    assert_nil real_config.robot.max_tool_rounds
+  end
+
+  def test_config_off_turns_auto_compact_off
+    real_config = AIA::Config.new
+    AIA.stubs(:config).returns(real_config)
+    real_config.robot.auto_compact = 'context_window'
+
+    capture_io { @instance.config(['robot.auto_compact', 'off']) }
+
+    assert_equal 'none', real_config.robot.auto_compact
   end
 
   def test_config_flat_robot_key_is_typed

@@ -66,13 +66,19 @@ class RobotSectionTest < Minitest::Test
     assert_equal({ max_tool_rounds: 5, token_budget: 1000, cost_budget: 0.25 }, options)
   end
 
-  def test_auto_compact_without_a_mode_means_context_window
+  def test_auto_compact_is_an_on_off_flag
     assert_equal 'context_window', parse('--auto-compact')[:auto_compact]
-    assert_equal 'none', parse('--auto-compact', 'none')[:auto_compact]
+    assert_equal 'none', parse('--no-auto-compact')[:auto_compact]
   end
 
-  def test_auto_compact_rejects_an_unknown_mode
-    assert_raises(OptionParser::InvalidArgument) { parse('--auto-compact', 'sometimes') }
+  # --auto-compact takes no value, so a prompt id after it stays a prompt id.
+  def test_auto_compact_leaves_the_next_argument_alone
+    argv = %w[--auto-compact my_prompt notes.txt]
+    options = {}
+    AIA::CLIParser.send(:create_option_parser, options).parse!(argv)
+
+    assert_equal 'context_window', options[:auto_compact]
+    assert_equal %w[my_prompt notes.txt], argv
   end
 
   def test_cli_options_land_in_the_robot_section
@@ -104,6 +110,15 @@ class RobotSectionTest < Minitest::Test
 
     error = assert_raises(AIA::ConfigurationError) { AIA::ConfigValidator.validate_robot_settings(config) }
     assert_equal 'robot.token_budget must be a positive whole number of tokens, got -1', error.message
+  end
+
+  def test_yaml_off_means_no_compaction
+    config = AIA::Config.new
+    config.robot.auto_compact = YAML.safe_load("auto_compact: off")['auto_compact']
+
+    assert_equal false, config.robot.auto_compact
+    assert_nil AIA::ConfigValidator.validate_robot_settings(config)
+    assert_empty AIA::RobotFactory.infra_params(config)
   end
 
   def test_validator_accepts_defaults

@@ -248,9 +248,8 @@ module AIA
       def setup_robot_options(opts, options)
         opts.separator "\nRobot Guards:"
 
-        opts.on("--auto-compact [MODE]", %w[none context_window],
-                "Compress old turns as the context fills (context_window, the default, or none)") do |mode|
-          options[:auto_compact] = mode || 'context_window'
+        opts.on("--[no-]auto-compact", "Compress older turns as the context window fills (robot.auto_compact)") do |on|
+          options[:auto_compact] = on ? 'context_window' : 'none'
         end
 
         ROBOT_GUARD_OPTIONS.each do |flag, type, help, key|
