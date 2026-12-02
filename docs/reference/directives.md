@@ -396,7 +396,7 @@ Inserts another file after processing it as a prompt. Its shell references, ERB 
 /index [PATH...]
 ```
 
-Reads files into the session's document index, for [`/recall`](#recall). `PATH` can be a file or a glob (`docs/**/*.md`), relative to the current directory. Each file is cut into passages of at most 1,500 characters at blank lines; indexing a file again replaces its passages. Directories, missing files, files over 1 MB, empty or binary files and text that is not UTF-8 are skipped and named, and one `/index` takes at most 200 files. Without a path it lists the indexed files. The index is kept in memory: it survives `/model` and `/clear`, but not the end of AIA, and is not saved with `--session`. See [Optional extension gems](../extending/extension-gems.md#document-index-robot_lab-document_store).
+Reads files into the session's document index, for [`/recall`](#recall). `PATH` can be a file or a glob (`docs/**/*.md`), relative to the current directory. Each file is cut into passages of at most 1,500 characters at blank lines; indexing a file again replaces its passages. Directories, missing files, files over 1 MB, empty or binary files and text that is not UTF-8 are skipped and named, and one `/index` takes at most 200 files. Without a path it lists the indexed files. The index is kept in memory: it survives `/model` and `/clear`, but not the end of AIA, and is not saved with `--session`; resuming a saved session names the files it had indexed, so you can index them again. See [Optional extension gems](../extending/extension-gems.md#document-index-robot_lab-document_store).
 
 ```text
 /index docs/**/*.md

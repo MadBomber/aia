@@ -76,7 +76,7 @@ The gem embeds passages with [fastembed](https://github.com/ankane/fastembed-rub
 
 Limits:
 
-- The gem keeps the index in memory. It lasts as long as the AIA process: it survives `/model`, `/clear` and crew rebuilds, but it is gone when AIA exits and is not saved with `--session`. Index the files again in the next session.
+- The gem keeps the index in memory. It lasts as long as the AIA process: it survives `/model`, `/clear` and crew rebuilds, but it is gone when AIA exits and is not saved with `--session`. A saved session records which files were indexed, and resuming it names them in one line; index them again to `/recall` from them.
 - Embedding happens on your machine; no passage is sent anywhere until you use `--send`.
 
 ## Skills matched to each message: `skills.mode: auto`
@@ -93,7 +93,7 @@ sandbox:
   enabled: true
 ```
 
-In `inline` mode, the default, AIA pastes the skills you name with `--skill` into the system prompt, as it always has. In `auto` mode it still does that, and also hands every other skill in the skills directory to robot_lab, for the chief and the robots of a multi-model session. Before each message robot_lab compares the message with each skill's description (with the document store's embeddings) and, for a skill that matches closely enough, puts the skill's `SKILL.md` text in front of the system prompt and offers the scripts in its `scripts/` directory as tools, for that message only. At startup AIA prints how many skills it offered, the approval mode for their scripts, and whether the scripts are confined.
+In `inline` mode, the default, AIA pastes the skills you name with `--skill` into the system prompt, as it always has. In `auto` mode it still does that, and also hands every other skill in the skills directory to robot_lab, for the chief, the robots of a multi-model session and recruits. Before each message robot_lab compares the message with each skill's description (with the document store's embeddings) and, for a skill that matches closely enough, puts the skill's `SKILL.md` text in front of the system prompt and offers the scripts in its `scripts/` directory as tools, for that message only. At startup AIA prints how many skills it offered, the approval mode for their scripts, and whether the scripts are confined.
 
 Skill scripts run code on your machine. AIA declares every skill script tool as needing approval, so [`tools.approval`](../configuration/security.md#tool-approval) decides whether one runs (`ask` by default). **Use `auto` with the sandbox** (below), so a script runs confined to what its skill declares; without it, scripts run unconfined.
 
@@ -101,8 +101,8 @@ Limits:
 
 - robot_lab 0.6.2 reads AgentSkills from `~/.prompts/skills` only and has no setting to read them anywhere else. With `skills.dir` (`--skills-dir`) pointing elsewhere, AIA says so in one line and stays in `inline` mode.
 - Without `robot_lab-document_store`, one line and `inline` mode.
-- Recruits (`/add_recruit`, `recruit_robot`) and the robots of the special modes don't get skills matched to their messages.
-- `--allowed-tools` and `--rejected-tools` don't filter skill scripts; approval does.
+- **`--allowed-tools` and `--rejected-tools` work on whole skills.** They apply to skill scripts by name, but robot_lab offers all of a matched skill's scripts or none, so a skill with any script the filters remove is not offered at all, and AIA names it in one line at startup.
+- The robots of the special modes (`/spawn`, `/verify`, `/debate`, ...) don't get skills matched to their messages. Recruits do, as do the robots a resumed session, `/forget` or `/model` builds again; a recruit's own skills stay pasted into its system prompt and are not matched a second time.
 
 ## Sandbox: `robot_lab-sandbox`
 

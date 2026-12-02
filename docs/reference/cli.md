@@ -623,7 +623,7 @@ Load `robot_lab-sandbox`, which confines AgentSkill scripts (on macOS, with `san
 
 ### `--skills-mode MODE`
 
-`inline` (the default) pastes the `--skill` skills into the system prompt. `auto` also lets robot_lab match the other skills in `~/.prompts/skills` to each message and offer their scripts as tools; it needs `robot_lab-document_store`. Any other value stops AIA with an `invalid argument` error.
+`inline` (the default) pastes the `--skill` skills into the system prompt. `auto` also lets robot_lab match the other skills in `~/.prompts/skills` to each message and offer their scripts as tools; it needs `robot_lab-document_store`. A skill with a script that `--allowed-tools` or `--rejected-tools` removes is not offered at all. Any other value stops AIA with an `invalid argument` error.
 
 | Default | Config key | Env |
 |---|---|---|

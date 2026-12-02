@@ -65,7 +65,7 @@ models:
 | Key | Type | Default | Env | CLI | Meaning |
 |---|---|---|---|---|---|
 | `skills.dir` | path | `~/.prompts/skills` | `AIA_SKILLS__DIR` | `--skills-dir` | Directory whose subdirectories are skills. It does **not** follow `prompts.dir`; set it too if you move your prompts. |
-| `skills.mode` | `inline` \| `auto` | `inline` | `AIA_SKILLS__MODE` | `--skills-mode MODE` | `inline` pastes the `--skill` skills into the system prompt. `auto` also lets robot_lab match the other skills in the skills directory to each message; it needs the `robot_lab-document_store` gem and works only with skills in `~/.prompts/skills`. See [Optional extension gems](../extending/extension-gems.md#skills-matched-to-each-message-skillsmode-auto). Read at startup. |
+| `skills.mode` | `inline` \| `auto` | `inline` | `AIA_SKILLS__MODE` | `--skills-mode MODE` | `inline` pastes the `--skill` skills into the system prompt. `auto` also lets robot_lab match the other skills in the skills directory to each message; it needs the `robot_lab-document_store` gem and works only with skills in `~/.prompts/skills`. `tools.allowed` and `tools.rejected` apply to skill scripts, but by whole skill: a skill with a script they remove is not offered. See [Optional extension gems](../extending/extension-gems.md#skills-matched-to-each-message-skillsmode-auto). Read at startup. |
 
 ## `output` — files aia writes
 

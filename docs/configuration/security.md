@@ -136,7 +136,7 @@ A few directives send data to other services:
 
 If you discuss sensitive material, turn the output and history files off or point them somewhere private. A session file holds everything a tool returned during the chat (file contents, command output, web pages), so don't save a session you wouldn't want on disk. The same goes for an audit database.
 
-The [`/index`](../reference/directives.md#index) document index is kept in memory only and never written to disk.
+The [`/index`](../reference/directives.md#index) document index is kept in memory only; a saved session records the paths of the indexed files, not their text.
 
 ## A short checklist
 
