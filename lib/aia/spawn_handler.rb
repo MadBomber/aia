@@ -19,19 +19,15 @@ module AIA
       @ui_presenter = ui_presenter
       @tracker      = tracker
       @spawned      = {}
+      @taught       = {} # role => the learnings its specialist was given
     end
 
-    # Point the handler at a rebuilt crew (/model, /forget). Specialists
-    # spawned from the old chief are let go, so the next /spawn makes them
-    # from the new chief, with the current settings and learnings.
-    def robot=(new_robot)
-      @spawned.clear unless new_robot.equal?(@robot)
-      @robot = new_robot
-    end
+    attr_writer :robot
 
     # Release all cached specialist robots.
     def cleanup!
       @spawned.clear
+      @taught.clear
     end
 
     # Spawn a specialist robot to handle a prompt.
@@ -45,7 +41,7 @@ module AIA
       primary.with_bus unless primary.respond_to?(:bus) && primary.bus
 
       role, instruction, spawn_opts = resolve_specialist(context, primary, prompt)
-      specialist = @spawned[role] ||= spawn_specialist(primary, role, instruction, spawn_opts)
+      specialist = specialist_for(primary, role, instruction, spawn_opts)
 
       @ui_presenter.display_info("Specialist '#{role}' responding...")
 
@@ -73,19 +69,30 @@ module AIA
 
     private
 
+    # The cached specialist for +role+, or a new one when there is none or
+    # the chief's learnings changed since it was spawned (/learn, /forget):
+    # a specialist holds the learnings its chief held when it was made.
+    def specialist_for(primary, role, instruction, spawn_opts)
+      lessons = primary.is_a?(RobotLab::Robot) ? primary.learnings.dup : []
+      @spawned.delete(role) unless @taught[role] == lessons
+      @spawned[role] ||= spawn_specialist(primary, role, instruction, spawn_opts).tap do |specialist|
+        LearningReplay.teach([specialist], lessons)
+        @taught[role] = lessons
+      end
+    end
+
     # Spawn a specialist from the chief with the chief's tools, the tool
-    # approval settings, the robot guards and the saved learnings, evicting
-    # the oldest cached specialist when the cache is full.
+    # approval settings and the robot guards, evicting the oldest cached
+    # specialist when the cache is full.
     def spawn_specialist(primary, role, instruction, spawn_opts)
       config = AIA.config
       evict_oldest! if @spawned.size >= MAX_CACHE_SIZE
-      specialist = primary.spawn(
+      primary.spawn(
         name: role, system_prompt: instruction,
         **chief_tool_opts(primary),
         **ToolApprover.options(config),
         **RobotFactory.infra_options(config), **spawn_opts
       )
-      LearningReplay.load(specialist)
     end
 
     # Decide the specialist's role, system prompt, and any model/provider

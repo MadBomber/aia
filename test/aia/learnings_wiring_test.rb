@@ -5,7 +5,8 @@
 # Which robots get the saved learnings: every robot that takes part in the
 # conversation (the chief, a multi-model roster, recruits), and none of the
 # throwaway robots (probes, verifiers, the foreman, the /compact
-# summarizer). /spawn specialists take part in the conversation and get them.
+# summarizer). /spawn specialists take part in the conversation and get the
+# learnings their chief holds.
 # Learnings survive a rebuild (/model, RobotSync). With learnings disabled
 # and no /learn, what reaches the model is exactly what it was before.
 #
@@ -119,36 +120,70 @@ class LearningsWiringTest < Minitest::Test
     AIA::DelegateToForemanTool.reset!
   end
 
-  def test_a_spawned_specialist_gets_the_learnings
-    enable_with('one')
-    crew = AIA::RobotFactory.build(@config)
-    chief = crew.chief
-    spawned = nil
-    chief.define_singleton_method(:spawn) { |**opts| spawned = super(**opts).tap { it.stubs(:run).returns('ok') } }
-    handler = AIA::SpawnHandler.new(robot: crew, ui_presenter: stub_everything, tracker: stub_everything)
-
-    handler.handle(AIA::HandlerContext.new(prompt: 'q', specialist_type: 'expert'))
-
-    assert_equal ['one'], spawned.learnings
+  # Spawn counts each specialist +chief+ spawns; they answer 'ok'.
+  def count_spawns(chief, spawned)
+    chief.define_singleton_method(:spawn) { |**opts| super(**opts).tap { spawned << it.tap { it.stubs(:run).returns('ok') } } }
   end
 
-  def test_a_rebuilt_crew_spawns_fresh_specialists
+  def spawn_expert(handler)
+    handler.handle(AIA::HandlerContext.new(prompt: 'q', specialist_type: 'expert'))
+  end
+
+  def test_a_spawned_specialist_gets_the_chiefs_saved_and_session_learnings
     enable_with('one')
     crew = AIA::RobotFactory.build(@config)
-    spawned = []
-    [crew, rebuilt = AIA::RobotFactory.build(@config)].each do |each_crew|
-      each_crew.chief.define_singleton_method(:spawn) { |**opts| super(**opts).tap { spawned << it.tap { it.stubs(:run).returns('ok') } } }
-    end
-    handler = AIA::SpawnHandler.new(robot: crew, ui_presenter: stub_everything, tracker: stub_everything)
-    context = AIA::HandlerContext.new(prompt: 'q', specialist_type: 'expert')
+    AIA::LearningReplay.teach([crew.chief], ['session only'])
+    count_spawns(crew.chief, spawned = [])
 
-    handler.handle(context)
-    handler.robot = crew
-    handler.handle(context)
-    handler.robot = rebuilt
-    handler.handle(context)
+    spawn_expert(AIA::SpawnHandler.new(robot: crew, ui_presenter: stub_everything, tracker: stub_everything))
+
+    assert_equal ['one', 'session only'], spawned.first.learnings
+  end
+
+  def test_a_cached_specialist_is_replaced_when_the_chiefs_learnings_change
+    enable_with('one')
+    crew = AIA::RobotFactory.build(@config)
+    count_spawns(crew.chief, spawned = [])
+    handler = AIA::SpawnHandler.new(robot: crew, ui_presenter: stub_everything, tracker: stub_everything)
+
+    spawn_expert(handler)
+    spawn_expert(handler)
+    crew.chief.learn('two') # /learn
+    spawn_expert(handler)
 
     assert_equal 2, spawned.size
+    assert_equal %w[one two], spawned.last.learnings
+  end
+
+  def test_after_forget_the_specialist_is_spawned_again_without_it
+    enable_with('one', 'two')
+    AIA.client = crew = AIA::RobotFactory.build(@config)
+    count_spawns(crew.chief, spawned = [])
+    handler = AIA::SpawnHandler.new(robot: crew, ui_presenter: stub_everything, tracker: stub_everything)
+    spawn_expert(handler)
+
+    AIA::LearningDirectives.new.forget(['2'])
+    count_spawns(AIA.client.chief, spawned)
+    handler.robot = AIA.client
+    spawn_expert(handler)
+
+    assert_equal 2, spawned.size
+    assert_equal ['one'], spawned.last.learnings
+  end
+
+  def test_without_learnings_a_rebuild_keeps_the_cached_specialist_as_before
+    crew    = AIA::RobotFactory.build(@config)
+    rebuilt = AIA::RobotFactory.build(@config)
+    spawned = []
+    [crew, rebuilt].each { count_spawns(it.chief, spawned) }
+    handler = AIA::SpawnHandler.new(robot: crew, ui_presenter: stub_everything, tracker: stub_everything)
+
+    spawn_expert(handler)
+    handler.robot = rebuilt # /model, RobotSync
+    spawn_expert(handler)
+
+    assert_equal 1, spawned.size
+    assert_empty spawned.first.learnings
   end
 
   # --- rebuilds --------------------------------------------------------------------
