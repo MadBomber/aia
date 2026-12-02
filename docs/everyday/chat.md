@@ -108,6 +108,7 @@ The directives you'll use most in chat:
 | `/webpage URL` (aliases `/web`, `/website`) | Add a web page as Markdown (needs `PUREMD_API_KEY`) |
 | `/skills [TERMS]`, `/skill NAME` | List skills, or add one to the conversation ([Roles and Skills](roles-and-skills.md)) |
 | `/checkpoint`, `/restore`, `/clear`, `/review`, `/checkpoints` | Manage the conversation (see below) |
+| `/compact [--summary]`, `/search QUERY` (alias `/find`) | Shrink the conversation, or find something said earlier ([below](#long-conversations-and-runaway-turns)) |
 | `/tools [FILTER]`, `/mcp`, `/robots`, `/plugins` | Show loaded tools, MCP servers, the active robots, loaded plugins |
 | `/cost` | Print this session's token and cost figures as CSV |
 | `/say TEXT` | Speak text aloud with your speak command (`say` by default) |
@@ -168,9 +169,9 @@ Context restored to checkpoint 'before_refactor' (position 6).
 | Directive | Effect |
 |-----------|--------|
 | `/checkpoint [NAME]` (aliases `/ckp`, `/cp`) | Save the conversation. Without a name, checkpoints are numbered `1`, `2`, … |
-| `/restore [NAME]` | Go back to a checkpoint. Without a name, goes back to the second most recent checkpoint (you need at least two). Checkpoints made after that point are discarded. |
+| `/restore [NAME]` | Go back to a checkpoint. Without a name, goes back to the second most recent checkpoint (you need at least two; the automatic `pre-compact` checkpoint doesn't count). Checkpoints made after that point are discarded. |
 | `/checkpoints` (alias `/checkpoints_list`) | List your checkpoints |
-| `/review` (alias `/context`) | Show the conversation so far, with checkpoint markers |
+| `/review` (alias `/context`) | Show the conversation so far, with checkpoint markers and how much of the context window it fills |
 | `/clear` | Forget the conversation but keep the system prompt (role, skills). Also deletes all checkpoints |
 | `/clear --all` | Forget everything, including the system prompt and checkpoints |
 
@@ -198,6 +199,49 @@ aia --chat --auto-compact --max-tool-rounds 25 --cost-budget 1.00
   ```
 
 These apply to every robot in the session: the chief, `@name` crewmates, recruits, `/spawn` specialists and the robots of the special modes, each with its own count. `/config robot.max_tool_rounds 10` changes the setting for robots built from then on, and AIA says so; robots already in the conversation keep theirs, because robot_lab cannot change them on a running robot. `/config robot.cost_budget none` removes a limit. `/model` rebuilds the crew with the new settings and carries the conversation over; if the old chief has no budget left to summarize it, the messages are carried over as they were.
+
+When auto-compaction removes messages, AIA says so after the answer, so you know the model no longer has them:
+
+```text
+Tobor: conversation compacted automatically to fit the context window (31 → 18 messages, ~104,200 → ~61,900 tokens). Older, less relevant turns are gone.
+```
+
+In a one-shot run this line goes to stderr, so piped output is unaffected.
+
+### Checking and shrinking the context yourself
+
+`/review` shows how full the context is:
+
+```text
+Total messages: 31
+Context use: ~104,200 tokens (81% of a 128,000-token window)
+```
+
+The estimate is message characters / 4, the same one auto-compaction uses. The window comes from `robot.context_window` when you set it, otherwise from the model registry; for a model the registry doesn't know, only the tokens are shown.
+
+`/compact` shrinks the conversation now, without waiting for the threshold:
+
+```text
+/compact
+Compacted the conversation by relevance.
+  Tobor: 31 → 19 messages, ~104,200 → ~58,700 tokens
+/restore pre-compact undoes this.
+```
+
+By default it keeps the last three exchanges and the earlier messages on the same subject, condenses the ones that are only partly related into a sentence or two, and drops the rest. `/compact --summary` goes further and replaces the whole conversation with one summary written for the model: your goals, decisions, constraints and preferences, file paths and names, open questions and next steps. Words after the directive tell the summary what to keep in view: `/compact --summary the payment API`. It acts on every robot in the session. The summaries are written by a separate short-lived robot on your first model, with no tools, so those requests don't become part of the conversation.
+
+Before compacting, AIA saves a checkpoint named `pre-compact`; `/restore pre-compact` brings the full conversation back. Each `/compact` replaces the previous `pre-compact` checkpoint. A short conversation is left alone, with no checkpoint.
+
+To find something said earlier, `/search` lists the best-matching messages with their position in `/review`:
+
+```text
+/search retry backoff
+Messages in Tobor's conversation matching "retry backoff" (best first):
+  #4 [User] 0.52  What retry backoff should the webhook client use?
+  #5 [Assistant] 0.44  Use exponential backoff starting at 500 ms, capped at 30 s, with jitter...
+```
+
+Start the query with `@name` to search a crew member's conversation instead of the chief's. `/search` matches words (and their stems), not meaning.
 
 ## Roles, skills and system prompts in chat
 

@@ -215,6 +215,10 @@ A [robot guard](config-keys.md#robot) stopped a robot: `robot.max_tool_rounds`, 
 
 A `robot:` setting is out of range. `auto_compact` takes `none` or `context_window` (`off`, `no` and `false` mean `none`); `compact_threshold` a fraction; the budgets, `max_tool_rounds`, `doom_loop_threshold` and `context_window` positive numbers.
 
+### The model forgot something from earlier in the chat
+
+The conversation may have been compacted: aia prints `conversation compacted automatically` when `robot.auto_compact` removes messages, and `/compact` changes it on request. `/restore pre-compact` brings back the conversation as it was before the last `/compact`. `/review` shows how much of the context window is in use, and `/search QUERY` finds what is still there.
+
 ### Switching models with `/model` kept the old conversation
 
 That's deliberate: the new model is given a summary of the conversation. Use `/clear` after switching if you want a fresh start.
