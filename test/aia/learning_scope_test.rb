@@ -87,9 +87,36 @@ class LearningScopeTest < Minitest::Test
     assert_equal 'Note: learnings.scope is role but no role is set; using the global learnings.', resolved.note
   end
 
+  def test_role_ids_differing_only_in_case_get_different_lowercase_files
+    lower = AIA::LearningScope.role('coder')
+    upper = AIA::LearningScope.role('Coder')
+
+    assert_equal 'role-coder', lower.key
+    assert_match(/\Arole-coder-\h{8}\z/, upper.key)
+    refute_equal lower.key.downcase, upper.key.downcase
+  end
+
+  def test_long_names_are_cut_and_keep_a_hash
+    role    = AIA::LearningScope.role('a' * 300)
+    project = AIA::LearningScope.project("/work/#{'B' * 300}")
+
+    assert_match(/\Arole-a{40}-\h{8}\z/, role.key)
+    assert_match(/\Aproject-b{40}-\h{8}\z/, project.key)
+  end
+
+  def test_project_root_resolves_symlinks
+    repo = File.join(@root, 'repo')
+    FileUtils.mkdir_p(File.join(repo, '.git'))
+    link = File.join(@root, 'link')
+    File.symlink(repo, link)
+
+    assert_equal repo, AIA::LearningScope.project_root(link)
+    assert_equal AIA::LearningScope.resolve(:project, cwd: repo), AIA::LearningScope.resolve(:project, cwd: link)
+  end
+
   def test_slug
     assert_equal 'my_app', AIA::LearningScope.slug('my app')
     assert_equal 'unnamed', AIA::LearningScope.slug('/')
-    assert_equal 'v1.2-x', AIA::LearningScope.slug('.v1.2-x')
+    assert_equal 'v1.2-x', AIA::LearningScope.slug('.v1.2-X')
   end
 end
