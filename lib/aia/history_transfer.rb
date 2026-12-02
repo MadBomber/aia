@@ -166,7 +166,7 @@ module AIA
       return if turns.empty?
 
       carried = recipients(new_robot).filter_map { carry_turns(it, turns) }.first
-      $stderr.puts "Note: #{reason}; #{carried_note(carried || Carried.new(turns: turns, unanswered: nil))}"
+      NarrationOutput.note("Note: #{reason}; #{carried_note(carried || Carried.new(turns: turns, unanswered: nil))}")
     end
 
     # What a carry-over did, for the one-line notes: the turns carried and

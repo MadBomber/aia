@@ -13,6 +13,12 @@
 # while a turn runs: the spinner's (the spinner is paused, its line cleared,
 # and it resumes below the narration) and the streamed answer's (a line the
 # answer left open on the terminal is ended first).
+#
+# aia's own one-line notes on stderr (learnings loaded, RobotSync's notes,
+# a /model carry-over, a failed learnings or session write) go through
+# NarrationOutput.note, so they take the same lock and the same care: a
+# narration line from a robot running in another thread never lands in the
+# middle of one, and neither is drawn over the spinner.
 
 module AIA
   module Narration
@@ -40,6 +46,14 @@ module AIA
     @line_open = false
 
     class << self
+      # Write one note line on +io+ the way narration lines are written.
+      #
+      # @param line [String]
+      # @param io [IO]
+      def note(line, io: $stderr)
+        new(io).puts(line)
+      end
+
       # StreamingRunner reports each piece of answer it printed. A piece that
       # does not end a line leaves the line open, when stdout is the terminal.
       #
@@ -49,7 +63,7 @@ module AIA
         @line_open = terminal && !text.to_s.end_with?("\n")
       end
 
-      # A new turn starts on a fresh line.
+      # A new turn starts on a fresh line, and a finished one has ended its line.
       def reset!
         @line_open = false
       end

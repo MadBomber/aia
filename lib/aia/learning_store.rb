@@ -44,6 +44,7 @@ require 'fileutils'
 require_relative 'errors'
 require_relative 'learning_text'
 require_relative 'private_file'
+require_relative 'narration'
 
 module AIA
   class LearningStore
@@ -67,7 +68,7 @@ module AIA
     # @param dir_mode [Symbol] :private sets +dir+ to 0700 on each write (aia's
     #   own directory); :as_is leaves an existing one alone
     def initialize(dir:, key:, max: DEFAULT_MAX, title: "aia learnings (#{key})",
-                   warn: ->(line) { $stderr.puts(line) }, dir_mode: :private)
+                   warn: ->(line) { NarrationOutput.note(line) }, dir_mode: :private)
       @dir        = dir
       @path       = File.join(dir, "#{key}.md")
       @max        = max

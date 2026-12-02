@@ -21,6 +21,7 @@ require_relative 'session_restorer'
 require_relative 'session_checkpoints'
 require_relative 'session_kept'
 require_relative 'learnings'
+require_relative 'narration'
 require_relative 'version'
 
 module AIA
@@ -74,10 +75,10 @@ module AIA
     # @param stamp [Array, nil] the file's stamp when it was read; nil for a new session
     # @param created_at [Time]
     # @param checkpoints [#call] returns the live ContextDirectives (or nil)
-    # @param warn_io [IO] where a failed save is reported
+    # @param warn_io [#puts] where a failed save is reported (stderr, by way of NarrationOutput)
     # @param kept [AIA::SessionKept] saved robots a resume could not restore
     def initialize(name:, store:, stamp: nil, created_at: Time.now,
-                   checkpoints: -> { ContextDirectives.instance }, warn_io: $stderr, kept: SessionKept::NONE)
+                   checkpoints: -> { ContextDirectives.instance }, warn_io: NarrationOutput.new, kept: SessionKept::NONE)
       @name        = SessionStore.validate_name!(name)
       @store       = store
       @stamp       = stamp

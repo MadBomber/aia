@@ -144,4 +144,42 @@ class NarrationTest < Minitest::Test
 
     capture_io { AIA::StreamingRunner.new.run(robot, 'hi') }
   end
+
+  # When the turn is over the presenter ends the answer's line; a narration
+  # line or note after it (a directive's robot, a /model note) needs no
+  # extra line break.
+  def test_a_finished_streaming_run_leaves_nothing_open
+    TTY::Spinner.stubs(:new).returns(stub_everything('spinner'))
+    robot = stub(local_tools: [], mcp_tools: [])
+    robot.stubs(:run).yields('partial answer').returns(:result)
+    $stdout.stubs(:tty?).returns(true)
+
+    capture_io { AIA::StreamingRunner.new.run(robot, 'hi') }
+
+    refute AIA::NarrationOutput.line_open?
+  end
+
+  # aia's one-line stderr notes (learnings loaded, RobotSync, a /model
+  # carry-over, a failed save) are written the way narration lines are.
+  def test_a_note_is_written_like_a_narration_line
+    AIA::NarrationOutput.wrote('The answer so far', terminal: true)
+    AIA::ToolApprover.stubs(:spinner).returns(FakeSpinner.new(@io))
+
+    AIA::NarrationOutput.note('Loaded 3 learnings', io: @io)
+
+    assert_equal "<pause><clear>\nLoaded 3 learnings\n<resume>", @io.string
+  end
+
+  def test_a_note_goes_to_stderr_by_default
+    _out, err = capture_io { AIA::NarrationOutput.note('Note: hello') }
+
+    assert_equal "Note: hello\n", err
+  end
+
+  def test_the_robot_sync_and_learnings_notes_are_notes
+    AIA::NarrationOutput.expects(:note).with('a note').twice
+
+    AIA::RobotSync.new(AIA::Config.new, nil).instance_variable_get(:@notify).call('a note')
+    AIA::LearningStore.new(dir: Dir.tmpdir, key: 'k').instance_variable_get(:@warn).call('a note')
+  end
 end
