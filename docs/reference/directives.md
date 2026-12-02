@@ -172,7 +172,7 @@ By default AIA compacts by relevance, using robot_lab's history compression. Eac
 
 With `--summary`, each robot's whole conversation is replaced by one summary message, written by the session's first model for the model to continue from: goals, decisions, constraints, your preferences, file paths and identifiers, open questions and next steps. The summary is followed by a short acknowledgement from the assistant, so the conversation still ends on an answer. The system prompt is kept. `FOCUS` words get extra attention in the summary.
 
-The summaries come from a separate short-lived robot with no tools and no MCP servers, so the requests don't appear in your conversation. It has the same [`robot`](config-keys.md#robot) budgets as any other robot, and what it spends is included in [`/cost`](#cost). If it can't be set up, the default mode drops the in-between messages instead and says so, and `--summary` stops with an error.
+The summaries come from a separate short-lived robot with no tools and no MCP servers, so the requests don't appear in your conversation. It has the same [`robot`](config-keys.md#robot) budgets as any other robot, and what it spends is included in [`/cost`](#cost), as ordinary rows for the first model. If it can't be set up, the default mode drops the in-between messages instead and says so, and `--summary` stops with an error.
 
 Before changing anything, AIA saves the conversation as the checkpoint `pre-compact` (replacing an earlier one), so `/restore pre-compact` undoes the compaction. When there is nothing to compact, AIA says so and saves no checkpoint. If a summary request fails, nothing is changed and AIA prints one line saying why. When the request that crosses the summarizer's token or cost budget completes, its reply is still used, and the report says the budget is now spent:
 
@@ -180,10 +180,16 @@ Before changing anything, AIA saves the conversation as the checkpoint `pre-comp
 The summarizer's budget is now spent (Token budget reached: 51,200 tokens used of 50,000); its last reply was still used.
 ```
 
-When a later request is refused because the budget is already spent, nothing is changed, and the line names the limit and the setting to raise:
+When a later request is refused because the budget is already spent, the default mode keeps what was already condensed, drops the remaining in-between messages (as it does with no summarizer), applies the result and says so:
 
 ```text
-Compaction stopped, conversation unchanged: the summarizer hit its limit (Token budget reached: 51,200 tokens used of 50,000). Raise robot.token_budget with /config, or use /compact --summary (one request per robot instead of one per condensed message).
+The summarizer hit its limit part way (Token budget reached: 51,200 tokens used of 50,000), so the remaining less relevant turns were dropped instead of condensed. Raise robot.token_budget with /config.
+```
+
+With `--summary`, a refused request changes nothing, and the line names the limit and the setting to raise:
+
+```text
+Compaction stopped, conversation unchanged: the summarizer hit its limit (Token budget reached: 51,200 tokens used of 50,000). Raise robot.token_budget with /config.
 ```
 
 The relevance mode needs the `classifier` gem, which AIA installs.
@@ -475,7 +481,7 @@ Context restored to checkpoint 'before_refactor' (position 6).
 
 **Aliases:** `/context` · **Use in:** Chat · **Chat output:** Shown
 
-Prints the conversation so far, one numbered line per message, with 📍 markers where checkpoints were saved. A checkpoint saved before `/compact` or `/restore` changed the conversation no longer marks a point in it; instead of a marker, the header names it on a line starting `Not in this conversation`. Long messages are shortened, and tool calls are summarized.
+Prints the conversation so far, one numbered line per message, with 📍 markers where checkpoints were saved. A checkpoint saved before the conversation was changed (by `/compact`, `/restore`, or `/model` handing the history over) no longer marks a point in it; instead of a marker, the header names it on a line starting `Not in this conversation`. Long messages are shortened, and tool calls are summarized.
 
 The header includes the context use: the estimated tokens in the conversation (message characters / 4, the estimate robot_lab uses) and the share of the model's context window they fill. The window is `robot.context_window` when set, otherwise the model registry's value. For a model the registry doesn't know, only the tokens are shown.
 
