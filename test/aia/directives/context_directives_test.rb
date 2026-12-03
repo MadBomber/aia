@@ -262,4 +262,16 @@ class ContextDirectivesTest < Minitest::Test
     assert_equal 0, @instance.checkpoint_counter
     assert_nil @instance.last_checkpoint_name
   end
+
+  def test_deep_copy_message_keeps_thinking_and_tool_calls
+    call = RubyLLM::ToolCall.new(id: 'call_1', name: 'ls', arguments: { 'path' => '.' })
+    thinking = RubyLLM::Thinking.build(text: 'reasoning', signature: 'sig-123')
+    msg = RubyLLM::Message.new(role: :assistant, content: 'ok', thinking: thinking, tool_calls: { 'call_1' => call })
+    copy = AIA::ContextDirectives.new.send(:deep_copy_message, msg)
+
+    refute_same msg, copy
+    assert_equal 'sig-123', copy.thinking.signature
+    assert_equal 'reasoning', copy.thinking.text
+    assert_equal 'ls', copy.tool_calls['call_1'].name
+  end
 end

@@ -57,7 +57,17 @@ aia --chat --no-history-file                            # don't save input histo
 If the history file grows beyond 10 MB, AIA renames it to `<file>.1` at the start of a session and starts a fresh one, printing `History log rotated: …`.
 
 !!! note
-    The history file holds what *you* typed, not the model's answers. For a record of the whole conversation, use the [output file](#the-output-file).
+    The history file holds what *you* typed, not the model's answers. For a record of the whole conversation, use the [output file](#the-output-file). To pick a conversation up again later, save it as a [session](#saved-chat-sessions).
+
+## Saved chat sessions
+
+The output file is a transcript for you to read. A **session** is a copy of the conversation that AIA itself can load again: `aia --chat --session NAME` saves the chat after every answer, and running the same command later continues it. `aia --chat --resume` continues the most recent one, and `aia --list-sessions` lists them.
+
+| Setting | Default |
+|---------|---------|
+| `sessions.dir` | `~` (`~/.config/aia/sessions/`, under `paths.aia_dir`) |
+
+Each session is one JSON file, `<sessions.dir>/<name>.json`, created readable only by you. Nothing is written unless you name a session (or start one with `/new` in a chat). See [Saving and resuming conversations](chat.md#saving-and-resuming-conversations).
 
 ## Token counts and time: `--tokens`
 

@@ -47,6 +47,7 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/learnings`](#learnings) | | Chat | Shown | List the learnings |
 | [`/mcp`](#mcp) | | Chat | Shown | MCP server status and tools |
 | [`/model`](#model) | | Chat | Shown | Show or switch the model |
+| [`/new`](#new) | | Chat | Shown | Start a fresh conversation as a new saved session |
 | [`/orchestrate`](#orchestrate) | `/orch` | Chat | Next prompt | Three-tier orchestration |
 | [`/paste`](#paste) | `/clipboard` | Both | Sent | Insert the clipboard contents |
 | [`/plan`](#plan) | | Chat | Sent | Create a TrakFlow plan |
@@ -59,6 +60,7 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/ruby`](#ruby) | `/rb` | Chat | Sent | Run Ruby (needs `--allow-ruby-eval`) |
 | [`/say`](#say) | | Chat | Shown | Speak text aloud |
 | [`/search`](#search) | `/find` | Chat | Shown | Find earlier messages in the conversation |
+| [`/session`](#session) | | Chat | Shown | Show the saved session, or save this conversation as a new one |
 | [`/skill`](#skill) | | Both | Sent | Insert a skill's text |
 | [`/skills`](#skills) | | Chat | Shown | List skills |
 | [`/spawn`](#spawn) | | Chat | Next prompt | One-off specialist robot |
@@ -124,7 +126,7 @@ Lists models with their provider, input price per million tokens, context window
 /checkpoint [NAME]
 ```
 
-Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. The name `pre-compact` is reserved for the checkpoint [`/compact`](#compact) saves. Checkpoints last only for the current session.
+Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. The name `pre-compact` is reserved for the checkpoint [`/compact`](#compact) saves. Checkpoints last only for the current chat, unless the chat is saved as a [session](#session): then they are saved with it, `pre-compact` included, and come back in the same order when you resume it.
 
 ```text
 /checkpoint before_refactor
@@ -159,6 +161,12 @@ Removes the conversation history from every robot in the session. The system pro
 ```text
 /clear
 Chat context cleared.
+```
+
+In a resumed session, saved robots that could not be restored (see [`/session`](#session)) are dropped too, and named:
+
+```text
+Chat context cleared. Also dropped saved robots that were not restored: Ada.
 ```
 
 ## /compact
@@ -403,7 +411,7 @@ Learned by Tobor and critic: "Answer in metric units." -- saved.
 
 **Use in:** Chat · **Chat output:** Shown
 
-Lists the learnings, numbered for [`/forget`](#forget). When more than one robot holds learnings, they are listed per robot, and a learning keeps the same number under each robot. Each is marked `[saved]` or `[this session only]`, and the last line says where they are saved.
+Lists the learnings, numbered for [`/forget`](#forget). When more than one robot holds learnings, they are listed per robot, and a learning keeps the same number under each robot. Each is marked `[saved]` or `[this session only]`, and the last line says where they are saved. In a chat saved as a [session](#session), the `[this session only]` learnings are saved with the session and come back when you resume it.
 
 ```text
 /learnings
@@ -453,6 +461,23 @@ See [Choosing Models](../everyday/models.md).
 /model claude-sonnet-4
 /model gpt-4o,claude-sonnet-4
 ```
+
+## /new
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/new [NAME]
+```
+
+Starts a fresh conversation and saves it as session `NAME` from now on. Every robot's conversation and all checkpoints are cleared, as `/clear` does; the system prompt is kept. The previous session's file is kept, so `aia --chat --session OLD` still continues it; saved robots it could not restore stay in that file, and `/new` names them. Without a name, the session is named after the current time, such as `20261201-140311`. If no session was active, `/new` starts saving from now. AIA will not reuse the name of a session that already exists. To keep the conversation instead of clearing it, use [`/session save NAME`](#session).
+
+```text
+/new parser-rewrite
+Started new session 'parser-rewrite' (/Users/you/.config/aia/sessions/parser-rewrite.json). Session 'refactor' is kept.
+```
+
+See [Saving and resuming conversations](../everyday/chat.md#saving-and-resuming-conversations).
 
 ## /orchestrate
 
@@ -601,6 +626,35 @@ Finds the messages in the conversation that best match `QUERY` and prints up to 
 Messages in Tobor's conversation matching "database migration" (best first):
   #6 [User] 0.48  How should I order the database migrations for the users table?
   #7 [Assistant] 0.41  Run the migration that creates users first, then the one that adds...
+```
+
+## /session
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/session
+/session save NAME
+```
+
+Shows the session the chat is being saved to: its name and file, the number of messages each robot holds (not counting the system prompt), saved robots a resume could not restore, the number of checkpoints, and when it was last saved. While saves are failing it adds a `NOT SAVED` line with the reason. Without an active session, it says so and how to start one.
+
+`/session save NAME` saves the current conversation, its checkpoints and session-only learnings as a new session `NAME` and saves there from then on; nothing is cleared. The previous session's file stays as it was last saved. Use it when the session file was changed by another `aia` (every save fails then), or to branch a conversation. Without a name, the session is named after the current time. AIA will not reuse the name of a session that already exists. Without an active session, it starts one.
+
+```text
+/session save refactor-b
+Saved this conversation as session 'refactor-b' (/Users/you/.config/aia/sessions/refactor-b.json); it is saved there from now on.
+```
+
+```text
+/session
+
+Session: refactor
+File: /Users/you/.config/aia/sessions/refactor.json
+Messages:
+  Tobor: 12
+Checkpoints: 1
+Last saved: 2026-12-01 14:03:11
 ```
 
 ## /skill

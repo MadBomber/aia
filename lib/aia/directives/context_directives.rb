@@ -11,7 +11,7 @@ module AIA
   class ContextDirectives < Directive
     state_setting! :clear, :checkpoint, :ckp, :cp, :restore, :review, :context, :compact, :search, :find
 
-    attr_accessor :checkpoint_store, :checkpoint_counter, :last_checkpoint_name
+    attr_accessor :checkpoint_store, :checkpoint_counter, :checkpoint_sequence, :last_checkpoint_name
 
     def initialize
       super
@@ -103,8 +103,17 @@ module AIA
       @checkpoint_store.clear
       @checkpoint_counter = 0
       @last_checkpoint_name = nil
+      "Chat context cleared.#{dropped_kept_note}"
+    end
 
-      "Chat context cleared."
+    # A resumed session's robots that could not be restored go with /clear
+    # (the conversation they belonged to is gone); say which, since the
+    # user never saw them in this chat.
+    #
+    # @return [String] "" when there were none
+    def dropped_kept_note
+      names = defined?(SessionRecorder) ? Array(SessionRecorder.current&.forget_kept) : []
+      names.empty? ? '' : " Also dropped saved robots that were not restored: #{names.join(', ')}."
     end
 
     desc "Display the current conversation context with checkpoint markers"
@@ -319,24 +328,14 @@ module AIA
       robots.transform_values(&:chat)
     end
 
+    # A new message equal to +msg+, with its own tool-call objects (see
+    # MessageCopy; not a deep copy of every string), that keeps tool calls, the tool-result id, thinking
+    # text and signature, token counts, finish reason and the provider's raw
+    # reasoning and content blocks, so a provider that needs the signed
+    # reasoning of an earlier turn (Anthropic extended thinking) accepts a
+    # /restore; a reply without text is copied too (see MessageCopy).
     def deep_copy_message(msg)
-      attrs = {
-        role: msg.role,
-        content: msg.content,
-        tool_calls: msg.tool_calls&.transform_values { |tc| tc.dup rescue tc },
-        tool_call_id: msg.tool_call_id
-      }
-
-      if msg.respond_to?(:tokens) # ruby_llm >= 2.0 moved token counts into #tokens
-        attrs[:tokens] = msg.tokens
-        attrs[:model]  = msg.model
-      else # ruby_llm 1.x exposes them directly on the message
-        attrs[:input_tokens]  = msg.input_tokens
-        attrs[:output_tokens] = msg.output_tokens
-        attrs[:model_id]      = msg.model_id
-      end
-
-      RubyLLM::Message.new(**attrs)
+      MessageCopy.copy(msg)
     end
 
     def format_message_content(msg)

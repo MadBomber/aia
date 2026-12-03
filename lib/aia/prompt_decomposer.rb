@@ -7,10 +7,14 @@
 # and the coordinator reassembles.
 
 require 'json'
+require_relative 'content_extractor'
 
 module AIA
   class PromptDecomposer
     include ContentExtractor
+
+    # The name of the throwaway robot that splits a prompt into sub-tasks.
+    PROBE_NAME = 'decompose-probe'
 
     DECOMPOSITION_PROMPT = <<~PROMPT
       Analyze this user request and determine if it can be broken into independent sub-tasks.
@@ -130,7 +134,7 @@ module AIA
       config     = AIA.config
       run_config = RobotFactory.build_run_config(config)
       RobotLab.build(
-        name:          "decompose-probe",
+        name:          PROBE_NAME,
         model:         config.models.first.internal_id,
         system_prompt: nil,
         config:        run_config

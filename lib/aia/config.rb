@@ -49,7 +49,7 @@ module AIA
     # Nested section attributes (defined as hashes, converted to ConfigSection)
     SECTIONS = %i[service llm prompts skills output audio image
                   tools flags registry paths logger concurrency tool_filter robot
-                  learnings].freeze
+                  learnings sessions].freeze
 
     attr_config(*SECTIONS)
 
@@ -69,6 +69,9 @@ module AIA
                   :connected_mcp_servers,  # Array of successfully connected MCP server names
                   :mcp_server_tool_counts, # Hash of name => tool_count for connected MCP servers
                   :failed_mcp_servers      # Array of {name:, error:} hashes for failed MCP servers
+
+    # Saved chat sessions: --session NAME, --resume, --list-sessions
+    attr_accessor :session_name, :resume_session, :list_sessions
 
     # ==========================================================================
     # Type Coercion
@@ -125,6 +128,7 @@ module AIA
       tool_filter: config_section_coercion(:tool_filter),
       robot: config_section_coercion(:robot),
       learnings: config_section_coercion(:learnings),
+      sessions: config_section_coercion(:sessions),
 
       # Arrays
       models: TO_MODEL_SPECS,

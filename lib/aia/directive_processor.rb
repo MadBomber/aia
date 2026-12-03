@@ -11,6 +11,7 @@ require_relative 'directives/web_and_file_directives'
 require_relative 'directives/model_directives'
 require_relative 'directives/trakflow_directives'
 require_relative 'directives/learning_directives'
+require_relative 'directives/session_directives'
 
 module AIA
   class DirectiveProcessor

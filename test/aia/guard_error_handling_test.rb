@@ -239,7 +239,8 @@ class GuardErrorHandlingTest < Minitest::Test
 
     new_chief = AIA.client.chief
     refute_same old_crew.chief, new_chief
-    assert_includes err, 'Note: Tobor has no budget left to summarize the conversation; carried the 2 earlier messages over unchanged.'
+    assert_includes err, 'Note: Tobor has no budget left to summarize the conversation; ' \
+                         'carried the 2 earlier messages over as alternating text turns.'
     assert_equal %i[system user assistant], new_chief.messages.map(&:role)
     assert_equal ['What is 2 + 2?', 'hi'], new_chief.messages.drop(1).map(&:content)
     assert_equal({ tokens: 1000 }, new_chief.budget_ledger.limits)

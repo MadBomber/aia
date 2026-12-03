@@ -110,6 +110,7 @@ The directives you'll use most in chat:
 | `/checkpoint`, `/restore`, `/clear`, `/review`, `/checkpoints` | Manage the conversation (see below) |
 | `/compact [--summary]`, `/search QUERY` (alias `/find`) | Shrink the conversation, or find something said earlier ([below](#long-conversations-and-runaway-turns)) |
 | `/learn TEXT`, `/learnings`, `/forget N` | Teach the robots something to keep in mind, list it, remove it ([Learnings](#learnings-things-the-robots-should-keep-in-mind)) |
+| `/session`, `/new [NAME]` | Show the saved session, or start a new one ([see below](#saving-and-resuming-conversations)) |
 | `/tools [FILTER]`, `/mcp`, `/robots`, `/plugins` | Show loaded tools, MCP servers, the active robots, loaded plugins |
 | `/cost` | Print this session's token and cost figures as CSV |
 | `/say TEXT` | Speak text aloud with your speak command (`say` by default) |
@@ -176,7 +177,63 @@ Context restored to checkpoint 'before_refactor' (position 6).
 | `/clear` | Forget the conversation but keep the system prompt (role, skills). Also deletes all checkpoints |
 | `/clear --all` | Forget everything, including the system prompt and checkpoints |
 
-Checkpoints live in memory only. They disappear when the chat ends.
+Checkpoints live in memory and disappear when the chat ends, unless the chat is saved as a session. A saved session keeps its checkpoints, so `/restore` works after you resume it (see below).
+
+## Saving and resuming conversations
+
+A chat is lost when AIA exits, unless you give it a session name. With `--session NAME`, AIA saves the conversation after every answer and every directive (so `/compact`, `/restore`, `/learn` and `/forget` are saved too), and the next `--session NAME` picks it up where you left off:
+
+```bash
+aia --chat --session refactor          # starts the session, or continues it if it exists
+aia --chat --resume                    # continue the most recently saved session
+aia --list-sessions                    # list saved sessions and exit
+```
+
+Starting a new session prints `Started session 'refactor' (/Users/you/.config/aia/sessions/refactor.json)`. Resuming one prints how much came back:
+
+```text
+Resumed session 'refactor': 12 message(s) restored (/Users/you/.config/aia/sessions/refactor.json)
+```
+
+`--list-sessions` shows each session's name, when it was last saved, how many messages it holds and its model(s):
+
+```text
+NAME      UPDATED              MESSAGES  MODELS
+refactor  2026-12-01 14:03:11        12  claude-sonnet-4-5
+notes     2026-11-28 09:15:40         4  gpt-4o-mini
+```
+
+What a session keeps and what it doesn't:
+
+- **The conversation**, including tool calls and their results, for every robot in the crew, plus your [checkpoints](#checkpoints-undo-for-conversations).
+- **Not the system prompt.** The role, skills and `--system-prompt` you start with this time are used, and the saved messages are put back behind them. So you can resume a session with a different role.
+- **A different model gets the text only.** If a robot now runs a different model or provider than when it was saved, only your messages and its text answers are carried over, as `/model` does, because tool-call formats differ between providers. They are carried as alternating text turns: text the robot wrote before a tool call is joined to its answer, and a question answered only by tool calls is left out. AIA prints a one-line note when this happens; if your last question had no answer, the note quotes it so you can ask it again.
+- **Your [learnings](#learnings-things-the-robots-should-keep-in-mind) for this session.** Learnings marked `[this session only]` are saved with the session and come back when you resume it; they are still not written to the learnings file, even when the learnings file cannot be read. A learning you removed with `/forget` before the session was saved stays forgotten.
+- **Not the robot guards.** `robot:` settings such as `max_tool_rounds` and the budgets come from your config and command line this time, not from the file.
+- **Robots are matched by name.** In an ordinary chat the lead robot is always `Tobor`. Crewmates you added with `/add_recruit` are recruited again with their saved model and role. In a multi-model chat each robot is matched by its model, so a robot whose model is no longer in `--model` is skipped, with a note. A robot that is skipped, or a crewmate that cannot be recruited again (its model is gone, its provider has no key, ...), stays in the session file as it was saved, learnings and checkpoints included (also checkpoints that hold only such robots, which `/checkpoints` does not list), so resuming later with the right `--model` brings it back. `/session` lists such robots. They are dropped once a robot of the same name joins the chat, and by `/clear`, which names them. `/new` leaves them in the previous session's file and says so.
+- **An unfinished tool round is repaired.** A conversation saved right after a tool-call limit stopped a robot ends in tool calls without results; on resume that last request is dropped, with a note, so the robot accepts your next message.
+
+With a prompt ID or context files, they are sent as a new turn on top of the restored conversation, and then the chat continues:
+
+```bash
+aia --chat --session refactor code_review lib/order.rb
+```
+
+`--session` and `--resume` need `--chat`; without it AIA stops with `--session and --resume continue a chat; add --chat`. The `--tokens`, `--cost` and `/cost` totals start from zero in a resumed chat: they count this run's requests, not the saved ones.
+
+If the newest session file cannot be read, `--resume` says so in one line on stderr and resumes the newest one it can read. A session file that cannot be read or restored stops `--session` with a one-line error and is left alone.
+
+Three directives work with sessions during a chat:
+
+| Directive | Effect |
+|-----------|--------|
+| `/session` | Show the session's name and file, the number of messages per robot, the number of checkpoints, when it was last saved, and `NOT SAVED` while saves are failing |
+| `/session save NAME` | Save the current conversation, checkpoints and learnings as session NAME, without clearing anything, and keep saving there. The old session's file is left as it was last saved |
+| `/new [NAME]` | Start a fresh conversation, saved as session NAME. The old session's file is kept. Without a name, the session is named after the current time (`20261201-140311`). If no session is active, this starts saving from now |
+
+Session names may use letters, digits, `.`, `_` and `-`, start with a letter or digit, and be at most 64 characters. Session files are kept in `~/.config/aia/sessions/` (set `sessions.dir` to use another directory), each next to a `NAME.json.lock` file used while saving. They are readable only by you, and they hold the whole conversation, including tool results, so treat them like the conversation itself. See [Security](../configuration/security.md#what-aia-writes-to-disk).
+
+If a save fails (a full disk, say), AIA prints a warning, repeats it every 5 failed saves, and the chat goes on; `/session` shows `NOT SAVED` until a save succeeds. AIA never overwrites a session file it cannot read, or one that another `aia` changed since it was loaded: then use `/session save NEWNAME` to keep the conversation under a new name. Bytes that are not valid UTF-8 in a message (binary output from a tool) are replaced with U+FFFD in the saved copy.
 
 ## Long conversations and runaway turns
 

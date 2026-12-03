@@ -43,6 +43,7 @@
 require 'fileutils'
 require_relative 'errors'
 require_relative 'learning_text'
+require_relative 'private_file'
 
 module AIA
   class LearningStore
@@ -191,9 +192,8 @@ module AIA
     # Under the lock: read every entry, yield them, and write the list the
     # block returns (nil: write nothing). Returns the block's second value.
     def update
-      prepare_dir
-      File.open("#{@path}.lock", 'a', 0o600) do |lock|
-        lock.flock(File::LOCK_EX)
+      PrivateFile.prepare_dir(@dir, enforce: @dir_mode == :private)
+      PrivateFile.locked(@path) do
         remove_orphans
         list, result = yield all_entries
         write(list) if list
@@ -218,18 +218,6 @@ module AIA
       text
     rescue SystemCallError, IOError, ArgumentError, EncodingError => e
       raise LearningStoreError, "cannot read #{@path} (#{e.message})"
-    end
-
-    # Create the directory 0700, or take group and other access off aia's
-    # own (never adding any, so a read-only directory stays read-only).
-    def prepare_dir
-      dir     = @dir
-      existed = Dir.exist?(dir)
-      FileUtils.mkdir_p(dir, mode: 0o700)
-      return unless (@dir_mode == :private || !existed) && File.owned?(dir)
-
-      mode = File.stat(dir).mode & 0o777
-      File.chmod(mode & ~0o077, dir) unless mode.nobits?(0o077)
     end
 
     # The file writes go to: a symlink's target, so the link stays.
@@ -266,15 +254,7 @@ module AIA
     # Write +list+ through a synced temp file renamed over the file (over a
     # symlink's target, so the link stays).
     def write(list)
-      target = target_path
-      temp   = "#{target}.#{Process.pid}.tmp"
-      File.open(temp, 'w', 0o600) do |file|
-        file.write(self.class.render(list, @title))
-        file.fsync
-      end
-      File.rename(temp, target)
-    ensure
-      FileUtils.rm_f(temp) if temp && File.exist?(temp)
+      PrivateFile.write_atomically(target_path, self.class.render(list, @title))
     end
 
     def warn_once(line)

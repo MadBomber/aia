@@ -84,6 +84,7 @@ Because `crew` is reserved for broadcasting, no member can be named `crew`.
 - **name** is required and must be unique (and not `crew`).
 - **provider/model** is optional. Leave it out to use the chief's model. Use `-` or `inherit` as a placeholder when you want the chief's model *and* want to write instructions.
 - Everything after the model is the crewmate's **system prompt**. Without one, the crewmate is simply told `You are <name>.`
+- In a chat saved with `--session`, recruits are saved too. Resuming the session recruits them again with the same model and role (their skills are kept as the role text they produced) and their conversation.
 
 AIA confirms the recruit:
 

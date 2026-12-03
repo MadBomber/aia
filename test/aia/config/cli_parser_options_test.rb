@@ -23,6 +23,23 @@ class CLIParserCreateOptionParserTest < Minitest::Test
     assert_equal true, options[:chat]
   end
 
+  def test_parses_session_options
+    options = {}
+    parser = AIA::CLIParser.send(:create_option_parser, options)
+    parser.parse!(%w[--session work --resume --list-sessions])
+    assert_equal "work", options[:session_name]
+    assert_equal true, options[:resume_session]
+    assert_equal true, options[:list_sessions]
+  end
+
+  def test_session_options_reach_the_config
+    config = AIA::Config.new(overrides: { session_name: "work", resume_session: true, list_sessions: true })
+    assert_equal "work", config.session_name
+    assert config.resume_session
+    assert config.list_sessions
+    assert_nil config.sessions.dir
+  end
+
   def test_parses_temperature
     options = {}
     parser = AIA::CLIParser.send(:create_option_parser, options)
