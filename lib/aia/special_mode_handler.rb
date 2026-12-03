@@ -47,6 +47,7 @@ module AIA
       @delegate_handler     = nil
       @spawn_handler        = nil
       @layered_orchestrator = nil
+      @guard_mark           = GuardMonitor.stops
     end
 
     # Update the robot reference (e.g., after a model switch).
@@ -67,6 +68,7 @@ module AIA
       taken = AIA.turn_state.consume!
       return false unless taken
 
+      @guard_mark = GuardMonitor.stops
       row = MODES.find { |m| m[:mode] == taken[:mode] }
       if row[:sub]
         run_sub_handler(row[:sub], prompt, taken)
@@ -88,7 +90,20 @@ module AIA
       spec[:live] ? save_live_output(content) : display_and_save(content)
       true
     rescue StandardError => e
-      @ui_presenter.display_info("#{spec[:label]} failed: #{e.message}. Falling back to normal mode.")
+      ends_turn?(spec[:label], e)
+    end
+
+    # A failed mode normally falls back to a plain turn (returns false). A
+    # robot guard error (tool-call limit, budget) ends the turn instead
+    # (returns true): GuardMonitor reports it, and running the prompt again
+    # would only hit the same limit. That includes a mode's own error
+    # (DebateError, DecomposeError) raised because its robots were stopped.
+    #
+    # @return [Boolean] whether the prompt was consumed
+    def ends_turn?(label, error)
+      return true if GuardMonitor.handled?(error) || GuardMonitor.stopped_since?(@guard_mark)
+
+      @ui_presenter.display_info("#{label} failed: #{error.message}. Falling back to normal mode.")
       false
     end
 
@@ -102,8 +117,7 @@ module AIA
       present_result(result, prompt: prompt, ui_presenter: @ui_presenter, tracker: @tracker)
       true
     rescue StandardError => e
-      @ui_presenter.display_info("Verification failed: #{e.message}. Falling back to normal mode.")
-      false
+      ends_turn?('Verification', e)
     end
 
     # :reek:TooManyStatements -- benchmark-instrumented pipeline: decompose, concurrent fan-out, synthesis, reporting
@@ -116,6 +130,9 @@ module AIA
       subtasks, decompose_dur = Timing.timed { decomposer.decompose(prompt) }
 
       if subtasks.empty?
+        # A probe stopped by a robot guard ends the turn (GuardMonitor reports it).
+        return true if GuardMonitor.stopped_since?(@guard_mark)
+
         @ui_presenter.display_info("Prompt cannot be meaningfully decomposed. Running normally.")
         return false
       end
@@ -139,8 +156,7 @@ module AIA
       present_result(final, prompt: prompt, ui_presenter: @ui_presenter, tracker: @tracker)
       true
     rescue StandardError => e
-      @ui_presenter.display_info("Decomposition failed: #{e.message}. Falling back to normal mode.")
-      false
+      ends_turn?('Decomposition', e)
     end
 
     def announce_subtasks(subtasks)
@@ -199,30 +215,19 @@ module AIA
       @ui_presenter.display_info(lines.join("\n"))
     end
 
-    # :reek:TooManyStatements -- ordered eligibility gates (server count, discovery, grouping) before the network run
     def handle_concurrent_mcp(prompt, _taken = nil)
-      cfg = AIA.config
-      return false unless (cfg.mcp_servers || []).size > 1
-
-      discovery = MCPDiscovery.new
-      relevant = discovery.discover(cfg)
-      return false if relevant.size <= 1
-
-      grouper = MCPGrouper.new
-      groups = grouper.group(relevant)
-      return false if groups.size < 2
+      cfg    = AIA.config
+      groups = MCPGrouper.concurrent_groups(cfg)
+      return false unless groups
 
       @ui_presenter.display_info("Running concurrent MCP across #{groups.size} server groups...")
 
       network = RobotFactory.build_concurrent_mcp_network(cfg, groups)
       result = @ui_presenter.with_spinner("Processing (concurrent)") { network.run(message: prompt) }
-      extract_content(result)
-
       present_result(result, prompt: prompt, ui_presenter: @ui_presenter, tracker: @tracker)
       true
     rescue StandardError => e
-      @ui_presenter.display_info("Concurrent MCP failed: #{e.message}. Falling back to normal mode.")
-      false
+      ends_turn?('Concurrent MCP', e)
     end
 
     def handle_orchestration(prompt, _taken = nil)
@@ -238,7 +243,8 @@ module AIA
 
       true  # always consume the prompt; never fall through to normal mode
     rescue StandardError => e
-      @ui_presenter.display_info("Orchestration failed: #{e.class}: #{e.message}")
+      guard_stop = GuardMonitor.handled?(e) || GuardMonitor.stopped_since?(@guard_mark)
+      @ui_presenter.display_info("Orchestration failed: #{e.class}: #{e.message}") unless guard_stop
       @ui_presenter.display_separator
       true
     end

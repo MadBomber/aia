@@ -1,11 +1,11 @@
 # lib/aia/directives/configuration_directives.rb
 
 module AIA
+  # :reek:TooManyMethods -- each config directive (/config, /model, /temperature, ...) plus its small value-parsing helpers
   class ConfigurationDirectives < Directive
     state_setting! :model
 
     desc "View or set configuration values"
-    # :reek:TooManyStatements -- view/set dispatch on arg count, coercing booleans and dot-notation keys before writing
     def config(args = [], context_manager = nil)
       args = Array(args)
       cfg  = AIA.config
@@ -18,29 +18,7 @@ module AIA
       else
         config_item = args.shift
         # Only the separator in "key = value" is dropped; '=' inside a value stays.
-        new_value   = args.join(' ').strip.sub(/\A=\s*/, '')
-
-        # Resolve the leaf key name regardless of dot-notation (flags.debug → debug)
-        leaf_key = config_item.to_s.split('.').last
-
-        boolean = AIA.respond_to?("#{leaf_key}?")
-        new_value = if boolean
-                      %w[true t yes y on 1 yea yeah yep yup].include?(new_value.downcase)
-                    else
-                      typed_config_value(config_item, new_value)
-                    end
-
-        if new_value.is_a?(String) && numeric_config_key?(config_item)
-          $stderr.puts "Warning: '#{config_item}' needs a number, got '#{new_value}'"
-          return ""
-        end
-
-        if write_config_value(config_item, new_value)
-          AIA::LoggerManager.reconfigure_levels!
-        else
-          $stderr.puts "Warning: Unknown config option '#{config_item}'"
-          AIA::LoggerManager.aia_logger.warn("Unknown config option '#{config_item}'")
-        end
+        set_config_value(config_item, args.join(' ').strip.sub(/\A=\s*/, ''))
       end
       ""
     end
@@ -101,6 +79,57 @@ module AIA
     end
 
     private
+
+    # /config KEY VALUE: coerce +raw+ to the key's type, check it, store it.
+    # :reek:TooManyStatements -- coerce, two validity checks, then write and report; one guarded step per line
+    def set_config_value(config_item, raw)
+      new_value = coerce_config_value(config_item, raw)
+
+      if new_value.is_a?(String) && numeric_config_key?(config_item)
+        $stderr.puts "Warning: '#{config_item}' needs a number, got '#{new_value}'"
+        return
+      end
+
+      problem = robot_setting_problem(config_item, new_value)
+      return $stderr.puts("Warning: #{problem}") if problem
+
+      if write_config_value(config_item, new_value)
+        AIA::LoggerManager.reconfigure_levels!
+      else
+        $stderr.puts "Warning: Unknown config option '#{config_item}'"
+        AIA::LoggerManager.aia_logger.warn("Unknown config option '#{config_item}'")
+      end
+    end
+
+    # A boolean key takes yes/no words; any other key the type of its default.
+    def coerce_config_value(config_item, raw)
+      robot_key = robot_setting_path(config_item)&.last
+      return robot_unset_value(robot_key) if robot_key && RobotSettings.unset_word?(raw)
+
+      # Resolve the leaf key name regardless of dot-notation (flags.debug → debug)
+      leaf_key = config_item.to_s.split('.').last
+      return %w[true t yes y on 1 yea yeah yep yup].include?(raw.downcase) if AIA.respond_to?("#{leaf_key}?")
+
+      typed_config_value(config_item, raw)
+    end
+
+    # The robot: section path [:robot, key] for a /config key, else nil.
+    def robot_setting_path(config_item)
+      path = config_key_path(config_item)
+      path if path&.first == :robot && path.size == 2
+    end
+
+    # What is wrong with a robot: value (RobotSettings.problem), or nil.
+    def robot_setting_problem(config_item, value)
+      path = robot_setting_path(config_item)
+      path && RobotSettings.problem(path.last, value)
+    end
+
+    # The value that removes a robot: setting (/config robot.KEY none):
+    # auto_compact goes back to none, any other key to unset.
+    def robot_unset_value(key)
+      key == :auto_compact ? 'none' : nil
+    end
 
     # One CSV row for a single recorded turn.
     def cost_row(turn, has_similarity)

@@ -68,6 +68,7 @@ The file uses the same sections as the built-in defaults. You can use as many or
 | `logger` | Where the aia, LLM and MCP logs go and how detailed they are. |
 | `mcp_servers` | MCP servers to connect to. |
 | `concurrency` | Running MCP servers in parallel. |
+| `robot` | Robot guards: automatic context compaction, the tool-call limit, token and cost budgets. |
 | `paths` | aia's own directory and the plugins directory. |
 | `require_libs` | Ruby libraries to load at startup. |
 
@@ -100,6 +101,18 @@ models:
 ```
 
 See [Local Models](../extending/local-models.md).
+
+### Keep long chats and tool loops in bounds
+
+```yaml
+robot:
+  auto_compact: context_window   # compress old turns as the window fills
+  context_window: 8192           # the window your local model was loaded with
+  max_tool_rounds: 25            # stop a turn after 25 tool calls
+  token_budget: 500000           # per robot
+```
+
+Leave out `context_window` for cloud models; robot_lab knows their windows. See [`robot`](../reference/config-keys.md#robot).
 
 ### Keep prompts in a project or a synced folder
 

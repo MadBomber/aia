@@ -9,36 +9,13 @@ module AIA
       # No prompt dependency — just handles user input for parameter collection
     end
 
-    # :reek:TooManyStatements -- one Reline round-trip: question build, readline, Ctrl+D/empty fallbacks, prompt_proc restore
+    # Ask for a value on the terminal. No terminal, Ctrl+D or an empty answer
+    # falls back to the default, or raises when the parameter has none.
     def request_variable_value(variable_name:, default_value: nil)
-      return default_or_required(variable_name, default_value) unless terminal?
+      value = terminal? ? read_from_terminal(question_for(variable_name, default_value)) : nil
+      return value unless value.nil? || value.empty?
 
-      Reline::HISTORY.clear
-
-      question = if default_value.nil?
-                   "Value for #{variable_name} (required): "
-                 else
-                   "Value for #{variable_name} (#{default_value}): "
-                 end
-
-      Reline.output = $stdout
-
-      original_prompt_proc = Reline.line_editor.prompt_proc
-
-      begin
-        input = Reline.readline(question, true)
-
-        return default_or_required(variable_name, default_value) if input.nil? # Ctrl+D
-
-        value = input.strip
-        return default_or_required(variable_name, default_value) if value.empty?
-
-        value
-      rescue Interrupt
-        raise AIA::Error, "Variable input interrupted."
-      ensure
-        Reline.line_editor.prompt_proc = original_prompt_proc
-      end
+      default_or_required(variable_name, default_value)
     end
 
     private
@@ -46,6 +23,26 @@ module AIA
     # No terminal to ask (piped stdin with no /dev/tty): fall back to defaults.
     def terminal?
       $stdin.tty?
+    end
+
+    def question_for(variable_name, default_value)
+      hint = default_value.nil? ? 'required' : default_value
+      "Value for #{variable_name} (#{hint}): "
+    end
+
+    # One Reline round-trip. Returns the stripped answer, or nil on Ctrl+D.
+    def read_from_terminal(question)
+      Reline::HISTORY.clear
+      Reline.output = $stdout
+      original_prompt_proc = Reline.line_editor.prompt_proc
+
+      begin
+        Reline.readline(question, true)&.strip
+      rescue Interrupt
+        raise AIA::Error, "Variable input interrupted."
+      ensure
+        Reline.line_editor.prompt_proc = original_prompt_proc
+      end
     end
 
     def default_or_required(variable_name, default_value)

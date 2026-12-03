@@ -135,7 +135,7 @@ class ExecutionDirectivesTest < Minitest::Test
   def test_verify_rejects_invalid_delta
     %w[abc -0.2].each do |arg|
       result = @instance.verify([arg])
-      assert_match(/Usage: \/verify/, result)
+      assert_match(%r{Usage: /verify}, result)
       assert_equal false, AIA.turn_state.force_verify
     end
   end

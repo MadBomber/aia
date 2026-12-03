@@ -57,42 +57,42 @@ class VerificationNetworkTest < Minitest::Test
 
   def test_single_model_is_used_for_all_three_robots
     built = capture_robots(@config)
-    assert_equal %w[gpt-4o-mini gpt-4o-mini gpt-4o-mini], built.map { |b| b[:model].name }
+    assert_equal(%w[gpt-4o-mini gpt-4o-mini gpt-4o-mini], built.map { |b| b[:model].name })
   end
 
   def test_two_models_split_the_verifiers_and_first_reconciles
     @config.models = [model('m0'), model('m1')]
     built = capture_robots(@config)
-    assert_equal %w[m0 m1 m0], built.map { |b| b[:model].name }
+    assert_equal(%w[m0 m1 m0], built.map { |b| b[:model].name })
   end
 
   def test_three_models_give_each_robot_its_own_model
     @config.models = [model('m0'), model('m1'), model('m2')]
     built = capture_robots(@config)
-    assert_equal %w[m0 m1 m2], built.map { |b| b[:model].name }
-    assert_equal %w[verifier-a verifier-b reconciler], built.map { |b| b[:name] }
+    assert_equal(%w[m0 m1 m2], built.map { |b| b[:model].name })
+    assert_equal(%w[verifier-a verifier-b reconciler], built.map { |b| b[:name] })
   end
 
   def test_without_delta_every_robot_uses_the_configured_temperature
     built = capture_robots(@config)
-    assert_equal [0.7, 0.7, 0.7], built.map { |b| b[:config].to_h[:temperature] }
+    assert_equal([0.7, 0.7, 0.7], built.map { |b| b[:config].to_h[:temperature] })
   end
 
   def test_delta_spreads_verifier_temperatures_and_keeps_reconciler
     built = capture_robots(@config, temperature_delta: 0.3)
-    assert_equal [0.4, 1.0, 0.7], built.map { |b| b[:config].to_h[:temperature] }
+    assert_equal([0.4, 1.0, 0.7], built.map { |b| b[:config].to_h[:temperature] })
     assert_equal 2048, built.first[:config].to_h[:max_tokens]
   end
 
   def test_delta_is_clamped_to_valid_temperature_range
     built = capture_robots(@config, temperature_delta: 0.9)
-    assert_equal [0.0, 1.0], built.first(2).map { |b| b[:config].to_h[:temperature] }
+    assert_equal([0.0, 1.0], built.first(2).map { |b| b[:config].to_h[:temperature] })
   end
 
   def test_delta_is_ignored_when_model_has_no_temperature
     built = capture_robots(@config, run_config: RobotLab::RunConfig.new(max_tokens: 2048),
                                     temperature_delta: 0.3)
-    assert_equal [nil, nil, nil], built.map { |b| b[:config].to_h[:temperature] }
+    assert_equal([nil, nil, nil], built.map { |b| b[:config].to_h[:temperature] })
   end
 
   def test_each_robot_gets_a_run_config_for_its_own_model
@@ -100,7 +100,7 @@ class VerificationNetworkTest < Minitest::Test
     stub_temperature_support('warm' => true, 'cold' => false)
 
     built = capture_robots(@config, run_config: nil, temperature_delta: 0.3)
-    assert_equal [0.4, nil, 0.7], built.map { |b| b[:config].to_h[:temperature] }
+    assert_equal([0.4, nil, 0.7], built.map { |b| b[:config].to_h[:temperature] })
   end
 
   def test_delta_reaches_a_second_model_that_accepts_temperature
@@ -108,7 +108,19 @@ class VerificationNetworkTest < Minitest::Test
     stub_temperature_support('warm' => true, 'cold' => false)
 
     built = capture_robots(@config, run_config: nil, temperature_delta: 0.3)
-    assert_equal [nil, 1.0, nil], built.map { |b| b[:config].to_h[:temperature] }
+    assert_equal([nil, 1.0, nil], built.map { |b| b[:config].to_h[:temperature] })
+  end
+
+  def test_verifier_robot_passes_its_settings_and_the_shared_tools_to_build_robot
+    spec       = model('m0')
+    run_config = RobotLab::RunConfig.new(temperature: 0.4)
+    shared     = { local_tools: [:tool], mcp: [:server] }
+    AIA::RobotFactory.expects(:build_robot)
+                     .with(spec, name: 'verifier-a', system_prompt: 'check it', config: run_config,
+                                 local_tools: [:tool], mcp: [:server])
+                     .returns(:robot)
+
+    assert_equal :robot, AIA::VerificationNetwork.verifier_robot(spec, 'verifier-a', 'check it', run_config, shared)
   end
 
   private

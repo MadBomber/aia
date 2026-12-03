@@ -13,6 +13,7 @@ Every key in the configuration can be set with an environment variable. Take the
 | `output.file` | `AIA_OUTPUT__FILE` |
 | `flags.tokens` | `AIA_FLAGS__TOKENS` |
 | `logger.llm.level` | `AIA_LOGGER__LLM__LEVEL` |
+| `robot.max_tool_rounds` | `AIA_ROBOT__MAX_TOOL_ROUNDS` |
 | `require_libs` | `AIA_REQUIRE_LIBS` |
 
 [Configuration Keys](../reference/config-keys.md) lists the variable for every key.

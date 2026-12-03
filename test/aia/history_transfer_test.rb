@@ -10,13 +10,21 @@ class HistoryTransferTest < Minitest::Test
 
   # A robot double: records every run and answers with a fixed reply.
   class FakeRobot
-    attr_reader :runs
-    attr_accessor :messages
+    attr_reader :runs, :replaced
+    attr_accessor :messages, :budget_ledger
 
     def initialize(messages = [], reply: "summary text")
       @messages = messages
       @reply    = reply
       @runs     = []
+    end
+
+    def name = "Tobor"
+
+    # [role, content] pairs, as Robot#replace_messages was given them.
+    def replace_messages(list)
+      @replaced = list.map { |m| m.is_a?(Hash) ? [m[:role], m[:content]] : [m.role, m.content] }
+      self
     end
 
     def run(prompt, **opts)
@@ -127,14 +135,15 @@ class HistoryTransferTest < Minitest::Test
     assert_empty new_robot.runs
   end
 
-  def test_replay_history_warns_instead_of_raising
-    old = FakeRobot.new([msg(:user, "hi")])
-    broken = FakeRobot.new
+  def test_replay_history_failure_carries_the_turns_over
+    old = FakeRobot.new([msg(:user, "hi"), msg(:assistant, "hello")])
+    broken = FakeRobot.new([msg(:system, "You are new.")])
     def broken.run(*, **) = raise(StandardError, "something broke")
 
     _, err = capture_io { AIA::HistoryTransfer.replay_history(old, broken) }
 
-    assert_includes err, "Warning: History replay failed: something broke"
+    assert_equal "Note: Replaying the conversation failed (something broke); carried the 2 earlier messages over unchanged.\n", err
+    assert_equal [[:system, "You are new."], [:user, "hi"], [:assistant, "hello"]], broken.replaced
   end
 
   # ---------------------------------------------------------------------------
@@ -186,12 +195,59 @@ class HistoryTransferTest < Minitest::Test
     assert_empty new_robot.runs
   end
 
-  def test_summarize_history_warns_instead_of_raising
+  def test_summarize_history_failure_carries_the_turns_over
     old = FakeRobot.new([msg(:user, "hi")])
     def old.run(*, **) = raise(StandardError, "summarize broke")
+    new_robot = FakeRobot.new([msg(:system, "You are new.")])
 
-    _, err = capture_io { AIA::HistoryTransfer.summarize_history(old, FakeRobot.new) }
+    _, err = capture_io { AIA::HistoryTransfer.summarize_history(old, new_robot) }
 
-    assert_includes err, "Warning: History summarization failed: summarize broke"
+    assert_includes err, "Note: Summarizing the conversation failed (summarize broke); carried the 1 earlier messages"
+    assert_equal [[:system, "You are new."], [:user, "hi"]], new_robot.replaced
+  end
+
+  def test_summarize_history_skips_an_old_chief_with_no_budget_left
+    old = FakeRobot.new([msg(:user, "hi"), msg(:assistant, "hello")])
+    old.budget_ledger = RobotLab::Budget::Ledger.new(limits: { tokens: 10 }, consumed: { tokens: 25 })
+    a = FakeRobot.new
+    b = FakeRobot.new
+
+    _, err = capture_io { AIA::HistoryTransfer.summarize_history(old, FakeNetwork.new(a, b)) }
+
+    assert_empty old.runs
+    assert_equal "Note: Tobor has no budget left to summarize the conversation; " \
+                 "carried the 2 earlier messages over unchanged.\n", err
+    assert_equal [[:user, "hi"], [:assistant, "hello"]], a.replaced
+    assert_equal a.replaced, b.replaced
+    assert_empty a.runs
+  end
+
+  # ---------------------------------------------------------------------------
+  # exhausted? / carry_over
+  # ---------------------------------------------------------------------------
+
+  def test_exhausted
+    robot = FakeRobot.new
+    refute AIA::HistoryTransfer.exhausted?(robot)
+    refute AIA::HistoryTransfer.exhausted?(Object.new)
+
+    robot.budget_ledger = RobotLab::Budget::Ledger.new(limits: { tokens: 10, cost: 1.0 }, consumed: { tokens: 5 })
+    refute AIA::HistoryTransfer.exhausted?(robot)
+
+    robot.budget_ledger = RobotLab::Budget::Ledger.new(limits: { tokens: 10, cost: 1.0 }, consumed: { cost: 1.0 })
+    assert AIA::HistoryTransfer.exhausted?(robot)
+  end
+
+  def test_carry_over_without_turns_does_nothing
+    new_robot = FakeRobot.new
+
+    _, err = capture_io { AIA::HistoryTransfer.carry_over(nil, new_robot, "why") }
+
+    assert_empty err
+    assert_nil new_robot.replaced
+  end
+
+  def test_carry_turns_skips_a_robot_without_replace_messages
+    assert_nil AIA::HistoryTransfer.carry_turns(Object.new, [msg(:user, "hi")])
   end
 end

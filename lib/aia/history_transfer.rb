@@ -60,15 +60,18 @@ module AIA
     # Performance: O(N) API calls per recipient, where N = number of user
     # messages. Each user message triggers a full LLM round-trip on the new
     # model. MCP/tools are disabled during replay to avoid side effects.
+    # If the replay fails part way, the turns are carried over as they were
+    # (see #carry_over), so the conversation is never dropped.
     def replay_history(old_robot, new_robot)
-      user_turns = conversation(old_robot).select { it.role == :user }
+      turns      = conversation(old_robot)
+      user_turns = turns.select { it.role == :user }
       return if user_turns.empty?
 
       recipients(new_robot).each do |robot|
         user_turns.each { robot.run(it.content.to_s, mcp: :none, tools: :none) }
       end
     rescue StandardError => e
-      $stderr.puts "Warning: History replay failed: #{e.message}"
+      carry_over(turns, new_robot, "Replaying the conversation failed (#{e.message})")
     end
 
     # Summarize conversation history and inject into new robot.
@@ -76,20 +79,78 @@ module AIA
     # Performance: one summary call on the old model, plus one injection call
     # per recipient, regardless of conversation length. Faster than :replay
     # for conversations with >2 turns, but loses per-turn context fidelity.
+    #
+    # The summary is asked of the old chief. When its token or cost budget
+    # is used up it would refuse, so the turns are carried over as they were
+    # without asking; the same happens when the summary fails. A guard stop
+    # of the old chief here is not reported with GuardMonitor's usual advice
+    # ("/model to rebuild the crew"): the crew is being rebuilt right now.
     def summarize_history(old_robot, new_robot)
       turns = conversation(old_robot)
       return if turns.empty?
 
-      transcript = turns.map { "#{it.role}: #{it.content}" }.join("\n")
-      summary    = chief_of(old_robot).run("Summarize this conversation concisely for context transfer:\n#{transcript}",
-                                           mcp: :none, tools: :none)
-      content = summary.respond_to?(:reply) ? summary.reply : summary.to_s
+      chief = chief_of(old_robot)
+      return carry_over(turns, new_robot, "#{chief.name} has no budget left to summarize the conversation") if exhausted?(chief)
 
+      inject_summary(summarize(chief, turns), new_robot)
+    rescue StandardError => e
+      GuardMonitor.withdraw(e)
+      carry_over(turns, new_robot, "Summarizing the conversation failed (#{e.message})")
+    end
+
+    # The old chief's summary of +turns+. When writing it is what pushed the
+    # old chief over its budget, the summary was still written: use it.
+    def summarize(chief, turns)
+      transcript = turns.map { "#{it.role}: #{it.content}" }.join("\n")
+      summary    = ask_for_summary(chief, "Summarize this conversation concisely for context transfer:\n#{transcript}")
+      summary.respond_to?(:reply) ? summary.reply : summary.to_s
+    end
+
+    def ask_for_summary(chief, request)
+      chief.run(request, mcp: :none, tools: :none)
+    rescue RobotLab::InferenceError => e
+      answer = RobotGuard.completed_result(e, chief)
+      raise unless answer
+
+      GuardMonitor.withdraw(e)
+      answer
+    end
+
+    def inject_summary(content, new_robot)
       recipients(new_robot).each do |robot|
         robot.run("Context from previous conversation: #{content}", mcp: :none, tools: :none)
       end
-    rescue StandardError => e
-      $stderr.puts "Warning: History summarization failed: #{e.message}"
+    end
+
+    # True when +robot+ has a token or cost budget with nothing left.
+    def exhausted?(robot)
+      ledger = robot.respond_to?(:budget_ledger) ? robot.budget_ledger : nil
+      return false unless ledger
+
+      ledger.limits.each_key.any? { ledger.remaining(it) <= 0 }
+    end
+
+    # Put +turns+ (user/assistant text) straight into every new robot's
+    # conversation, after its own system prompt, and say so in one line.
+    # The fallback when a replay or summary cannot run.
+    #
+    # @param turns [Array<RubyLLM::Message>, nil]
+    # @param new_robot [RobotLab::Robot, RobotLab::Network]
+    # @param reason [String] why the turns are carried over as they were
+    def carry_over(turns, new_robot, reason)
+      turns = Array(turns)
+      return if turns.empty?
+
+      recipients(new_robot).each { carry_turns(it, turns) }
+      $stderr.puts "Note: #{reason}; carried the #{turns.size} earlier messages over unchanged."
+    end
+
+    # Replace +robot+'s conversation with its system prompt plus +turns+.
+    def carry_turns(robot, turns)
+      return unless robot.respond_to?(:replace_messages)
+
+      system = Array(robot.messages).select { it.role == :system }
+      robot.replace_messages(system + turns.map { { role: it.role, content: it.content.to_s } })
     end
   end
 end

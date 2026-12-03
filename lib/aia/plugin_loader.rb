@@ -49,15 +49,7 @@ module AIA
           name = File.basename(path, '.rb')
           remove_definitions(registry[name]) if registry.key?(name)
 
-          before = current_definitions
-          begin
-            load(path)
-          rescue ScriptError, StandardError
-            discard_partial_load(name, before, config)
-            raise
-          end
-          defined = diff_definitions(before, current_definitions)
-
+          defined = load_tracking_definitions(path, name, config)
           registry[name] = { path: path, signature: signature(path), defined: defined }
           sync_config(config)
           name
@@ -120,6 +112,21 @@ module AIA
           methods:   Object.private_instance_methods(false) + Object.instance_methods(false),
           constants: Object.constants(false)
         }
+      end
+
+      # Load +path+ and return what it defined. If loading raises, the partial
+      # definitions are discarded (see #discard_partial_load) and the error re-raised.
+      #
+      # @return [Hash{Symbol=>Array<Symbol>}]
+      def load_tracking_definitions(path, name, config)
+        before = current_definitions
+        begin
+          load(path)
+        rescue ScriptError, StandardError
+          discard_partial_load(name, before, config)
+          raise
+        end
+        diff_definitions(before, current_definitions)
       end
 
       # What appeared between two snapshots.

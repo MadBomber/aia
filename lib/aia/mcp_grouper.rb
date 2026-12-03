@@ -8,6 +8,32 @@
 
 module AIA
   class MCPGrouper
+    DEFAULT_CONCURRENCY_THRESHOLD = 2
+
+    # The server groups for a concurrent MCP run, or nil when running
+    # concurrently isn't worth it: fewer than two configured servers, at most
+    # one selected by discovery (--mcp-use/--mcp-skip), or fewer independent
+    # groups than concurrency.threshold. Used by both the chat and pipeline paths.
+    #
+    # @param config the AIA configuration
+    # @return [Array<Array<Hash>>, nil]
+    def self.concurrent_groups(config)
+      return nil unless (config.mcp_servers || []).size > 1
+
+      relevant = MCPDiscovery.new.discover(config)
+      return nil if relevant.size <= 1
+
+      groups = new.group(relevant)
+      groups.size < concurrency_threshold(config) ? nil : groups
+    end
+
+    # concurrency.threshold from config, or 2 when it isn't set.
+    def self.concurrency_threshold(config)
+      concurrency = config.respond_to?(:concurrency) ? config.concurrency : nil
+      threshold   = concurrency.threshold if concurrency.respond_to?(:threshold)
+      threshold || DEFAULT_CONCURRENCY_THRESHOLD
+    end
+
     # Group MCP servers into independent sets.
     #
     # @param servers [Array<Hash>] MCP server configs

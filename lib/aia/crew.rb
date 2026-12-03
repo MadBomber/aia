@@ -33,6 +33,7 @@ module AIA
         local_tools:   chief_local_tools(chief),
         **chief_mcp(chief),
         **ToolApprover.options(AIA.config),
+        **RobotFactory.infra_options(AIA.config),
         **model_opts(spec)
       )
       crew.add_robot(robot)

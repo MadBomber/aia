@@ -471,6 +471,7 @@ class ConfigDefaultProviderTest < Minitest::Test
     ENV["AIA_MODEL"] = original_model if original_model
     file&.unlink
   end
+
   # A bare model id that is also a provider slug ("mistral") means that
   # provider's default model only when no --provider is given. With
   # --provider it is an unprefixed model id like any other.

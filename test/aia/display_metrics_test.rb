@@ -102,9 +102,10 @@ class DisplayMetricsTest < Minitest::Test
   # RubyLLM::Message, and the elapsed seconds from RobotResult#duration.
 
   def test_display_metrics_network_result
-
-    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'claude-sonnet-4', robot_name: 'Lyric', duration: 4.2, reply: 'A answer')
-    robot_b = robot_result(input_tokens: 200, output_tokens: 80, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 2.1, reply: 'B answer')
+    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'claude-sonnet-4', robot_name: 'Lyric', duration: 4.2,
+                           reply: 'A answer')
+    robot_b = robot_result(input_tokens: 200, output_tokens: 80, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 2.1,
+                           reply: 'B answer')
 
     flow_result = SimpleFlow::Result.new(
       :ok, context: { lyric: robot_a, spark: robot_b }
@@ -127,7 +128,8 @@ class DisplayMetricsTest < Minitest::Test
   end
 
   def test_display_metrics_network_skips_run_params
-    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 1.5, reply: 'Answer')
+    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 1.5,
+                           reply: 'Answer')
 
     flow_result = SimpleFlow::Result.new(
       :ok, context: { run_params: { message: 'test' }, spark: robot_a }
@@ -172,9 +174,10 @@ class DisplayMetricsTest < Minitest::Test
   # --- similarity scoring in network metrics ---
 
   def test_display_network_metrics_includes_similarity_scores
-
-    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'claude-sonnet-4', robot_name: 'Lyric', duration: 4.2, reply: 'Ruby is a dynamic programming language designed for productivity.')
-    robot_b = robot_result(input_tokens: 200, output_tokens: 80, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 2.1, reply: 'Ruby is a dynamic programming language designed for productivity.')
+    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'claude-sonnet-4', robot_name: 'Lyric', duration: 4.2,
+                           reply: 'Ruby is a dynamic programming language designed for productivity.')
+    robot_b = robot_result(input_tokens: 200, output_tokens: 80, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 2.1,
+                           reply: 'Ruby is a dynamic programming language designed for productivity.')
 
     flow_result = SimpleFlow::Result.new(
       :ok, context: { lyric: robot_a, spark: robot_b }
@@ -191,7 +194,8 @@ class DisplayMetricsTest < Minitest::Test
   end
 
   def test_display_network_metrics_no_similarity_for_single_model
-    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 1.5, reply: 'Answer')
+    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 1.5,
+                           reply: 'Answer')
 
     flow_result = SimpleFlow::Result.new(
       :ok, context: { spark: robot_a }

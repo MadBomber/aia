@@ -40,6 +40,7 @@ module AIA
         adopt_pipeline_head(config)
         process_role_configuration(config)
         validate_model_roles(config)
+        validate_robot_settings(config)
         validate_required_prompt_id(config)
         validate_plugins_dir(config)
         handle_fuzzy_search_prompt_id(config)
@@ -77,12 +78,9 @@ module AIA
       # Open /dev/tty before touching $stdin: with no controlling terminal
       # (cron, CI, ssh without -t) a failed reopen leaves $stdin unusable.
       def reattach_stdin_to_terminal
-        tty = File.open('/dev/tty')
+        File.open('/dev/tty') { |tty| $stdin.reopen(tty) }
       rescue SystemCallError
         nil
-      else
-        $stdin.reopen(tty)
-        tty.close
       end
 
       def process_prompt_id_from_args(config, remaining_args)
@@ -433,6 +431,12 @@ module AIA
 
           AIA::RoleCatalog.validate!(role, dir: prompts.dir, prefix: prompts.roles_prefix, extname: prompts.extname)
         end
+      end
+
+      # The robot: guards (budgets, tool-call limit, auto-compaction) must be
+      # valid before any robot is built.
+      def validate_robot_settings(config)
+        AIA::RobotSettings.validate!(AIA::RobotSettings.values(config))
       end
 
       # The local tools a session would offer: loaded the same way

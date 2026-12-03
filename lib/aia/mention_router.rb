@@ -153,7 +153,7 @@ module AIA
       finalize_reply(bot, prompt, result, content, elapsed)
       content
     rescue StandardError => e
-      @ui_presenter.display_info("Error from #{name}: #{e.class}: #{e.message}")
+      report_error(bot, e)
       nil
     end
 
@@ -182,15 +182,23 @@ module AIA
     end
 
     # Render one crew member's reply on the main thread.
+    # A call that pushed the robot over its budget still answered (see
+    # GuardMonitor.answer_after): that answer is shown like any other.
     def render_member(prompt, bot, result, elapsed, error)
-      if error
-        @ui_presenter.display_info("Error from #{bot.name}: #{error.class}: #{error.message}")
-        return
-      end
+      result ||= GuardMonitor.answer_after(error, bot) if error
+      return report_error(bot, error) unless result
 
       content = extract_content(result)
       @ui_presenter.display_ai_response(reply_block(bot, content, elapsed))
       finalize_reply(bot, prompt, result, content, elapsed)
+    end
+
+    # A robot's failure, unless it was a robot guard (tool-call limit,
+    # budget): GuardMonitor reports those once the turn is over.
+    def report_error(bot, error)
+      return if GuardMonitor.handled?(error, bot)
+
+      @ui_presenter.display_info("Error from #{bot.name}: #{error.class}: #{error.message}")
     end
 
     def reply_block(bot, content, elapsed)

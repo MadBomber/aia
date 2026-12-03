@@ -87,4 +87,122 @@ class RobotSyncTest < Minitest::Test
     second.expects(:update).with(temperature: 0.1, provider_options: {})
     sync.call(crew)
   end
+
+  # --- robot: guards ---------------------------------------------------------
+
+  # A chief with (or without) a conversation, as HistoryTransfer reads it.
+  def chief_with(messages)
+    chief = OpenStruct.new(messages: messages)
+    OpenStruct.new(chief: chief, crew: [chief])
+  end
+
+  def turn(role, content) = OpenStruct.new(role: role, content: content)
+
+  def test_guard_change_rebuilds_a_fresh_client_cleanly
+    client = chief_with([turn(:system, 'You are Tobor.')])
+    sync   = guard_sync(client)
+    @config.robot = { max_tool_rounds: 5 }
+
+    refute_same client, sync.call(client)
+    assert_equal [:clean], @factory.rebuilds
+  end
+
+  # A RobotSync whose notes are collected in @notes.
+  def guard_sync(client)
+    @notes = []
+    AIA::RobotSync.new(@config, client, factory: @factory, notify: ->(line) { @notes << line })
+  end
+
+  def test_guard_change_keeps_a_client_that_has_a_conversation
+    client = chief_with([turn(:user, 'hi'), turn(:assistant, 'hello')])
+    sync   = guard_sync(client)
+    @config.robot = { token_budget: 1000 }
+
+    assert_same client, sync.call(client)
+    assert_same client, sync.call(client)
+    assert_empty @factory.rebuilds
+  end
+
+  def test_guard_change_on_a_running_client_says_when_it_applies_once
+    client = chief_with([turn(:user, 'hi'), turn(:assistant, 'hello')])
+    sync   = guard_sync(client)
+    @config.robot = { token_budget: 1000, cost_budget: 0.5 }
+
+    sync.call(client)
+    sync.call(client)
+
+    assert_equal 1, @notes.size
+    assert_match(/\ANote: robot\.token_budget, robot\.cost_budget apply to robots built from now on/, @notes.first)
+  end
+
+  def test_removing_a_guard_is_noted_too
+    @config.robot = { token_budget: 1000 }
+    client = chief_with([turn(:user, 'hi')])
+    sync   = guard_sync(client)
+    @config.robot = { token_budget: 'none' }
+
+    sync.call(client)
+
+    assert_match(/robot\.token_budget applies/, @notes.first)
+  end
+
+  def test_an_invalid_guard_change_is_a_configuration_error
+    client = chief_with([turn(:user, 'hi')])
+    sync   = guard_sync(client)
+    @config.robot = { max_tool_rounds: -3 }
+
+    error = assert_raises(AIA::ConfigurationError) { sync.call(client) }
+
+    assert_equal 'robot.max_tool_rounds must be a positive whole number, got -3', error.message
+    assert_empty @notes
+  end
+
+  def test_an_invalid_guard_change_is_caught_before_a_fresh_rebuild
+    client = chief_with([])
+    sync   = guard_sync(client)
+    @config.robot = { cost_budget: 0 }
+
+    assert_raises(AIA::ConfigurationError) { sync.call(client) }
+    assert_empty @factory.rebuilds
+  end
+
+  def test_changed_guard_keys
+    client = chief_with([])
+    sync   = guard_sync(client)
+    @config.robot = { max_tool_rounds: 4 }
+
+    assert_equal [:max_tool_rounds], sync.changed_guard_keys
+  end
+
+  # stderr, so a one-shot `aia p1 p2 > out.txt` keeps the note out of out.txt.
+  def test_default_notify_prints_to_stderr
+    client = chief_with([turn(:user, 'hi')])
+    sync   = AIA::RobotSync.new(@config, client, factory: @factory)
+    @config.robot = { token_budget: 1000 }
+
+    out, err = capture_io { sync.call(client) }
+
+    assert_empty out
+    assert_match(/robot\.token_budget applies/, err)
+  end
+
+  def test_guard_change_keeps_a_client_with_recruits
+    client = chief_with([])
+    sync   = guard_sync(client)
+    client.crew << OpenStruct.new(messages: [])
+    @config.robot = { cost_budget: 1.0 }
+
+    assert_same client, sync.call(client)
+    assert_empty @factory.rebuilds
+  end
+
+  def test_guards_changed_and_fresh
+    client = chief_with([])
+    sync   = guard_sync(client)
+
+    refute sync.guards_changed?
+    assert sync.fresh?(client)
+    @config.robot = { doom_loop_threshold: 5 }
+    assert sync.guards_changed?
+  end
 end
