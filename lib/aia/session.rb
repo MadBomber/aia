@@ -55,6 +55,8 @@ module AIA
       # Repair and report robots stopped by a robot guard (tool-call limit,
       # budget) wherever they run, including inside special-mode networks.
       GuardMonitor.install!
+      # Say when robot.auto_compact compacted a conversation.
+      CompactionNotice.install!
 
       coordinator = StartupCoordinator.new(robot: nil, ui_presenter: @ui_presenter, mcp_manager: @mcp_manager)
       coordinator.prepare_task_board

@@ -15,6 +15,23 @@ module AIA
     MODES        = %i[clean replay summarize].freeze
     DEFAULT_MODE = :summarize
 
+    # What a continuation summary must hold. Shared by model switches and
+    # /compact --summary.
+    SUMMARY_INSTRUCTIONS = <<~TEXT
+      Summarize this conversation so that you, the assistant, can carry it on without the original messages. Write it for yourself, not for the user.
+
+      Capture:
+      - the user's goals and what they are working on
+      - decisions made, and the reasons given for them
+      - constraints and requirements
+      - the user's stated preferences (style, tools, conventions)
+      - important file paths, names, identifiers, commands and values, exactly as written
+      - open questions and unfinished work
+      - the best next steps
+
+      Write the summary itself and nothing else: no preamble, no closing remarks, no markdown code fences. Do not mention that this is a summary or that the conversation was shortened.
+    TEXT
+
     module_function
 
     # The history mode configured for model switches (config.model_switch_history),
@@ -98,11 +115,11 @@ module AIA
       carry_over(turns, new_robot, "Summarizing the conversation failed (#{e.message})")
     end
 
-    # The old chief's summary of +turns+. When writing it is what pushed the
-    # old chief over its budget, the summary was still written: use it.
+    # The old chief's continuation summary of +turns+ (see #summary_prompt).
+    # When writing it is what pushed the old chief over its budget, the
+    # summary was still written: use it.
     def summarize(chief, turns)
-      transcript = turns.map { "#{it.role}: #{it.content}" }.join("\n")
-      summary    = ask_for_summary(chief, "Summarize this conversation concisely for context transfer:\n#{transcript}")
+      summary = ask_for_summary(chief, summary_prompt(transcript(turns)))
       summary.respond_to?(:reply) ? summary.reply : summary.to_s
     end
 
@@ -151,6 +168,25 @@ module AIA
 
       system = Array(robot.messages).select { it.role == :system }
       robot.replace_messages(system + turns.map { { role: it.role, content: it.content.to_s } })
+    end
+
+    # "role: content" lines, one per message.
+    #
+    # @param turns [Array<#role, #content>]
+    # @return [String]
+    def transcript(turns)
+      turns.map { "#{it.role}: #{it.content}" }.join("\n")
+    end
+
+    # The prompt asking a model for a continuation summary of +transcript+.
+    #
+    # @param transcript [String] see #transcript
+    # @param focus [Array<String>, String, nil] words to give extra attention to
+    # @return [String]
+    def summary_prompt(transcript, focus = nil)
+      words = Array(focus).join(' ').strip
+      emphasis = words.empty? ? '' : "Give extra attention to anything about: #{words}\n\n"
+      "#{SUMMARY_INSTRUCTIONS}\n#{emphasis}Conversation:\n#{transcript}"
     end
   end
 end

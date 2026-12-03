@@ -568,9 +568,11 @@ Prompt sequencing is not driven by chat directives. Chain prompts with the
 |-----------|---------|-------------|---------|
 | `/checkpoint` | `/ckp`, `/cp` | Create a named context checkpoint | `/checkpoint save_point` |
 | `/restore` | | Restore context to a previous checkpoint | `/restore save_point` |
-| `/review` | `/context` | Display current context with checkpoint markers | `/review` |
+| `/review` | `/context` | Display current context with checkpoint markers and context-window use | `/review` |
 | `/checkpoints` | | List all available checkpoints | `/checkpoints` |
 | `/clear` | | Clear conversation history and checkpoints | `/clear` |
+| `/compact` | | Drop or condense less relevant turns; `--summary` replaces the conversation with one summary | `/compact --summary` |
+| `/search` | `/find` | Find earlier messages matching a query | `/search retry backoff` |
 
 #### Status & Info
 
@@ -678,9 +680,11 @@ Checkpoints: ruby_basics, oop_concepts
 **Key Features:**
 - **Auto-naming**: Checkpoints without names use incrementing integers (1, 2, 3...)
 - **Named checkpoints**: Use meaningful names like `/checkpoint before_refactor`
-- **Default restore**: `/restore` without a name restores to the last checkpoint
+- **Default restore**: `/restore` without a name restores to the checkpoint before the most recent one
 - **Context visualization**: `/context` shows checkpoint markers in conversation history
 - **Clean slate**: `/clear` removes all context and checkpoints
+- **Compaction**: `/compact` shrinks a long conversation (`--summary` replaces it with one summary); it saves a `pre-compact` checkpoint first, so `/restore pre-compact` undoes it
+- **Search**: `/search QUERY` lists the earlier messages that best match a query
 
 #### Custom Directive Examples
 

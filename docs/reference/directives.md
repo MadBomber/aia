@@ -30,6 +30,7 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/checkpoint`](#checkpoint) | `/ckp`, `/cp` | Chat | Shown | Save a point in the conversation |
 | [`/checkpoints_list`](#checkpoints_list) | `/checkpoints` | Chat | Shown | List checkpoints |
 | [`/clear`](#clear) | | Chat | Shown | Forget the conversation |
+| [`/compact`](#compact) | | Chat | Shown | Shrink the conversation to free context |
 | [`/compare`](#compare) | `/cmp` | Chat | Shown | Ask several models the same thing |
 | [`/concurrent`](#concurrent) | `/conc` | Chat | Next prompt | Query MCP server groups in parallel |
 | [`/config`](#config) | `/cfg` | Chat | Shown | Show or change settings |
@@ -54,6 +55,7 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/robots`](#robots) | | Chat | Shown | Show the active robot(s) |
 | [`/ruby`](#ruby) | `/rb` | Chat | Sent | Run Ruby (needs `--allow-ruby-eval`) |
 | [`/say`](#say) | | Chat | Shown | Speak text aloud |
+| [`/search`](#search) | `/find` | Chat | Shown | Find earlier messages in the conversation |
 | [`/skill`](#skill) | | Both | Sent | Insert a skill's text |
 | [`/skills`](#skills) | | Chat | Shown | List skills |
 | [`/spawn`](#spawn) | | Chat | Next prompt | One-off specialist robot |
@@ -119,7 +121,7 @@ Lists models with their provider, input price per million tokens, context window
 /checkpoint [NAME]
 ```
 
-Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. Checkpoints last only for the current session.
+Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. The name `pre-compact` is reserved for the checkpoint [`/compact`](#compact) saves. Checkpoints last only for the current session.
 
 ```text
 /checkpoint before_refactor
@@ -154,6 +156,54 @@ Removes the conversation history from every robot in the session. The system pro
 ```text
 /clear
 Chat context cleared.
+```
+
+## /compact
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/compact [--summary] [FOCUS...]
+```
+
+Shrinks the conversation of every robot in the session to free room in the context window.
+
+By default AIA compacts by relevance, using robot_lab's history compression. Each earlier message is compared with the last three exchanges: messages on the same subject are kept, messages on another subject are dropped, and those in between are condensed to a sentence or two by the session's first model. The last three exchanges, the system prompt and all tool calls and results are always kept, along with the message that asked for each kept tool call. A condensing request that comes back empty drops that message. Any `FOCUS` words are passed to the condensing requests as things to keep.
+
+With `--summary`, each robot's whole conversation is replaced by one summary message, written by the session's first model for the model to continue from: goals, decisions, constraints, your preferences, file paths and identifiers, open questions and next steps. The summary is followed by a short acknowledgement from the assistant, so the conversation still ends on an answer. The system prompt is kept. `FOCUS` words get extra attention in the summary.
+
+The summaries come from a separate short-lived robot with no tools and no MCP servers, so the requests don't appear in your conversation. It has the same [`robot`](config-keys.md#robot) budgets as any other robot, and what it spends is included in [`/cost`](#cost), as ordinary rows for the first model. If it can't be set up, the default mode drops the in-between messages instead and says so, and `--summary` stops with an error.
+
+Before changing anything, AIA saves the conversation as the checkpoint `pre-compact` (replacing an earlier one), so `/restore pre-compact` undoes the compaction. When there is nothing to compact, AIA says so and saves no checkpoint. If a summary request fails, nothing is changed and AIA prints one line saying why. When the request that crosses the summarizer's token or cost budget completes, its reply is still used, and the report says the budget is now spent:
+
+```text
+The summarizer's budget is now spent (Token budget reached: 51,200 tokens used of 50,000); its last reply was still used.
+```
+
+When a later request is refused because the budget is already spent, the default mode keeps what was already condensed, drops the remaining in-between messages (as it does with no summarizer), applies the result and says so:
+
+```text
+The summarizer hit its limit part way (Token budget reached: 51,200 tokens used of 50,000), so the remaining less relevant turns were dropped instead of condensed. Raise robot.token_budget with /config.
+```
+
+With `--summary`, a refused request changes nothing, and the line names the limit and the setting to raise:
+
+```text
+Compaction stopped, conversation unchanged: the summarizer hit its limit (Token budget reached: 51,200 tokens used of 50,000). Raise robot.token_budget with /config.
+```
+
+The relevance mode needs the `classifier` gem, which AIA installs.
+
+```text
+/compact
+Compacted the conversation by relevance.
+  Tobor: 24 → 15 messages, ~9,120 → ~4,310 tokens
+/restore pre-compact undoes this.
+
+/compact --summary database schema
+Replaced the conversation with a summary.
+  Tobor: 15 → 3 messages, ~4,310 → ~620 tokens
+/restore pre-compact undoes this.
 ```
 
 ## /compare
@@ -420,7 +470,7 @@ Reskilled 'critic' with security_review (clean slate).
 /restore [NAME]
 ```
 
-Returns the conversation to a checkpoint. Everything after it is discarded, and so are any checkpoints saved after it. Without a name, AIA restores the checkpoint before the most recent one. That takes at least two checkpoints.
+Returns the conversation to a checkpoint. Everything after it is discarded, and so are any checkpoints saved after it. Without a name, AIA restores the checkpoint before the most recent one. That takes at least two checkpoints, not counting the `pre-compact` checkpoint that [`/compact`](#compact) saves: `/compact` does not change where a bare `/restore` goes. Use `/restore pre-compact` to undo a compaction.
 
 ```text
 /restore before_refactor
@@ -431,7 +481,14 @@ Context restored to checkpoint 'before_refactor' (position 6).
 
 **Aliases:** `/context` · **Use in:** Chat · **Chat output:** Shown
 
-Prints the conversation so far, one numbered line per message, with 📍 markers where checkpoints were saved. Long messages are shortened, and tool calls are summarized.
+Prints the conversation so far, one numbered line per message, with 📍 markers where checkpoints were saved. A checkpoint saved before the conversation was changed (by `/compact`, `/restore`, or `/model` handing the history over) no longer marks a point in it; instead of a marker, the header names it on a line starting `Not in this conversation`. Long messages are shortened, and tool calls are summarized.
+
+The header includes the context use: the estimated tokens in the conversation (message characters / 4, the estimate robot_lab uses) and the share of the model's context window they fill. The window is `robot.context_window` when set, otherwise the model registry's value. For a model the registry doesn't know, only the tokens are shown.
+
+```text
+Total messages: 24
+Context use: ~9,120 tokens (7% of a 128,000-token window)
+```
 
 ## /robot
 
@@ -473,6 +530,23 @@ Speaks the text with your speak command (`--speak-command` or `audio.speak_comma
 
 ```text
 /say The build is green
+```
+
+## /search
+
+**Aliases:** `/find` · **Use in:** Chat · **Chat output:** Shown
+
+```text
+/search [@NAME] QUERY...
+```
+
+Finds the messages in the conversation that best match `QUERY` and prints up to five, best first, with their position (the number `/review` shows), who wrote them, the match score and the start of the text. Only your messages and the model's replies are searched; the system prompt and tool results are not. The search is on the chief's conversation, or a crew member's when the query starts with `@NAME`. A leading `@word` that names no robot is searched as part of the query. It matches word stems (via the `classifier` gem), so `migrate` finds `migrations`, but it does not match meaning.
+
+```text
+/search database migration
+Messages in Tobor's conversation matching "database migration" (best first):
+  #6 [User] 0.48  How should I order the database migrations for the users table?
+  #7 [Assistant] 0.41  Run the migration that creates users first, then the one that adds...
 ```
 
 ## /skill

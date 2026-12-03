@@ -45,6 +45,9 @@ module AIA
         next if prompt_id.nil? || prompt_id.empty?
 
         run_step(prompt_id, config, bridge)
+        # Conversations robot.auto_compact compacted during the step. display_info
+        # writes to stderr, so a one-shot answer on stdout stays clean.
+        CompactionNotice.drain.each { @ui.display_info(it) }
       end
     end
 

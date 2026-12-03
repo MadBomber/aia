@@ -250,4 +250,37 @@ class HistoryTransferTest < Minitest::Test
   def test_carry_turns_skips_a_robot_without_replace_messages
     assert_nil AIA::HistoryTransfer.carry_turns(Object.new, [msg(:user, "hi")])
   end
+
+  def test_summarize_history_uses_the_continuation_summary_prompt
+    old = FakeRobot.new([msg(:user, "user turn")])
+
+    AIA::HistoryTransfer.summarize_history(old, FakeRobot.new)
+
+    assert old.runs.first.first.start_with?(AIA::HistoryTransfer::SUMMARY_INSTRUCTIONS)
+  end
+
+  # ---------------------------------------------------------------------------
+  # summary_prompt / transcript
+  # ---------------------------------------------------------------------------
+
+  def test_summary_prompt_is_written_for_the_assistant
+    prompt = AIA::HistoryTransfer.summary_prompt("user: hi")
+
+    assert_includes prompt, "Write it for yourself, not for the user."
+    %w[goals decisions constraints preferences paths questions next].each { assert_includes prompt, it }
+    assert_includes prompt, "no preamble"
+    assert_includes prompt, "no markdown code fences"
+    assert prompt.end_with?("Conversation:\nuser: hi")
+    refute_includes prompt, "extra attention"
+  end
+
+  def test_summary_prompt_gives_focus_words_extra_attention
+    prompt = AIA::HistoryTransfer.summary_prompt("user: hi", %w[database migrations])
+
+    assert_includes prompt, "Give extra attention to anything about: database migrations\n\nConversation:"
+  end
+
+  def test_transcript_lists_role_and_content
+    assert_equal "user: a\nassistant: b", AIA::HistoryTransfer.transcript([msg(:user, "a"), msg(:assistant, "b")])
+  end
 end
