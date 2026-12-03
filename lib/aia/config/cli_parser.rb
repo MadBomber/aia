@@ -11,6 +11,7 @@ require_relative 'model_spec'
 require_relative '../errors'
 require_relative '../skill_utils'
 require_relative '../modality_query'
+require_relative '../learning_scope'
 
 module AIA
   # rubocop:disable Metrics/ModuleLength
@@ -58,6 +59,7 @@ module AIA
           setup_prompt_options(opts, options)
           setup_ai_parameters(opts, options)
           setup_robot_options(opts, options)
+          setup_learning_options(opts, options)
           setup_audio_image_options(opts, options)
           setup_tool_options(opts, options)
           setup_utility_options(opts, options)
@@ -254,6 +256,20 @@ module AIA
 
         ROBOT_GUARD_OPTIONS.each do |flag, type, help, key|
           opts.on(flag, type, help) { |value| options[key] = value }
+        end
+      end
+
+      # Learnings: the learnings: config section (see LearningSettings).
+      def setup_learning_options(opts, options)
+        opts.separator "\nLearnings:"
+
+        opts.on("--[no-]learnings", "Save /learn learnings and load them in later sessions (learnings.enabled)") do |on|
+          options[:learnings_enabled] = on
+        end
+
+        opts.on("--learnings-scope SCOPE", AIA::LearningScope::SCOPES,
+                "Which saved learnings to use: #{AIA::LearningScope::SCOPES.join(', ')} (learnings.scope)") do |scope|
+          options[:learnings_scope] = scope
         end
       end
 

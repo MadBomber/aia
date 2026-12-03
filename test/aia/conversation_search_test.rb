@@ -67,15 +67,33 @@ class ConversationSearchTest < Minitest::Test
   end
 
   def test_keeps_the_best_five
-    hits = Array.new(8) { Hit.new(text: "match #{it}", role: :user, score: 1.0 - (it / 10.0), index: it) }
-    bot  = Struct.new(:name).new('Tobor')
-    bot.define_singleton_method(:search_history) { |_query, limit:| hits.first(limit) }
+    8.times { |n| @tobor.chat.add_message(role: :user, content: "kubernetes pods #{'kubernetes ' * n}and other words here") }
 
-    assert_equal hits.first(5), AIA::ConversationSearch.hits(bot, 'match')
+    found = AIA::ConversationSearch.hits(@tobor, 'kubernetes')
+
+    assert_equal 5, found.size
+    assert_equal found.sort_by { -it.score }, found
+  end
+
+  def test_scores_agree_with_robot_lab_without_learnings
+    ours   = AIA::ConversationSearch.hits(@tobor, 'ruby hashes default values')
+    theirs = @tobor.search_history('ruby hashes default values', limit: 25).select { %i[user assistant].include?(it.role) }
+
+    assert_equal theirs.first(5), ours
+  end
+
+  def test_the_learnings_block_does_not_score
+    block = "LEARNINGS FROM PREVIOUS RUNS:\n- Answer in metric units.\n\n"
+    @tobor.chat.add_message(role: :user, content: "#{block}How do ruby hashes handle default values for missing keys")
+    @tobor.chat.add_message(role: :user, content: 'Please convert the distance in metric units for me')
+
+    found = AIA::ConversationSearch.hits(@tobor, 'metric units')
+
+    assert_equal ['Please convert the distance in metric units for me'], found.map(&:text)
   end
 
   def test_without_the_classifier_gem_says_so_in_one_line
-    @tobor.stubs(:search_history).raises(RobotLab::DependencyError, "The 'classifier' gem is required")
+    RobotLab::TextAnalysis.stubs(:require_classifier!).raises(RobotLab::DependencyError, "The 'classifier' gem is required")
 
     assert_equal "Error: The 'classifier' gem is required", search('anything')
   end

@@ -109,6 +109,7 @@ The directives you'll use most in chat:
 | `/skills [TERMS]`, `/skill NAME` | List skills, or add one to the conversation ([Roles and Skills](roles-and-skills.md)) |
 | `/checkpoint`, `/restore`, `/clear`, `/review`, `/checkpoints` | Manage the conversation (see below) |
 | `/compact [--summary]`, `/search QUERY` (alias `/find`) | Shrink the conversation, or find something said earlier ([below](#long-conversations-and-runaway-turns)) |
+| `/learn TEXT`, `/learnings`, `/forget N` | Teach the robots something to keep in mind, list it, remove it ([Learnings](#learnings-things-the-robots-should-keep-in-mind)) |
 | `/tools [FILTER]`, `/mcp`, `/robots`, `/plugins` | Show loaded tools, MCP servers, the active robots, loaded plugins |
 | `/cost` | Print this session's token and cost figures as CSV |
 | `/say TEXT` | Speak text aloud with your speak command (`say` by default) |
@@ -252,6 +253,60 @@ aia --chat --system-prompt "Answer in British English. Be concise."
 ```
 
 To bring a skill in partway through a conversation, use `/skill NAME`. See [Roles and Skills](roles-and-skills.md).
+
+## Learnings: things the robots should keep in mind
+
+A learning is a short note you teach a robot during a chat, such as "the staging database is read-only" or "answer in metric units". robot_lab adds every learning the robot holds to the front of **every** message it is sent, under a `LEARNINGS FROM PREVIOUS RUNS:` heading. The heading and list are stored with each message, but AIA leaves them out wherever it shows or summarizes the conversation (`/review`, `/search`, `/compact`).
+
+```text
+/learn The staging database is read-only; ask before suggesting migrations.
+Learned by Tobor: "The staging database is read-only; ask before sugg..."
+
+/learn @critic Point out missing tests first.
+/learn @crew Answer in metric units.
+/learnings
+/forget 2
+```
+
+| Directive | Effect |
+|-----------|--------|
+| `/learn TEXT` | Teach the chief. `/learn @name TEXT` teaches one crew member, `/learn @crew TEXT` teaches all of them. A learning already covered by one the robot holds is reported as a duplicate. |
+| `/learnings` | List the learnings, numbered, per robot when more than one robot has any, each marked `[saved]` or `[this session only]` |
+| `/forget N` | Remove learning `N` from every robot and from the saved file. `/forget all` removes them all. |
+
+**Learnings, roles and skills.** A [role or skill](roles-and-skills.md) is a file you write ahead of time and choose when you start; it goes into the system prompt. A learning is something that comes up during the work, taught with one line, and it can be kept for later sessions. Use a role or skill for standing instructions, and a learning for a fact or correction you don't want to repeat.
+
+**Token cost.** Because the whole list is added to every message, each learning costs its length in input tokens on every turn, for every robot that holds it. Keep learnings short and few. `learnings.max` (20 by default) caps how many are saved.
+
+**Keeping learnings across sessions.** By default learnings last only for the chat; the first `/learn` says so. Turn on saving with `--learnings` or in the config file:
+
+```yaml
+learnings:
+  enabled: true
+  scope: project     # global | project | role
+```
+
+AIA then saves each new learning and loads the saved ones into every robot that takes part in the conversation (the chief, the models of a multi-model chat, and recruits) when it starts, with a line such as `Loaded 3 learnings (scope: global)` (on stderr, and only when there are any). The throwaway robots of the other special modes (`/verify`, `/decompose`, `/orchestrate` and the like) and the summarizer `/compact` uses don't get them. A `/spawn` specialist gets the learnings its chief holds, saved or taught this session; after a `/learn` or `/forget` that changes them, the next `/spawn` makes the specialist again. A one-shot run (`aia my_prompt`) with saving turned on uses the saved learnings but never adds to them.
+
+The `scope` decides which file is used:
+
+| Scope | File | Used by |
+|-------|------|---------|
+| `global` (default) | `global.md` | every session |
+| `project` | `project-NAME-HASH.md` | sessions started inside the same project: the nearest directory holding `.git` (each git worktree and submodule counts as its own project), or the current directory outside a repository |
+| `role` | `role-ID.md` (`role-ID-HASH.md` for a role id with uppercase or unusual characters) | sessions with the same `--role`; without a role, AIA notes that it is using `global.md` |
+
+The files live in `~/.config/aia/learnings/` (change it with `learnings.dir`; a relative path is taken from the current directory). Each is plain Markdown, one `- ` bullet per learning, with a continuation line indented by two spaces, so you can read and edit it by hand:
+
+```markdown title="~/.config/aia/learnings/global.md"
+# aia learnings (global)
+
+- Answer in metric units.
+- The staging database is read-only;
+  ask before suggesting migrations.
+```
+
+When the list is full, the oldest learning is dropped and `/learn` tells you which. `/forget` cannot take a learning out of a robot that is already running (robot_lab has no way to do that), so it rebuilds the crew without it, as `/model` does, carrying every robot's conversation (without the old learnings in front of each message) and the recruits over, without asking any model; token counts and budgets start again. `learnings.*` settings changed with `/config` apply from the next session.
 
 ## Talking to more than one model
 

@@ -77,6 +77,8 @@ module AIA
     # Performance: O(N) API calls per recipient, where N = number of user
     # messages. Each user message triggers a full LLM round-trip on the new
     # model. MCP/tools are disabled during replay to avoid side effects.
+    # The learnings block robot_lab put in front of each user message is
+    # taken off: the new robot puts its own in front again.
     # If the replay fails part way, the turns are carried over as they were
     # (see #carry_over), so the conversation is never dropped.
     def replay_history(old_robot, new_robot)
@@ -84,11 +86,14 @@ module AIA
       user_turns = turns.select { it.role == :user }
       return if user_turns.empty?
 
-      recipients(new_robot).each do |robot|
-        user_turns.each { robot.run(it.content.to_s, mcp: :none, tools: :none) }
-      end
+      recipients(new_robot).each { replay_turns(it, user_turns) }
     rescue StandardError => e
       carry_over(turns, new_robot, "Replaying the conversation failed (#{e.message})")
+    end
+
+    # Send each of +turns+ to +robot+ again, without the learnings block.
+    def replay_turns(robot, turns)
+      turns.each { robot.run(LearningsBlock.strip(it.content.to_s), mcp: :none, tools: :none) }
     end
 
     # Summarize conversation history and inject into new robot.
@@ -162,20 +167,22 @@ module AIA
       $stderr.puts "Note: #{reason}; carried the #{turns.size} earlier messages over unchanged."
     end
 
-    # Replace +robot+'s conversation with its system prompt plus +turns+.
+    # Replace +robot+'s conversation with its system prompt plus +turns+
+    # (without the learnings block; see LearningsBlock).
     def carry_turns(robot, turns)
       return unless robot.respond_to?(:replace_messages)
 
       system = Array(robot.messages).select { it.role == :system }
-      robot.replace_messages(system + turns.map { { role: it.role, content: it.content.to_s } })
+      robot.replace_messages(system + turns.map { { role: it.role, content: LearningsBlock.strip(it.content.to_s) } })
     end
 
-    # "role: content" lines, one per message.
+    # "role: content" lines, one per message, without the learnings block
+    # robot_lab put in front of each user message (see LearningsBlock).
     #
     # @param turns [Array<#role, #content>]
     # @return [String]
     def transcript(turns)
-      turns.map { "#{it.role}: #{it.content}" }.join("\n")
+      turns.map { "#{it.role}: #{LearningsBlock.strip(it.content.to_s)}" }.join("\n")
     end
 
     # The prompt asking a model for a continuation summary of +transcript+.

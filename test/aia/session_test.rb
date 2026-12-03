@@ -223,6 +223,20 @@ class SessionTest < Minitest::Test
     assert_raises(stop) { @session.start }
   end
 
+  # Learnings are set up before the robots are built; a one-shot run
+  # (chat? false) reads them but never writes.
+  def test_start_sets_up_learnings_before_building_robots
+    stop = Class.new(StandardError)
+    order = sequence('startup')
+    AIA::ToolLoader.stubs(:require_libs)
+    AIA::MCPConnectionManager.stubs(:start)
+    AIA::StartupCoordinator.stubs(:new).returns(stub_everything('coordinator'))
+    AIA::Learnings.expects(:start).with(AIA.config, writable: false).in_sequence(order)
+    AIA::RobotFactory.expects(:build).in_sequence(order).raises(stop)
+
+    assert_raises(stop) { @session.start }
+  end
+
   def test_start_does_not_register_at_exit_hook
     # After the fix, Session#start must NOT call at_exit at all — even on
     # the non-early-return code path that previously contained the hook.

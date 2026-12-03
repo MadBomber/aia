@@ -48,7 +48,8 @@ module AIA
 
     # Nested section attributes (defined as hashes, converted to ConfigSection)
     SECTIONS = %i[service llm prompts skills output audio image
-                  tools flags registry paths logger concurrency tool_filter robot].freeze
+                  tools flags registry paths logger concurrency tool_filter robot
+                  learnings].freeze
 
     attr_config(*SECTIONS)
 
@@ -123,6 +124,7 @@ module AIA
       concurrency: config_section_coercion(:concurrency),
       tool_filter: config_section_coercion(:tool_filter),
       robot: config_section_coercion(:robot),
+      learnings: config_section_coercion(:learnings),
 
       # Arrays
       models: TO_MODEL_SPECS,
@@ -215,6 +217,9 @@ module AIA
       max_tool_rounds: %i[robot max_tool_rounds],
       token_budget: %i[robot token_budget],
       cost_budget: %i[robot cost_budget],
+      # learnings section
+      learnings_enabled: %i[learnings enabled],
+      learnings_scope: %i[learnings scope],
       # paths section
       plugins_dir: %i[paths plugins_dir]
     }.freeze

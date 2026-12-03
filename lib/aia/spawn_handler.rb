@@ -19,6 +19,7 @@ module AIA
       @ui_presenter = ui_presenter
       @tracker      = tracker
       @spawned      = {}
+      @taught       = {} # role => the learnings its specialist was given
     end
 
     attr_writer :robot
@@ -26,6 +27,7 @@ module AIA
     # Release all cached specialist robots.
     def cleanup!
       @spawned.clear
+      @taught.clear
     end
 
     # Spawn a specialist robot to handle a prompt.
@@ -39,7 +41,7 @@ module AIA
       primary.with_bus unless primary.respond_to?(:bus) && primary.bus
 
       role, instruction, spawn_opts = resolve_specialist(context, primary, prompt)
-      specialist = @spawned[role] ||= spawn_specialist(primary, role, instruction, spawn_opts)
+      specialist = specialist_for(primary, role, instruction, spawn_opts)
 
       @ui_presenter.display_info("Specialist '#{role}' responding...")
 
@@ -66,6 +68,18 @@ module AIA
     end
 
     private
+
+    # The cached specialist for +role+, or a new one when there is none or
+    # the chief's learnings changed since it was spawned (/learn, /forget):
+    # a specialist holds the learnings its chief held when it was made.
+    def specialist_for(primary, role, instruction, spawn_opts)
+      lessons = primary.is_a?(RobotLab::Robot) ? primary.learnings.dup : []
+      @spawned.delete(role) unless @taught[role] == lessons
+      @spawned[role] ||= spawn_specialist(primary, role, instruction, spawn_opts).tap do |specialist|
+        LearningReplay.teach([specialist], lessons)
+        @taught[role] = lessons
+      end
+    end
 
     # Spawn a specialist from the chief with the chief's tools, the tool
     # approval settings and the robot guards, evicting the oldest cached
@@ -108,7 +122,9 @@ module AIA
     end
 
     def evict_oldest!
-      @spawned.delete(@spawned.keys.first)
+      role = @spawned.keys.first
+      @spawned.delete(role)
+      @taught.delete(role)
     end
 
     def detect_specialist(primary, prompt)

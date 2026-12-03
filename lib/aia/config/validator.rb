@@ -5,6 +5,7 @@ require 'did_you_mean'
 require 'word_wrapper'
 require_relative '../skill_utils'
 require_relative '../role_catalog'
+require_relative '../learning_settings'
 
 # lib/aia/config/validator.rb
 #
@@ -41,6 +42,7 @@ module AIA
         process_role_configuration(config)
         validate_model_roles(config)
         validate_robot_settings(config)
+        validate_learnings_settings(config)
         validate_required_prompt_id(config)
         validate_plugins_dir(config)
         handle_fuzzy_search_prompt_id(config)
@@ -437,6 +439,11 @@ module AIA
       # valid before any robot is built.
       def validate_robot_settings(config)
         AIA::RobotSettings.validate!(AIA::RobotSettings.values(config))
+      end
+
+      # The learnings: settings (enabled, scope, max), before any is used.
+      def validate_learnings_settings(config)
+        AIA::LearningSettings.validate!(config)
       end
 
       # The local tools a session would offer: loaded the same way

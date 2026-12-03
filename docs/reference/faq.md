@@ -219,6 +219,18 @@ A `robot:` setting is out of range. `auto_compact` takes `none` or `context_wind
 
 The conversation may have been compacted: aia prints `conversation compacted automatically` when `robot.auto_compact` removes messages, and `/compact` changes it on request. `/restore pre-compact` brings back the conversation as it was before the last `/compact`. `/review` shows how much of the context window is in use, and `/search QUERY` finds what is still there.
 
+### `Note: learnings are kept for this session only; …`
+
+`/learn` taught the robot, but learnings are not saved because `learnings.enabled` is `false` (the default). Start with `--learnings`, or set `learnings: { enabled: true }` in the config file, to keep them for later sessions. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind).
+
+### `/learn` says `not saved: cannot read …`
+
+The learnings file exists but aia could not read it: its permissions, or bytes in it that are not UTF-8 (a hand edit in another encoding, for example). aia does not write to a file it cannot read, so nothing in it is lost; it says so once and on each `/learn` while the file cannot be read. Fix the file and aia uses it again from the next `/learn` or `/forget`, in the same session.
+
+### How do I make aia stop using something it learned?
+
+`/learnings` lists them with numbers; `/forget N` removes one from the running robots and from the saved file, and `/forget all` removes them all. You can also edit or delete the file in `~/.config/aia/learnings/` by hand between sessions.
+
 ### Switching models with `/model` kept the old conversation
 
 That's deliberate: the new model is given a summary of the conversation. Use `/clear` after switching if you want a fresh start.

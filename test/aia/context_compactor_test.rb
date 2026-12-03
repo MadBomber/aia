@@ -356,4 +356,20 @@ class ContextCompactorTest < Minitest::Test
     refute_includes prompt, 'Keep anything about'
     assert prompt.end_with?("Message:\nsome text")
   end
+
+  # --- the learnings block ---------------------------------------------------------
+
+  def test_relevance_scores_user_messages_without_the_learnings_block
+    block = "LEARNINGS FROM PREVIOUS RUNS:\n- Ruby hashes: explain default values, missing keys and default procs.\n\n"
+    blocked = CONVERSATION.map { |role, content| [role, role == :user ? "#{block}#{content}" : content] }
+    plain   = robot('Plain')
+    learned = robot('Learned', turns: blocked)
+    compactor = AIA::ContextCompactor.new(robots: { 'Plain' => plain, 'Learned' => learned },
+                                          summarizer: nil, checkpoint: -> {})
+
+    compactor.call([])
+
+    assert_equal plain.messages.map(&:content), learned.messages.map(&:content)
+    refute(learned.messages.any? { it.content.to_s.include?('Sourdough') }, 'the off-topic turn is still dropped')
+  end
 end

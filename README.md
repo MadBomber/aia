@@ -164,6 +164,7 @@ Implement a schema registry with event-driven synchronization...
       - [Agent Orchestration](#agent-orchestration)
       - [Prompt Workflows](#prompt-workflows)
       - [Context & Checkpoints](#context--checkpoints)
+      - [Learnings](#learnings)
       - [Status & Info](#status--info)
       - [TrakFlow](#trakflow)
       - [Configuration Directive Examples](#configuration-directive-examples)
@@ -436,6 +437,15 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | `robot.token_budget` | `--token-budget` | `~` (unset) | `AIA_ROBOT__TOKEN_BUDGET` |
 | `robot.cost_budget` | `--cost-budget` | `~` (unset) | `AIA_ROBOT__COST_BUDGET` |
 
+**Learnings** (see [`learnings`](https://madbomber.github.io/aia/reference/config-keys/#learnings)):
+
+| Config Path | CLI Options | Default | Environment Variable |
+|-------------|-------------|---------|---------------------|
+| `learnings.enabled` | `--[no-]learnings` | `false` | `AIA_LEARNINGS__ENABLED` |
+| `learnings.scope` | `--learnings-scope` | `global` | `AIA_LEARNINGS__SCOPE` |
+| `learnings.max` | | `20` | `AIA_LEARNINGS__MAX` |
+| `learnings.dir` | | `~` (`<paths.aia_dir>/learnings`) | `AIA_LEARNINGS__DIR` |
+
 **Prompts & Roles:**
 
 | Config Path | CLI Options | Default | Environment Variable |
@@ -573,6 +583,14 @@ Prompt sequencing is not driven by chat directives. Chain prompts with the
 | `/clear` | | Clear conversation history and checkpoints | `/clear` |
 | `/compact` | | Drop or condense less relevant turns; `--summary` replaces the conversation with one summary | `/compact --summary` |
 | `/search` | `/find` | Find earlier messages matching a query | `/search retry backoff` |
+
+#### Learnings
+
+| Directive | Aliases | Description | Example |
+|-----------|---------|-------------|---------|
+| `/learn` | | Teach the chief (or `@name`, `@crew`) a note added to every message; saved across sessions with `--learnings` | `/learn Answer in metric units.` |
+| `/learnings` | | List the learnings, numbered, saved or session-only | `/learnings` |
+| `/forget` | | Remove a learning from the robots and the saved file | `/forget 2` or `/forget all` |
 
 #### Status & Info
 

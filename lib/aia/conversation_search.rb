@@ -3,19 +3,23 @@
 # lib/aia/conversation_search.rb
 #
 # The work behind /search: find the messages in a robot's conversation that
-# best match a query, using robot_lab's Robot#search_history (stemmed
-# term-frequency cosine similarity, the classifier gem). Only the user's
-# messages and the assistant's replies are listed; system prompts and tool
-# traffic are left out. The search runs on the chief, or on a crew member
+# best match a query, scored the way robot_lab's Robot#search_history does
+# it (stemmed term-frequency cosine similarity, the classifier gem, through
+# RobotLab::TextAnalysis), but on each message's text without the learnings
+# block robot_lab put in front of it (LearningsBlock): scored with the
+# block, every user message would match the learnings' words. Only the
+# user's messages and the assistant's replies are listed; system prompts and
+# tool traffic are left out. The search runs on the chief, or on a crew member
 # named with a leading @name, matched the way MentionRouter matches it.
 
 module AIA
   module ConversationSearch
-    LIMIT     = 5
-    OVERFETCH = 25 # system prompts and tool results are filtered out afterwards
-    EXCERPT   = 100
-    ROLES     = %i[user assistant].freeze
-    USAGE     = 'Usage: /search QUERY  (or /search @NAME QUERY to search a crew member)'
+    LIMIT      = 5
+    EXCERPT    = 100
+    ROLES      = %i[user assistant].freeze
+    MIN_LENGTH = RobotLab::Robot::HistorySearch::MIN_SCORE_LENGTH
+    Hit        = RobotLab::Robot::HistorySearch::HistoryResult
+    USAGE      = 'Usage: /search QUERY  (or /search @NAME QUERY to search a crew member)'
 
     module_function
 
@@ -49,8 +53,34 @@ module AIA
     # The best LIMIT user/assistant messages for +query+.
     #
     # @return [Array<RobotLab::Robot::HistorySearch::HistoryResult>]
+    # @raise [RobotLab::DependencyError] without the classifier gem
     def hits(robot, query)
-      robot.search_history(query, limit: OVERFETCH).select { ROLES.include?(it.role) }.first(LIMIT)
+      RobotLab::TextAnalysis.require_classifier!
+      wanted = vector(query)
+      return [] if wanted.empty?
+
+      found = Array(robot.messages).each_with_index.filter_map { |msg, index| hit(msg, index, wanted) }
+      found.sort_by { -it.score }.first(LIMIT)
+    end
+
+    # The Hit for the message at +index+, scored on its text without the
+    # learnings block; nil for other roles, short texts and no match.
+    #
+    # @return [Hit, nil]
+    def hit(msg, index, wanted)
+      role = msg.role
+      return nil unless ROLES.include?(role)
+
+      text = LearningsBlock.strip(msg.content.to_s)
+      return nil if text.strip.length < MIN_LENGTH
+
+      score = RobotLab::TextAnalysis.cosine_similarity(wanted, vector(text))
+      score.zero? ? nil : Hit.new(text: text, role: role, score: score, index: index)
+    end
+
+    # The normalized stemmed term frequencies of +text+.
+    def vector(text)
+      RobotLab::TextAnalysis.l2_normalize(text.word_hash)
     end
 
     def report(robot, query, found)

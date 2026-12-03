@@ -515,6 +515,36 @@ LLM error in prompt 'summarize_logs': Tobor: Token budget reached: 201,344 token
 
 ---
 
+## Learnings
+
+Whether the learnings taught with [`/learn`](directives.md#learn) are saved and loaded again in later sessions. See [`learnings` in Configuration Keys](config-keys.md#learnings).
+
+### `--[no-]learnings`
+
+`--learnings` saves each new learning and loads the saved ones into the robots of the conversation at startup; `--no-learnings` turns that off. A one-shot run reads the saved learnings but never writes them. The option takes no value, so `aia --learnings my_prompt` runs `my_prompt`.
+
+| Default | Config key | Env |
+|---|---|---|
+| `false` | `learnings.enabled` | `AIA_LEARNINGS__ENABLED` |
+
+```bash
+aia --chat --learnings
+```
+
+### `--learnings-scope SCOPE`
+
+Which saved learnings to use: `global` (one file for every session), `project` (one per directory holding `.git`, so each git worktree and submodule is its own project, or per current directory outside a repository) or `role` (one per `--role`). Any other value stops aia with an `invalid argument` error.
+
+| Default | Config key | Env |
+|---|---|---|
+| `global` | `learnings.scope` | `AIA_LEARNINGS__SCOPE` |
+
+```bash
+aia --chat --learnings --learnings-scope project
+```
+
+---
+
 ## Audio & Image Options
 
 See [Images & Speech](../extending/images-and-speech.md) for walkthroughs.
