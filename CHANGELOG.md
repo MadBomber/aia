@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`debug` and `verbose` at the top level of a prompt's front matter.** `debug: true` and `verbose: true` (or `false`) set `flags.debug` and `flags.verbose`, as `config: flags: debug:` already did; before, the top-level keys were ignored without a message. A value that is not `true` or `false` stops AIA with an error, and so does setting the same flag both at the top level and under `config:`. The log level and the `--verbose` narration of robot activity are still set only when AIA starts (#146).
+
+### Fixed
+
+- A front matter key set at the top level and set to `false` under `config:` (for example `shell: true` with `config: flags: shell: false`) is now reported as a `Conflict:`. The check used to miss a `false` value.
+
 ## [2.2.0] - 2026-11-18
 
 Mostly bug fixes. Highlights: `--tokens`, `--cost` and `/cost` report real numbers again under ruby_llm 2, and stdio MCP servers start under ruby_llm 2.2. Each robot in a multi-model run gets settings for its own model. A prompt with parameters runs from cron or CI with no terminal. `/verify` takes an optional temperature delta. Two changes may affect scripts: the `aia` and `llm` logs now go to stderr by default, and the `recruit_robot` and `reskill_robot` tools refuse skill ids written as filesystem paths.
