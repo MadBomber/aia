@@ -2472,6 +2472,16 @@
 <td><code>erb: false</code></td>
 </tr>
 <tr>
+<td><code>debug</code></td>
+<td><code>true</code> or <code>false</code>: sets <code>flags.debug</code>, the setting <code>--debug</code> and <code>--no-debug</code> control</td>
+<td><code>debug: true</code></td>
+</tr>
+<tr>
+<td><code>verbose</code></td>
+<td><code>true</code> or <code>false</code>: sets <code>flags.verbose</code>, the setting <code>--verbose</code> and <code>--no-verbose</code> control</td>
+<td><code>verbose: true</code></td>
+</tr>
+<tr>
 <td><code>config</code></td>
 <td>Any other AIA setting, nested the same way as in the config file</td>
 <td>see below</td>
@@ -2479,6 +2489,7 @@
 </tbody>
 </table>
 <p><code>next</code> and <code>pipeline</code> cannot both appear in one file. AIA stops with an error if they do.</p>
+<p><code>debug</code> and <code>verbose</code> take <code>true</code> or <code>false</code> only; any other value stops AIA with an error. They set the flag from this prompt onward, and <code>false</code> turns off a flag that the config file or the command line turned on. Two things are decided when AIA starts and are not changed by front matter: the log level that <code>--debug</code> raises, and the narration of robot activity that <code>--verbose</code> turns on.</p>
 <p>Model settings (<code>model</code>, <code>temperature</code>, <code>top_p</code>, and <code>llm:</code> keys under <code>config:</code>) take effect before the prompt is sent. A different <code>model:</code> rebuilds the robot, carrying the conversation over as <code>model_switch_history</code> says; the other settings retune it in place. See <a href="../../configuration/precedence/#when-layers-6-and-7-take-effect">Configuration Precedence</a>.</p>
 <h3 id="the-config-section">The <code>config:</code> section<a class="headerlink" href="#the-config-section" title="Permanent link">&para;</a></h3>
 <p>Use <code>config:</code> for any setting that has no shortcut key. It takes the same nested keys as <code>~/.config/aia/aia.yml</code> (see <a href="../../reference/config-keys/">Config Keys</a>):</p>
