@@ -267,23 +267,12 @@ module AIA
     # Token data lives on the raw RubyLLM::Message stored in
     # RobotResult#raw (RobotLab::Message objects do not carry usage info).
     def display_metrics(result, elapsed: nil)
-      return unless AIA.config.flags.tokens
+      config = AIA.config
+      return unless config.flags.tokens
+      return display_network_metrics(result) if Utility.network_result?(result)
 
-      if defined?(SimpleFlow::Result) && result.is_a?(SimpleFlow::Result)
-        display_network_metrics(result)
-        return
-      end
-
-      usage = Utility.token_usage(result)
-      return unless usage
-
-      metrics = {
-        model_id:      usage[:model_id] || AIA.config.models.first.name,
-        input_tokens:  usage[:input_tokens],
-        output_tokens: usage[:output_tokens],
-        elapsed:       elapsed
-      }
-      @ui_presenter.display_token_metrics(metrics)
+      metrics = Utility.token_metrics(result, config, elapsed: elapsed)
+      @ui_presenter.display_token_metrics(metrics) if metrics
     end
 
     # Extract per-robot metrics from a network SimpleFlow::Result

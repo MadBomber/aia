@@ -295,15 +295,7 @@ module AIA
     end
 
     def format_elapsed(seconds)
-      return "" unless seconds
-
-      if seconds < 60
-        "%.1fs" % seconds
-      else
-        minutes = (seconds / 60).to_i
-        secs = seconds % 60
-        "#{minutes}m %04.1fs" % secs
-      end
+      seconds ? Timing.format_seconds(seconds) : ""
     end
 
     def write_to_output_file(text)

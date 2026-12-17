@@ -323,20 +323,10 @@ module AIA
     # Uses result.raw (RubyLLM::Message) for token data, matching ChatLoop's approach.
     def display_metrics(result, config)
       return unless config.flags.tokens
+      return display_network_metrics(result) if Utility.network_result?(result)
 
-      if defined?(SimpleFlow::Result) && result.is_a?(SimpleFlow::Result)
-        display_network_metrics(result)
-        return
-      end
-
-      usage = Utility.token_usage(result)
-      return unless usage
-
-      @ui.display_token_metrics(
-        model_id:      usage[:model_id] || config.models.first.name,
-        input_tokens:  usage[:input_tokens],
-        output_tokens: usage[:output_tokens]
-      )
+      metrics = Utility.token_metrics(result, config)
+      @ui.display_token_metrics(metrics) if metrics
     end
 
     def display_network_metrics(flow_result)

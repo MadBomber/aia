@@ -172,6 +172,31 @@ module AIA
         { input_tokens: input, output_tokens: output, model_id: model_id_of(raw) }
       end
 
+      # Whether +result+ came from a network run (several robots) and not
+      # from one robot.
+      def network_result?(result)
+        defined?(SimpleFlow::Result) && result.is_a?(SimpleFlow::Result)
+      end
+
+      # The Hash UIPresenter#display_token_metrics takes for one robot's
+      # +result+, or nil when the result reports no token usage. The model
+      # falls back to the first configured model.
+      #
+      # @param result [RobotLab::RobotResult]
+      # @param config [AIA::Config]
+      # @param extra [Hash] further entries for the Hash, such as elapsed:
+      # @return [Hash, nil] { model_id:, input_tokens:, output_tokens:, **extra }
+      def token_metrics(result, config, **extra)
+        usage = token_usage(result)
+        return nil unless usage
+
+        {
+          model_id:      usage[:model_id] || config.models.first.name,
+          input_tokens:  usage[:input_tokens],
+          output_tokens: usage[:output_tokens]
+        }.merge(extra)
+      end
+
       private
 
       def token_counts(result, raw)
