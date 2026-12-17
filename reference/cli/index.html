@@ -2803,6 +2803,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#-json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#-mcp-file" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4199,6 +4210,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#-json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#-mcp-file" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4671,7 +4693,7 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>aia<span class="w"> </span>-m<span class="w"> </span>gpt-4o,claude-sonnet-4-6,gemini-2.5-pro<span class="w"> </span>--consensus<span class="w"> </span>architecture_question
 </span></code></pre></div>
 <h3 id="-list-roles"><code>--list-roles</code><a class="headerlink" href="#-list-roles" title="Permanent link">&para;</a></h3>
-<p>List the role files in your roles directory, with each role's front matter, and exit. Hidden files and directories whose names start with <code>_</code> are skipped.</p>
+<p>List the role files in your roles directory, with each role's front matter, and exit. Hidden files and directories whose names start with <code>_</code> are skipped. Add <a href="#-json"><code>--json</code></a> for a machine-readable list.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>aia<span class="w"> </span>--list-roles
 </span></code></pre></div>
 <h3 id="-sm-speech-model-model"><code>--sm</code>, <code>--speech-model MODEL</code><a class="headerlink" href="#-sm-speech-model-model" title="Permanent link">&para;</a></h3>
@@ -4906,7 +4928,7 @@
 </span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>aia<span class="w"> </span>-s<span class="w"> </span>./skills/house_style<span class="w"> </span>summarize<span class="w"> </span>notes.md
 </span></code></pre></div>
 <h3 id="-list-skills"><code>--list-skills</code><a class="headerlink" href="#-list-skills" title="Permanent link">&para;</a></h3>
-<p>List the skills in the skills directory and exit.</p>
+<p>List the skills in the skills directory and exit. Folders that won't load cleanly follow under <strong>Problems</strong>: a folder without a <code>SKILL.md</code>, a <code>SKILL.md</code> whose front matter is missing or isn't valid YAML, or one without a <code>name</code> or <code>description</code>. The section appears only when there are problems. Add <a href="#-json"><code>--json</code></a> for a machine-readable list.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>aia<span class="w"> </span>--list-skills
 </span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>aia<span class="w"> </span>--skills-dir<span class="w"> </span>./team_skills<span class="w"> </span>--list-skills
 </span></code></pre></div>
@@ -5587,6 +5609,7 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-54-1"><a id="__codelineno-54-1" name="__codelineno-54-1" href="#__codelineno-54-1"></a>aia<span class="w"> </span>--tools<span class="w"> </span>~/my_tools<span class="w"> </span>--list-tools
 </span><span id="__span-54-2"><a id="__codelineno-54-2" name="__codelineno-54-2" href="#__codelineno-54-2"></a>aia<span class="w"> </span>--list-tools<span class="w"> </span>--mcp-list<span class="w"> </span>&gt;<span class="w"> </span>tools.md
 </span></code></pre></div>
+<p>Add <a href="#-json"><code>--json</code></a> for a machine-readable list that includes each tool's parameters.</p>
 <hr />
 <h2 id="utility-options">Utility Options<a class="headerlink" href="#utility-options" title="Permanent link">&para;</a></h2>
 <h3 id="-log-level-level"><code>--log-level LEVEL</code><a class="headerlink" href="#-log-level-level" title="Permanent link">&para;</a></h3>
@@ -5751,6 +5774,44 @@
 <div class="language-console highlight"><pre><span></span><code><span id="__span-64-1"><a id="__codelineno-64-1" name="__codelineno-64-1" href="#__codelineno-64-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--completion<span class="w"> </span>tcsh
 </span><span id="__span-64-2"><a id="__codelineno-64-2" name="__codelineno-64-2" href="#__codelineno-64-2"></a><span class="go">ERROR: The shell 'tcsh' is not supported or the completion script is missing.</span>
 </span></code></pre></div>
+<h3 id="-json"><code>--json</code><a class="headerlink" href="#-json" title="Permanent link">&para;</a></h3>
+<p>Print the output of <code>--list-skills</code>, <code>--list-roles</code>, <code>--list-tools</code> or <code>--mcp-list</code> (including <code>--list-tools --mcp-list</code>) as one JSON document instead of text. The document is an object that starts with <code>schema_version</code> (<code>1</code>), <code>command</code> (for example <code>"list-skills"</code>) and <code>ok</code> (<code>true</code>); the fields that follow depend on the listing. Standard output carries only the document; progress messages and warnings go to stderr. If gathering the listing fails, AIA prints <code>{"schema_version": 1, "command": …, "ok": false, "error": "…"}</code> and exits with status 1.</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-65-1"><a id="__codelineno-65-1" name="__codelineno-65-1" href="#__codelineno-65-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--list-roles<span class="w"> </span>--json
+</span><span id="__span-65-2"><a id="__codelineno-65-2" name="__codelineno-65-2" href="#__codelineno-65-2"></a><span class="go">{</span>
+</span><span id="__span-65-3"><a id="__codelineno-65-3" name="__codelineno-65-3" href="#__codelineno-65-3"></a><span class="go">  "schema_version": 1,</span>
+</span><span id="__span-65-4"><a id="__codelineno-65-4" name="__codelineno-65-4" href="#__codelineno-65-4"></a><span class="go">  "command": "list-roles",</span>
+</span><span id="__span-65-5"><a id="__codelineno-65-5" name="__codelineno-65-5" href="#__codelineno-65-5"></a><span class="go">  "ok": true,</span>
+</span><span id="__span-65-6"><a id="__codelineno-65-6" name="__codelineno-65-6" href="#__codelineno-65-6"></a><span class="go">  "dir": "/Users/you/.prompts/roles",</span>
+</span><span id="__span-65-7"><a id="__codelineno-65-7" name="__codelineno-65-7" href="#__codelineno-65-7"></a><span class="go">  "dir_exists": true,</span>
+</span><span id="__span-65-8"><a id="__codelineno-65-8" name="__codelineno-65-8" href="#__codelineno-65-8"></a><span class="go">  "extname": ".md",</span>
+</span><span id="__span-65-9"><a id="__codelineno-65-9" name="__codelineno-65-9" href="#__codelineno-65-9"></a><span class="go">  "roles": [</span>
+</span><span id="__span-65-10"><a id="__codelineno-65-10" name="__codelineno-65-10" href="#__codelineno-65-10"></a><span class="go">    {</span>
+</span><span id="__span-65-11"><a id="__codelineno-65-11" name="__codelineno-65-11" href="#__codelineno-65-11"></a><span class="go">      "id": "editor",</span>
+</span><span id="__span-65-12"><a id="__codelineno-65-12" name="__codelineno-65-12" href="#__codelineno-65-12"></a><span class="go">      "path": "/Users/you/.prompts/roles/editor.md",</span>
+</span><span id="__span-65-13"><a id="__codelineno-65-13" name="__codelineno-65-13" href="#__codelineno-65-13"></a><span class="go">      "front_matter": {</span>
+</span><span id="__span-65-14"><a id="__codelineno-65-14" name="__codelineno-65-14" href="#__codelineno-65-14"></a><span class="go">        "description": "Tightens prose"</span>
+</span><span id="__span-65-15"><a id="__codelineno-65-15" name="__codelineno-65-15" href="#__codelineno-65-15"></a><span class="go">      }</span>
+</span><span id="__span-65-16"><a id="__codelineno-65-16" name="__codelineno-65-16" href="#__codelineno-65-16"></a><span class="go">    }</span>
+</span><span id="__span-65-17"><a id="__codelineno-65-17" name="__codelineno-65-17" href="#__codelineno-65-17"></a><span class="go">  ]</span>
+</span><span id="__span-65-18"><a id="__codelineno-65-18" name="__codelineno-65-18" href="#__codelineno-65-18"></a><span class="go">}</span>
+</span></code></pre></div>
+<p><code>--json</code> on its own is an error, and so is <code>--json</code> with <code>--list-providers</code> or <code>--list-models</code>, which have no JSON form. The fields of each listing are described in <a href="../../everyday/context-and-piping/#scripting-with-json">Scripting with <code>--json</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Default</th>
+<th>Config key</th>
+<th>Env</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>off</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
 <h3 id="-mcp-file"><code>--mcp FILE</code><a class="headerlink" href="#-mcp-file" title="Permanent link">&para;</a></h3>
 <p>Add MCP servers from a JSON file. Repeat it to load several files. The file can describe a single server (named after the file) or hold an <code>mcpServers</code> object, the format used by Claude Desktop and other MCP clients. A missing or malformed file produces a warning and is skipped. See <a href="../../extending/mcp/">MCP Servers</a>.</p>
 <table>
@@ -5769,7 +5830,7 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-65-1"><a id="__codelineno-65-1" name="__codelineno-65-1" href="#__codelineno-65-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--mcp<span class="w"> </span>~/mcp/github.json<span class="w"> </span>--mcp<span class="w"> </span>~/mcp/filesystem.json
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-66-1"><a id="__codelineno-66-1" name="__codelineno-66-1" href="#__codelineno-66-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--mcp<span class="w"> </span>~/mcp/github.json<span class="w"> </span>--mcp<span class="w"> </span>~/mcp/filesystem.json
 </span></code></pre></div>
 <h3 id="-no-mcp"><code>--no-mcp</code><a class="headerlink" href="#-no-mcp" title="Permanent link">&para;</a></h3>
 <p>Don't connect to any MCP server, even ones in your config file.</p>
@@ -5790,15 +5851,15 @@
 </tbody>
 </table>
 <h3 id="-mcp-list"><code>--mcp-list</code><a class="headerlink" href="#-mcp-list" title="Permanent link">&para;</a></h3>
-<p>List the configured MCP servers (after <code>--mcp-use</code> / <code>--mcp-skip</code> filtering) and exit. Combine with <code>--list-tools</code> to also list each server's tools.</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-66-1"><a id="__codelineno-66-1" name="__codelineno-66-1" href="#__codelineno-66-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--mcp-list
-</span><span id="__span-66-2"><a id="__codelineno-66-2" name="__codelineno-66-2" href="#__codelineno-66-2"></a><span class="go">Configured MCP servers:</span>
-</span><span id="__span-66-3"><a id="__codelineno-66-3" name="__codelineno-66-3" href="#__codelineno-66-3"></a>
-</span><span id="__span-66-4"><a id="__codelineno-66-4" name="__codelineno-66-4" href="#__codelineno-66-4"></a><span class="go">  github</span>
-</span><span id="__span-66-5"><a id="__codelineno-66-5" name="__codelineno-66-5" href="#__codelineno-66-5"></a><span class="go">    command: github-mcp-server stdio</span>
-</span><span id="__span-66-6"><a id="__codelineno-66-6" name="__codelineno-66-6" href="#__codelineno-66-6"></a>
-</span><span id="__span-66-7"><a id="__codelineno-66-7" name="__codelineno-66-7" href="#__codelineno-66-7"></a><span class="go">  filesystem</span>
-</span><span id="__span-66-8"><a id="__codelineno-66-8" name="__codelineno-66-8" href="#__codelineno-66-8"></a><span class="go">    command: npx -y @modelcontextprotocol/server-filesystem /Users/you/projects</span>
+<p>List the configured MCP servers (after <code>--mcp-use</code> / <code>--mcp-skip</code> filtering) and exit. Combine with <code>--list-tools</code> to also list each server's tools. Add <a href="#-json"><code>--json</code></a> for a machine-readable list; it never includes the servers' environment values.</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-67-1"><a id="__codelineno-67-1" name="__codelineno-67-1" href="#__codelineno-67-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--mcp-list
+</span><span id="__span-67-2"><a id="__codelineno-67-2" name="__codelineno-67-2" href="#__codelineno-67-2"></a><span class="go">Configured MCP servers:</span>
+</span><span id="__span-67-3"><a id="__codelineno-67-3" name="__codelineno-67-3" href="#__codelineno-67-3"></a>
+</span><span id="__span-67-4"><a id="__codelineno-67-4" name="__codelineno-67-4" href="#__codelineno-67-4"></a><span class="go">  github</span>
+</span><span id="__span-67-5"><a id="__codelineno-67-5" name="__codelineno-67-5" href="#__codelineno-67-5"></a><span class="go">    command: github-mcp-server stdio</span>
+</span><span id="__span-67-6"><a id="__codelineno-67-6" name="__codelineno-67-6" href="#__codelineno-67-6"></a>
+</span><span id="__span-67-7"><a id="__codelineno-67-7" name="__codelineno-67-7" href="#__codelineno-67-7"></a><span class="go">  filesystem</span>
+</span><span id="__span-67-8"><a id="__codelineno-67-8" name="__codelineno-67-8" href="#__codelineno-67-8"></a><span class="go">    command: npx -y @modelcontextprotocol/server-filesystem /Users/you/projects</span>
 </span></code></pre></div>
 <h3 id="-mu-mcp-use-names"><code>--mu</code>, <code>--mcp-use NAMES</code><a class="headerlink" href="#-mu-mcp-use-names" title="Permanent link">&para;</a></h3>
 <p>Use only these MCP servers (comma-separated names). aia warns about names that are not configured.</p>
@@ -5836,13 +5897,13 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-67-1"><a id="__codelineno-67-1" name="__codelineno-67-1" href="#__codelineno-67-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--mu<span class="w"> </span>github
-</span><span id="__span-67-2"><a id="__codelineno-67-2" name="__codelineno-67-2" href="#__codelineno-67-2"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--ms<span class="w"> </span>slow_db_server
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-68-1"><a id="__codelineno-68-1" name="__codelineno-68-1" href="#__codelineno-68-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--mu<span class="w"> </span>github
+</span><span id="__span-68-2"><a id="__codelineno-68-2" name="__codelineno-68-2" href="#__codelineno-68-2"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--ms<span class="w"> </span>slow_db_server
 </span></code></pre></div>
 <h3 id="-version"><code>--version</code><a class="headerlink" href="#-version" title="Permanent link">&para;</a></h3>
 <p>Print the version and exit.</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-68-1"><a id="__codelineno-68-1" name="__codelineno-68-1" href="#__codelineno-68-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--version
-</span><span id="__span-68-2"><a id="__codelineno-68-2" name="__codelineno-68-2" href="#__codelineno-68-2"></a><span class="go">2.0.0</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-69-1"><a id="__codelineno-69-1" name="__codelineno-69-1" href="#__codelineno-69-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--version
+</span><span id="__span-69-2"><a id="__codelineno-69-2" name="__codelineno-69-2" href="#__codelineno-69-2"></a><span class="go">2.0.0</span>
 </span></code></pre></div>
 <h3 id="-h-help"><code>-h</code>, <code>--help</code><a class="headerlink" href="#-h-help" title="Permanent link">&para;</a></h3>
 <p>Print the option summary and exit.</p>

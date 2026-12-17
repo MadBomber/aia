@@ -881,6 +881,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scripting-with-json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scripting with --json
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#patterns-worth-stealing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2201,6 +2212,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scripting-with-json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scripting with --json
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#patterns-worth-stealing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2406,24 +2428,78 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>aia<span class="w"> </span>--output<span class="w"> </span>release_notes.md<span class="w"> </span>release_notes<span class="w"> </span>CHANGELOG.md
 </span></code></pre></div>
 <p>See <a href="../output-and-history/">Output, History and Usage</a>.</p>
+<h2 id="scripting-with-json">Scripting with <code>--json</code><a class="headerlink" href="#scripting-with-json" title="Permanent link">&para;</a></h2>
+<p>The listing options <code>--list-skills</code>, <code>--list-roles</code>, <code>--list-tools</code> and <code>--mcp-list</code> print text meant for reading. Add <code>--json</code> and they print one JSON document instead, for scripts and tools such as <code>jq</code>.</p>
+<p>Every document is a single JSON object with these fields first:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema_version</code></td>
+<td><code>1</code>. It goes up only when a field is renamed or removed; new fields can appear without a change.</td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td><code>list-skills</code>, <code>list-roles</code>, <code>list-tools</code> or <code>mcp-list</code></td>
+</tr>
+<tr>
+<td><code>ok</code></td>
+<td><code>true</code>, or <code>false</code> when the listing failed</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td>Only when <code>ok</code> is <code>false</code>: what went wrong</td>
+</tr>
+</tbody>
+</table>
+<p>Standard output carries only the document, pretty-printed and followed by a newline. Progress messages, such as <code>MCP: Connecting to github...</code>, and warnings go to stderr. The exit status is 0 on success. When gathering the listing fails, AIA prints a document with <code>"ok": false</code> and an <code>error</code>, and exits with status 1. Mistakes caught before the listing starts, such as an unknown option or <code>--json</code> on its own, are reported on stderr as plain text, also with status 1.</p>
+<p><strong><code>--list-skills --json</code></strong>: each skill's folder name (<code>id</code>), <code>name</code>, <code>description</code>, <code>path</code> and full <code>front_matter</code>, plus the <code>problems</code> found in the skills directory (see <a href="../roles-and-skills/#finding-skills">Finding skills</a>). <code>dir_exists</code> is <code>false</code> when the skills directory is missing.</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--list-skills<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.skills[] | "\(.id): \(.description)"'</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="go">code_review: Review Ruby code for bugs first, style second.</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="go">security_audit: Check a change for injection, secrets and unsafe defaults.</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="gp">$ </span>aia<span class="w"> </span>--list-skills<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.problems[] | "\(.skill) \(.problem)"'</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="go">drafts missing_skill_md</span>
+</span></code></pre></div>
+<p>Problem codes are <code>missing_skill_md</code>, <code>unreadable_skill_md</code>, <code>no_front_matter</code>, <code>invalid_front_matter</code>, <code>front_matter_not_mapping</code>, <code>missing_name</code>, <code>name_not_string</code> and <code>missing_description</code>.</p>
+<p><strong><code>--list-roles --json</code></strong>: each role's <code>id</code> (as <code>--role</code> takes it), <code>path</code> and <code>front_matter</code>, plus the roles directory (<code>dir</code>, <code>dir_exists</code>).</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--list-roles<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.roles[].id'</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="go">editor</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="go">reviewer</span>
+</span></code></pre></div>
+<p><strong><code>--list-tools --json</code></strong>: one entry per tool with <code>name</code>, <code>description</code>, <code>source</code> (<code>local</code>, or <code>mcp</code> with the <code>server</code> it came from) and <code>parameters</code> (the tool's JSON Schema, or <code>null</code> when the tool can't say). With <code>--mcp-list</code>, <code>mcp_servers</code> gives each server's <code>status</code> (<code>connected</code> or <code>error</code>), <code>tool_count</code> and <code>error</code>; without it, <code>mcp_servers</code> is empty.</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--list-tools<span class="w"> </span>--mcp-list<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.mcp_servers[] | select(.status == "error") | .name'</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="go">postgres</span>
+</span></code></pre></div>
+<p><strong><code>--mcp-list --json</code></strong>: each configured server's <code>name</code>, <code>transport</code> (<code>stdio</code> or <code>http</code>), <code>command</code> and <code>args</code>, or <code>url</code>. Environment values are never included. <code>filter_active</code> is <code>true</code> when <code>--mcp-use</code> or <code>--mcp-skip</code> narrowed the list.</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--mcp-list<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.servers[] | "\(.name) \(.transport)"'</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="go">github stdio</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="go">filesystem stdio</span>
+</span></code></pre></div>
+<p><code>--json</code> works only with these four options. On its own, or with <code>--list-providers</code> or <code>--list-models</code>, it is an error.</p>
 <h2 id="patterns-worth-stealing">Patterns worth stealing<a class="headerlink" href="#patterns-worth-stealing" title="Permanent link">&para;</a></h2>
 <p><strong>Review only what changed</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>git<span class="w"> </span>diff<span class="w"> </span>main...HEAD<span class="w"> </span><span class="p">|</span><span class="w"> </span>aia<span class="w"> </span>code_review
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>git<span class="w"> </span>diff<span class="w"> </span>main...HEAD<span class="w"> </span><span class="p">|</span><span class="w"> </span>aia<span class="w"> </span>code_review
 </span></code></pre></div>
 <p><strong>Explain an error you just hit</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>bundle<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>rake<span class="w"> </span><span class="nb">test</span><span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-50<span class="w"> </span><span class="p">|</span><span class="w"> </span>aia<span class="w"> </span>explain_failure
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>bundle<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>rake<span class="w"> </span><span class="nb">test</span><span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-50<span class="w"> </span><span class="p">|</span><span class="w"> </span>aia<span class="w"> </span>explain_failure
 </span></code></pre></div>
 <p><strong>Summarize a directory of notes and keep talking</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>summarize<span class="w"> </span>meetings/*.md
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>summarize<span class="w"> </span>meetings/*.md
 </span></code></pre></div>
 <p><strong>Ask a question about a command's output, no prompt file needed</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="o">{</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"Which of these processes is using the most memory, and is that normal?"</span><span class="p">;</span><span class="w"> </span>ps<span class="w"> </span>aux<span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>-nrk<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-15<span class="p">;</span><span class="w"> </span><span class="o">}</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>aia
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="o">{</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"Which of these processes is using the most memory, and is that normal?"</span><span class="p">;</span><span class="w"> </span>ps<span class="w"> </span>aux<span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>-nrk<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-15<span class="p">;</span><span class="w"> </span><span class="o">}</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>aia
 </span></code></pre></div>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../running-prompts/">Running Prompts</a>: how AIA assembles the final text</li>
 <li><a href="../../prompts/erb-and-shell/">ERB and Shell Expansion</a></li>
 <li><a href="../../prompts/pipelines/">Pipelines</a>: feed one prompt's answer into the next</li>
+<li><a href="../../reference/cli/#-json"><code>--json</code></a>: the listing options' machine-readable output</li>
 <li><a href="../../configuration/security/">Security</a>: what to watch for when prompts run commands</li>
 </ul>
 

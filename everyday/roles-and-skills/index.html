@@ -2532,7 +2532,7 @@
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="gu">---</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>You are a meticulous senior code reviewer. ...
 </span></code></pre></div>
-<p>Files and folders whose names start with <code>_</code> are left out of the list, which is a convenient way to hide drafts.</p>
+<p>Files and folders whose names start with <code>_</code> are left out of the list, which is a convenient way to hide drafts. <code>aia --list-roles --json</code> gives the same list as JSON; see <a href="../context-and-piping/#scripting-with-json">Scripting with <code>--json</code></a>.</p>
 <h3 id="a-different-role-per-model">A different role per model<a class="headerlink" href="#a-different-role-per-model" title="Permanent link">&para;</a></h3>
 <p>When you run several models at once, each can play its own role. Append <code>=ROLE</code> to the model name:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>aia<span class="w"> </span>--model<span class="w"> </span>gpt-4o<span class="o">=</span>optimist,claude-sonnet-4-5<span class="o">=</span>skeptic<span class="w"> </span>--chat
@@ -2600,14 +2600,28 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>aia<span class="w"> </span>--list-skills
 </span></code></pre></div>
 <p>lists every skill folder that has a <code>SKILL.md</code>, with a table of its front matter.</p>
+<p>When a folder in the skills directory won't load cleanly, a <strong>Problems</strong> section follows the list:</p>
+<div class="language-markdown highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="gu">## Problems</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="k">-</span><span class="w"> </span>drafts: no SKILL.md; AIA cannot load this folder as a skill
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="k">-</span><span class="w"> </span>pdf: front matter has no description
+</span></code></pre></div>
+<p>It reports:</p>
+<ul>
+<li>a folder with no <code>SKILL.md</code>. AIA can't load it as a skill.</li>
+<li>a <code>SKILL.md</code> with no front matter, front matter that isn't valid YAML, or front matter that isn't a list of <code>key: value</code> pairs.</li>
+<li>front matter without a <code>name</code> or without a <code>description</code>, or with a <code>name</code> that isn't text.</li>
+</ul>
+<p>AIA itself loads any folder that has a <code>SKILL.md</code>, so <code>-s</code> still works for the last two kinds. But the listing says less about such a skill, and robot_lab's skill catalog skips it without telling you. When there are no problems, there is no section.</p>
+<p><code>aia --list-skills --json</code> gives the same list and problems as JSON; see <a href="../context-and-piping/#scripting-with-json">Scripting with <code>--json</code></a>.</p>
 <p>Inside a chat, <code>/skills</code> lists skills with their name and description, and takes search terms that are matched against each skill's front matter (case doesn't matter):</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>/skills                   # everything
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>/skills rails             # skills mentioning "rails"
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>/skills test -rspec       # mentioning "test" but not "rspec"
+<div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>/skills                   # everything
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>/skills rails             # skills mentioning "rails"
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>/skills test -rspec       # mentioning "test" but not "rspec"
 </span></code></pre></div>
 <p>Prefix a term with <code>-</code>, <code>~</code> or <code>!</code> to exclude it. A leading <code>+</code> is allowed for terms you want to require.</p>
 <h3 id="adding-a-skill-partway-through-a-chat">Adding a skill partway through a chat<a class="headerlink" href="#adding-a-skill-partway-through-a-chat" title="Permanent link">&para;</a></h3>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>/skill changelog
+<div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>/skill changelog
 </span></code></pre></div>
 <p>adds that skill's <code>SKILL.md</code> to the conversation. Name matching works the same way as <code>--skill</code>.</p>
 <h2 id="roles-or-skills-or-prompts">Roles or skills or prompts?<a class="headerlink" href="#roles-or-skills-or-prompts" title="Permanent link">&para;</a></h2>
