@@ -11,6 +11,10 @@
 - **A prompts directory changed during a session is used at once.** `/config prompts.dir DIR`, or `config: prompts: dir:` in a prompt's front matter, changed the setting but prompts and roles were still read from the directory AIA started with, because the prompt handler and PromptManager each kept their own copy. `prompts.dir` is now the only copy: it is read on every lookup, and PromptManager is pointed at it before every parse, which also undoes robot_lab resetting it (#147).
 - A front matter key set at the top level and set to `false` under `config:` (for example `shell: true` with `config: flags: shell: false`) is now reported as a `Conflict:`. The check used to miss a `false` value.
 
+### Changed
+
+- Requires `robot_lab` 0.6.3 or newer (adds the `RobotLab::Delegate` tool and binds each tool in a robot's `local_tools` to that robot on every run).
+
 ## [2.2.0] - 2026-11-18
 
 Mostly bug fixes. Highlights: `--tokens`, `--cost` and `/cost` report real numbers again under ruby_llm 2, and stdio MCP servers start under ruby_llm 2.2. Each robot in a multi-model run gets settings for its own model. A prompt with parameters runs from cron or CI with no terminal. `/verify` takes an optional temperature delta. Two changes may affect scripts: the `aia` and `llm` logs now go to stderr by default, and the `recruit_robot` and `reskill_robot` tools refuse skill ids written as filesystem paths.

@@ -53,14 +53,16 @@ class VersionTest < Minitest::Test
   # instantiates RubyLLM::Tool classes in local_tools: (so --require'd tool
   # classes such as shared_tools' pass name allowlists), accepts MCP server
   # classes by constant name, and scores class-level server descriptions.
-  def test_gemspec_requires_robot_lab_0_6_0
+  # 0.6.3 is the floor: it binds each RobotLab::Tool in local_tools: to the
+  # robot that runs it and adds the RobotLab::Delegate tool.
+  def test_gemspec_requires_robot_lab_0_6_3
     dependency = load_gemspec.runtime_dependencies.find { |dep| dep.name == 'robot_lab' }
 
     refute_nil dependency, "robot_lab should be a runtime dependency"
     requirement = dependency.requirement
-    assert requirement.satisfied_by?(Gem::Version.new('0.6.0')), "robot_lab dependency should allow v0.6.0"
+    assert requirement.satisfied_by?(Gem::Version.new('0.6.3')), "robot_lab dependency should allow v0.6.3"
     assert requirement.satisfied_by?(Gem::Version.new('0.9.0')), "robot_lab dependency should allow later 0.x"
-    refute requirement.satisfied_by?(Gem::Version.new('0.5.1')), "robot_lab dependency should exclude v0.5.1"
+    refute requirement.satisfied_by?(Gem::Version.new('0.6.2')), "robot_lab dependency should exclude v0.6.2"
     refute requirement.satisfied_by?(Gem::Version.new('1.0.0')), "robot_lab dependency should exclude v1.0"
   end
 
