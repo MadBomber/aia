@@ -247,12 +247,19 @@ module AIA
 
     # The raw text of a found skill: the file itself, or the folder's SKILL.md.
     def read_skill_source(skill_dir)
-      return File.read(skill_dir) if File.file?(skill_dir)
+      skill_source_text(skill_dir) || skill_warning("SKILL.md not found in #{skill_dir}")
+    end
 
-      skill_path = File.join(skill_dir, 'SKILL.md')
-      return File.read(skill_path) if File.exist?(skill_path)
+    # The text of the skill at +skill_path+: the file itself, or a folder's
+    # SKILL.md. nil when the folder has no SKILL.md.
+    #
+    # @param skill_path [String] a skill file or a skill folder
+    # @return [String, nil]
+    def skill_source_text(skill_path)
+      return File.read(skill_path) if File.file?(skill_path)
 
-      skill_warning("SKILL.md not found in #{skill_dir}")
+      skill_file = File.join(skill_path, 'SKILL.md')
+      File.read(skill_file) if File.exist?(skill_file)
     end
 
     # Print a skill warning; returns nil so callers can `return skill_warning(...)`.

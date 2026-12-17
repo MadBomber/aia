@@ -337,6 +337,44 @@ class UtilityTest < Minitest::Test
     assert_nil AIA::Utility.model_id_of(nil)
   end
 
+  # --- network_result? ---
+
+  def test_network_result_is_true_for_a_simple_flow_result
+    assert_equal true, AIA::Utility.network_result?(SimpleFlow::Result.new(:ok, context: {}))
+  end
+
+  def test_network_result_is_false_for_one_robots_result
+    assert_equal false, AIA::Utility.network_result?(OpenStruct.new(input_tokens: 1))
+    assert_equal false, AIA::Utility.network_result?(nil)
+  end
+
+  # --- token_metrics ---
+
+  def test_token_metrics_is_the_hash_the_presenter_takes
+    result = OpenStruct.new(input_tokens: 120, output_tokens: 30, raw: OpenStruct.new(model_id: 'model-from-result'))
+
+    assert_equal({ model_id: 'model-from-result', input_tokens: 120, output_tokens: 30 },
+                 AIA::Utility.token_metrics(result, metrics_config))
+  end
+
+  def test_token_metrics_adds_the_extra_entries
+    result = OpenStruct.new(input_tokens: 120, output_tokens: 30, raw: OpenStruct.new(model_id: 'model-from-result'))
+
+    assert_equal({ model_id: 'model-from-result', input_tokens: 120, output_tokens: 30, elapsed: 1.5 },
+                 AIA::Utility.token_metrics(result, metrics_config, elapsed: 1.5))
+  end
+
+  def test_token_metrics_falls_back_to_the_first_configured_model
+    result = OpenStruct.new(input_tokens: 5, output_tokens: 7)
+
+    assert_equal 'configured-model', AIA::Utility.token_metrics(result, metrics_config)[:model_id]
+  end
+
+  def test_token_metrics_is_nil_when_the_result_reports_no_usage
+    assert_nil AIA::Utility.token_metrics(OpenStruct.new(input_tokens: 0, output_tokens: 0), metrics_config)
+    assert_nil AIA::Utility.token_metrics(Object.new, metrics_config)
+  end
+
   private
 
   # Temporarily replace a constant without "already initialized" warnings
@@ -348,5 +386,9 @@ class UtilityTest < Minitest::Test
   ensure
     mod.send(:remove_const, name)
     mod.const_set(name, original)
+  end
+
+  def metrics_config
+    OpenStruct.new(models: [OpenStruct.new(name: 'configured-model')])
   end
 end

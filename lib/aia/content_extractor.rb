@@ -141,15 +141,7 @@ module AIA
     # @param seconds [Float, nil]
     # @return [String]
     def format_duration(seconds)
-      return "0.0s" unless seconds
-
-      if seconds < 60
-        "%.1fs" % seconds
-      else
-        minutes = (seconds / 60).to_i
-        secs = seconds % 60
-        "#{minutes}m %04.1fs" % secs
-      end
+      seconds ? Timing.format_seconds(seconds) : "0.0s"
     end
   end
 end

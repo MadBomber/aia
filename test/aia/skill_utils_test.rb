@@ -347,4 +347,27 @@ class SkillUtilsTest < Minitest::Test
       )
     end
   end
+
+  # --- skill_source_text ---
+
+  def test_skill_source_text_reads_a_skill_file
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, 'review.md')
+      File.write(file, 'file skill')
+
+      assert_equal 'file skill', AIA::SkillUtils.skill_source_text(file)
+    end
+  end
+
+  def test_skill_source_text_reads_a_folders_skill_md
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'SKILL.md'), 'folder skill')
+
+      assert_equal 'folder skill', AIA::SkillUtils.skill_source_text(dir)
+    end
+  end
+
+  def test_skill_source_text_is_nil_for_a_folder_without_skill_md
+    Dir.mktmpdir { |dir| assert_nil AIA::SkillUtils.skill_source_text(dir) }
+  end
 end

@@ -125,10 +125,8 @@ module AIA
     # `return report_skill_error(msg)` from any guard.
     # The text of a found skill: the file itself, or the folder's SKILL.md.
     def read_skill_text(skill_name, skill_dir, dir)
-      return File.read(skill_dir) if File.file?(skill_dir)
-
-      skill_path = File.join(skill_dir, 'SKILL.md')
-      return File.read(skill_path) if File.exist?(skill_path)
+      text = AIA::SkillUtils.skill_source_text(skill_dir)
+      return text if text
 
       msg = if path_based_id?(skill_name)
               "Error: No skill matching '#{skill_name}' found in #{dir}. Use /skills to list available skills."
