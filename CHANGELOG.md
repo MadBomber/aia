@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [2.6.4] - 2026-12-17
+
+Top-level `debug` and `verbose` in a prompt's front matter, a prompts directory that can change during a session, and `robot_lab` 0.6.3 as the minimum.
+
 ### Added
 
 - **`debug` and `verbose` at the top level of a prompt's front matter.** `debug: true` and `verbose: true` (or `false`) set `flags.debug` and `flags.verbose`, as `config: flags: debug:` already did; before, the top-level keys were ignored without a message. A value that is not `true` or `false` stops AIA with an error, and so does setting the same flag both at the top level and under `config:`. The log level and the `--verbose` narration of robot activity are still set only when AIA starts (#146).
