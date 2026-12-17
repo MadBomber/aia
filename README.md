@@ -424,6 +424,18 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | `llm.frequency_penalty` | `--frequency-penalty` | `0.0` | `AIA_LLM__FREQUENCY_PENALTY` |
 | `llm.presence_penalty` | `--presence-penalty` | `0.0` | `AIA_LLM__PRESENCE_PENALTY` |
 
+**Robot Guards** (each robot keeps its own count; see [`robot`](https://madbomber.github.io/aia/reference/config-keys/#robot)):
+
+| Config Path | CLI Options | Default | Environment Variable |
+|-------------|-------------|---------|---------------------|
+| `robot.auto_compact` | `--[no-]auto-compact` | `none` | `AIA_ROBOT__AUTO_COMPACT` |
+| `robot.compact_threshold` | | `0.80` | `AIA_ROBOT__COMPACT_THRESHOLD` |
+| `robot.context_window` | | `~` (unset) | `AIA_ROBOT__CONTEXT_WINDOW` |
+| `robot.max_tool_rounds` | `--max-tool-rounds` | `~` (unset) | `AIA_ROBOT__MAX_TOOL_ROUNDS` |
+| `robot.doom_loop_threshold` | | `~` (robot_lab uses 3) | `AIA_ROBOT__DOOM_LOOP_THRESHOLD` |
+| `robot.token_budget` | `--token-budget` | `~` (unset) | `AIA_ROBOT__TOKEN_BUDGET` |
+| `robot.cost_budget` | `--cost-budget` | `~` (unset) | `AIA_ROBOT__COST_BUDGET` |
+
 **Prompts & Roles:**
 
 | Config Path | CLI Options | Default | Environment Variable |

@@ -126,4 +126,67 @@ class MCPGrouperTest < Minitest::Test
     group_sizes = result.map(&:length).sort
     assert_equal [1, 2, 2], group_sizes
   end
+
+  # --- concurrency_threshold ---
+
+  def test_concurrency_threshold_defaults_to_two_without_a_concurrency_section
+    assert_equal 2, AIA::MCPGrouper.concurrency_threshold(OpenStruct.new)
+  end
+
+  def test_concurrency_threshold_defaults_to_two_when_unset
+    config = OpenStruct.new(concurrency: OpenStruct.new(threshold: nil))
+
+    assert_equal 2, AIA::MCPGrouper.concurrency_threshold(config)
+  end
+
+  def test_concurrency_threshold_reads_the_configured_value
+    config = OpenStruct.new(concurrency: OpenStruct.new(threshold: 3))
+
+    assert_equal 3, AIA::MCPGrouper.concurrency_threshold(config)
+  end
+
+  # --- concurrent_groups ---
+
+  def test_concurrent_groups_is_nil_with_fewer_than_two_servers
+    AIA::MCPDiscovery.expects(:new).never
+
+    assert_nil AIA::MCPGrouper.concurrent_groups(OpenStruct.new(mcp_servers: [{ name: 'a' }]))
+  end
+
+  def test_concurrent_groups_is_nil_when_discovery_selects_one_server
+    stub_discovery([{ name: 'a' }])
+
+    assert_nil AIA::MCPGrouper.concurrent_groups(two_server_config)
+  end
+
+  def test_concurrent_groups_returns_the_groups_at_the_default_threshold
+    stub_discovery([{ name: 'a' }, { name: 'b' }])
+
+    assert_equal [[{ name: 'a' }], [{ name: 'b' }]], AIA::MCPGrouper.concurrent_groups(two_server_config)
+  end
+
+  def test_concurrent_groups_is_nil_below_the_configured_threshold
+    stub_discovery([{ name: 'a' }, { name: 'b' }])
+    config = two_server_config(concurrency: OpenStruct.new(threshold: 3))
+
+    assert_nil AIA::MCPGrouper.concurrent_groups(config)
+  end
+
+  def test_concurrent_groups_counts_a_shared_group_once
+    stub_discovery([{ name: 'a', group: 'g' }, { name: 'b', group: 'g' }])
+
+    assert_nil AIA::MCPGrouper.concurrent_groups(two_server_config)
+  end
+
+  private
+
+  def two_server_config(**extra)
+    OpenStruct.new(mcp_servers: [{ name: 'a' }, { name: 'b' }], **extra)
+  end
+
+  def stub_discovery(servers)
+    discovery = mock('discovery')
+    discovery.stubs(:discover).returns(servers)
+    AIA::MCPDiscovery.stubs(:new).returns(discovery)
+  end
 end

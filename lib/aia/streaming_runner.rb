@@ -66,9 +66,9 @@ module AIA
 
       begin
         result = with_approval_spinner { robot.run(prompt, mcp: :inherit, tools: tools_param, &streaming_block) }
-      rescue Exception # rubocop:disable Lint/RescueException
+      rescue Exception => e # rubocop:disable Lint/RescueException
         @spinner.stop unless header_printed
-        raise
+        result = overrun_answer(e, robot)
       end
 
       @spinner.stop unless header_printed
@@ -78,6 +78,14 @@ module AIA
     end
 
     private
+
+    # A call that completed but pushed the robot over its token or cost
+    # budget raises after the answer was streamed; return that answer (see
+    # GuardMonitor.answer_after) so it is presented and recorded like any
+    # other. Any other error is re-raised.
+    def overrun_answer(error, robot)
+      GuardMonitor.answer_after(error, robot) || raise(error)
+    end
 
     # Let ToolApprover pause this turn's spinner while an approval prompt is on screen.
     def with_approval_spinner

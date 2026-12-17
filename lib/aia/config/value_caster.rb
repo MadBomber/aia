@@ -17,7 +17,12 @@ module AIA
     UNTYPED_DEFAULTS = {
       'llm.top_p'      => 0.0,
       'tools.allowed'  => [],
-      'tools.rejected' => []
+      'tools.rejected' => [],
+      'robot.context_window'      => 0,
+      'robot.max_tool_rounds'     => 0,
+      'robot.doom_loop_threshold' => 0,
+      'robot.token_budget'        => 0,
+      'robot.cost_budget'         => 0.0
     }.freeze
 
     module_function

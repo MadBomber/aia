@@ -63,6 +63,7 @@ module AIA
       def rebuild(config = AIA.config, history_mode: :clean)
         old_robot = AIA.client
         new_robot = build(config)
+        reset_cached_robots
 
         case history_mode
         when :replay
@@ -72,6 +73,12 @@ module AIA
         end
 
         new_robot
+      end
+
+      # Robots aia keeps outside the client are rebuilt with it, so a new
+      # model or new robot: settings (and a fresh budget) reach them too.
+      def reset_cached_robots
+        DelegateToForemanTool.reset! if defined?(DelegateToForemanTool)
       end
 
       # Build a concurrent MCP network where independent server groups
@@ -132,8 +139,33 @@ module AIA
       def build_run_config(config, model_spec = config.models.first)
         params = llm_params(config, model_spec)
         params.merge!(ToolApprover.options(config))
+        params.merge!(infra_params(config))
 
         RobotLab::RunConfig.new(**params)
+      end
+
+      # The robot guard fields (auto_compact, compact_threshold,
+      # max_tool_rounds, doom_loop_threshold, token_budget, cost_budget) from
+      # the robot: config section. Only keys that are set appear, and
+      # auto_compact: none adds nothing, so the defaults leave the RunConfig
+      # exactly as it was. See RobotSettings.
+      #
+      # @param config [AIA::Config]
+      # @return [Hash{Symbol => Object}]
+      # @raise [AIA::ConfigurationError] when a robot: value is invalid
+      def infra_params(config)
+        RobotSettings.run_config_params(config)
+      end
+
+      # Build options that give a robot spawned from another (Robot#spawn:
+      # crew recruits, /spawn specialists) the same robot guards as the robots
+      # built through build_run_config. Empty when no guard is set.
+      #
+      # @param config [AIA::Config]
+      # @return [Hash] {config: RobotLab::RunConfig} or {}
+      def infra_options(config)
+        params = infra_params(config)
+        params.empty? ? {} : { config: RobotLab::RunConfig.new(**params) }
       end
 
       # The LLM tuning parameters (temperature, max_tokens, top_p, penalties)

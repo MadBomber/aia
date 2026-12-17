@@ -66,7 +66,7 @@ class FzfTest < Minitest::Test
     assert_includes joined, '--delimiter'
     assert_includes joined, '--preview-window=down:50%:wrap'
 
-    # Should include header with subject and query 
+    # Should include header with subject and query
     header_arg = fzf_args.find { |a| a.start_with?('--header=') }
     refute_nil header_arg
     assert_includes header_arg, 'Test'
@@ -103,12 +103,12 @@ class FzfTest < Minitest::Test
     assert_includes args, "--header=Prompt IDs which contain: q\nPress ESC to cancel."
     assert_includes args, "--prompt=What's next?"
     assert_includes args, '--preview=cat /my\\ dir/{1}.md'
-    assert_equal 1, args.count { |a| a.start_with?('--prompt=') }
+    assert_equal(1, args.count { |a| a.start_with?('--prompt=') })
   end
 
   def test_real_fzf_accepts_the_arguments
     fzf = AIA::Fzf.new(list: %w[hello world], directory: Dir.pwd, query: 'he')
-    out, status = Open3.capture2('fzf', *fzf.instance_variable_get(:@fzf_args), '--filter', 'hel',
+    out, status = Open3.capture2('fzf', *fzf.instance_variable_get(:@fzf_args), '--filter', 'hello',
                                  stdin_data: fzf.list.join("\n"))
 
     assert status.success?, "fzf rejected the arguments: #{out}"

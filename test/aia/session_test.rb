@@ -305,6 +305,7 @@ end
 
 class ChatLoopTest < Minitest::Test
   include LLMResultFactory
+
   def setup
     @robot = mock('robot')
     @ui_presenter = mock('ui_presenter')

@@ -7,6 +7,7 @@ require_relative '../../lib/aia'
 
 class SessionTrackerTest < Minitest::Test
   include LLMResultFactory
+
   def setup
     @tracker = AIA::SessionTracker.new
   end
@@ -111,8 +112,8 @@ class SessionTrackerTest < Minitest::Test
   def test_record_turn_prices_by_the_raw_model_id
     result = robot_result(input_tokens: 1_000_000, output_tokens: 1_000_000, model_id: 'gpt-4o', robot_name: 'Spark')
     AIA::CostCalculator.expects(:calculate)
-      .with(model_id: 'gpt-4o', input_tokens: 1_000_000, output_tokens: 1_000_000)
-      .returns(available: true, total_cost: 12.5)
+                       .with(model_id: 'gpt-4o', input_tokens: 1_000_000, output_tokens: 1_000_000)
+                       .returns(available: true, total_cost: 12.5)
 
     @tracker.record_turn(model: "gpt-4o", input: "test", result: result)
 
@@ -372,9 +373,10 @@ class SessionTrackerTest < Minitest::Test
   # =========================================================================
 
   def test_record_turn_expands_network_result_into_per_robot_entries
-
-    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'claude-sonnet-4', robot_name: 'Lyric', duration: 4.2, reply: 'Response A')
-    robot_b = robot_result(input_tokens: 200, output_tokens: 80, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 2.1, reply: 'Response B')
+    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'claude-sonnet-4', robot_name: 'Lyric', duration: 4.2,
+                           reply: 'Response A')
+    robot_b = robot_result(input_tokens: 200, output_tokens: 80, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 2.1,
+                           reply: 'Response B')
 
     flow_result = SimpleFlow::Result.new(
       :ok, context: { lyric: robot_a, spark: robot_b }
@@ -428,9 +430,10 @@ class SessionTrackerTest < Minitest::Test
   # =========================================================================
 
   def test_record_turn_network_stores_similarity_scores
-
-    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'claude-sonnet-4', robot_name: 'Lyric', duration: 4.2, reply: 'Ruby is a dynamic programming language focused on simplicity.')
-    robot_b = robot_result(input_tokens: 200, output_tokens: 80, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 2.1, reply: 'Ruby is a dynamic programming language that focuses on simplicity.')
+    robot_a = robot_result(input_tokens: 100, output_tokens: 50, model_id: 'claude-sonnet-4', robot_name: 'Lyric', duration: 4.2,
+                           reply: 'Ruby is a dynamic programming language focused on simplicity.')
+    robot_b = robot_result(input_tokens: 200, output_tokens: 80, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 2.1,
+                           reply: 'Ruby is a dynamic programming language that focuses on simplicity.')
 
     flow_result = SimpleFlow::Result.new(
       :ok, context: { lyric: robot_a, spark: robot_b }

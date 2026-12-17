@@ -15,6 +15,13 @@ require_relative '../modality_query'
 module AIA
   # rubocop:disable Metrics/ModuleLength
   module CLIParser
+    # Typed robot guard options: [flag, type, help, robot: key].
+    ROBOT_GUARD_OPTIONS = [
+      ['--max-tool-rounds N',    Integer, 'Stop a robot turn after N tool calls',        :max_tool_rounds],
+      ['--token-budget N',       Integer, 'Tokens (input + output) each robot may use', :token_budget],
+      ['--cost-budget DOLLARS',  Float,   'US dollars each robot may spend',             :cost_budget]
+    ].freeze
+
     class << self
       # Parse CLI arguments and return a hash of overrides
       #
@@ -50,6 +57,7 @@ module AIA
           setup_file_options(opts, options)
           setup_prompt_options(opts, options)
           setup_ai_parameters(opts, options)
+          setup_robot_options(opts, options)
           setup_audio_image_options(opts, options)
           setup_tool_options(opts, options)
           setup_utility_options(opts, options)
@@ -233,6 +241,19 @@ module AIA
 
         opts.on("--presence-penalty VALUE", Float, "Set presence penalty value") do |value|
           options[:presence_penalty] = value
+        end
+      end
+
+      # Robot guards: the robot: config section (see RobotSettings).
+      def setup_robot_options(opts, options)
+        opts.separator "\nRobot Guards:"
+
+        opts.on("--[no-]auto-compact", "Compress older turns as the context window fills (robot.auto_compact)") do |on|
+          options[:auto_compact] = on ? 'context_window' : 'none'
+        end
+
+        ROBOT_GUARD_OPTIONS.each do |flag, type, help, key|
+          opts.on(flag, type, help) { |value| options[key] = value }
         end
       end
 

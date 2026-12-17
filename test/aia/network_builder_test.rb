@@ -13,10 +13,10 @@ class NetworkBuilderTest < Minitest::Test
   def setup
     # Single model spec used for pipeline tests
     @model_spec = OpenStruct.new(
-      name:        'gpt-4o-mini',
+      name:        'opus-5.5',
       role:        nil,
-      provider:    nil,
-      internal_id: 'gpt-4o-mini',
+      provider:    'claude_code',
+      internal_id: 'claude_code/opus-5.5',
       instance:    1
     )
 
@@ -104,10 +104,10 @@ class NetworkBuilderTest < Minitest::Test
 
   def test_build_parallel_network_calls_create_network_with_aia_parallel_name
     # Two models required so parallel is meaningful; each needs internal_id.
-    # Use real model names known to RubyLLM to avoid ModelNotFoundError.
+    # claude_code accepts any model id, so no registry lookup or API key is needed.
     @config.models = [
-      OpenStruct.new(name: 'gpt-4o',                    role: nil, provider: nil, internal_id: 'gpt-4o',                    instance: 1),
-      OpenStruct.new(name: 'claude-sonnet-4-5',  role: nil, provider: nil, internal_id: 'claude-sonnet-4-5',  instance: 1)
+      OpenStruct.new(name: 'haiku-5.5',  role: nil, provider: 'claude_code', internal_id: 'claude_code/haiku-5.5', instance: 1),
+      OpenStruct.new(name: 'sonnet-5.5', role: nil, provider: 'claude_code', internal_id: 'claude_code/sonnet-5.5', instance: 1)
     ]
 
     network = AIA::NetworkBuilder.build_parallel_network(@config, @namer)
@@ -121,10 +121,11 @@ class NetworkBuilderTest < Minitest::Test
   # =========================================================================
 
   def test_build_parallel_network_uses_namer_for_each_model_name
-    model_names = ['gpt-4o', 'claude-sonnet-4-5']
-    @config.models = model_names.map do |n|
-      OpenStruct.new(name: n, role: nil, provider: nil, internal_id: n, instance: 1)
-    end
+    @config.models = [
+      OpenStruct.new(name: 'haiku-5.5',  role: nil, provider: 'claude_code', internal_id: 'claude_code/haiku-5.5', instance: 1),
+      OpenStruct.new(name: 'sonnet-5.5', role: nil, provider: 'claude_code', internal_id: 'claude_code/sonnet-5.5', instance: 1)
+    ]
+    model_names = @config.models.map(&:name)
 
     names_requested = []
     tracking_namer = Object.new

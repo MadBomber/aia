@@ -29,6 +29,10 @@ class RobotFactoryNetworkTest < Minitest::Test
     # These tests build real RubyLLM chats but never call an API. Skip the
     # provider credential check so they pass without API keys in ENV.
     RubyLLM::Provider.any_instance.stubs(:ensure_configured!)
+
+    # Every model here is claude_code/<model> (haiku-5.5, sonnet-5.5, opus-5.5).
+    # The provider accepts any model id, so model resolution never consults
+    # ruby_llm's registry or the API keys in the developer's ENV.
   end
 
   def teardown
@@ -61,8 +65,8 @@ class RobotFactoryNetworkTest < Minitest::Test
   end
 
   def test_parallel_network_builds_a_run_config_per_model
-    AIA::RobotFactory.stubs(:model_supports_temperature?).with { |spec| spec.name == 'gpt-4o' }.returns(true)
-    AIA::RobotFactory.stubs(:model_supports_temperature?).with { |spec| spec.name == 'claude-sonnet-4-5' }.returns(false)
+    AIA::RobotFactory.stubs(:model_supports_temperature?).with { |spec| spec.name == 'haiku-5.5' }.returns(true)
+    AIA::RobotFactory.stubs(:model_supports_temperature?).with { |spec| spec.name == 'sonnet-5.5' }.returns(false)
 
     network = AIA::NetworkBuilder.build_parallel_network(@config, @namer)
     temps = network.robots.values.map { |robot| robot.config.to_h[:temperature] }
@@ -74,8 +78,8 @@ class RobotFactoryNetworkTest < Minitest::Test
     network = AIA::NetworkBuilder.build_parallel_network(@config, @namer)
 
     models = network.robots.values.map(&:model)
-    assert_includes models, 'gpt-4o'
-    assert_includes models, 'claude-sonnet-4-5'
+    assert_includes models, 'haiku-5.5'
+    assert_includes models, 'sonnet-5.5'
   end
 
   def test_parallel_network_robots_have_identity_prompts
@@ -95,8 +99,8 @@ class RobotFactoryNetworkTest < Minitest::Test
 
     network.robots.each_value do |robot|
       prompt = robot.system_prompt
-      assert_match(/gpt-4o/, prompt, "Roster should include gpt-4o")
-      assert_match(/claude-sonnet/, prompt, "Roster should include claude-sonnet")
+      assert_match(/haiku-5\.5 \(claude_code\)/, prompt, "Roster should include haiku-5.5 (claude_code)")
+      assert_match(/sonnet-5\.5 \(claude_code\)/, prompt, "Roster should include sonnet-5.5 (claude_code)")
     end
   end
 
@@ -193,7 +197,7 @@ class RobotFactoryNetworkTest < Minitest::Test
 
     models = network.robots.values.map(&:model).uniq
     assert_equal 1, models.size, "All pipeline robots should use the same model"
-    assert_equal 'gpt-4o-mini', models.first
+    assert_equal 'opus-5.5', models.first
   end
 
   def test_pipeline_with_single_step
@@ -319,8 +323,8 @@ class RobotFactoryNetworkTest < Minitest::Test
     # Pipeline sequential execution is still handled by PipelineOrchestrator.
     config = create_pipeline_config
     config.models = [
-      OpenStruct.new(name: 'gpt-4o', role: nil, instance: 1, internal_id: 'gpt-4o', provider: nil),
-      OpenStruct.new(name: 'claude-sonnet-4-5', role: nil, instance: 1, internal_id: 'claude-sonnet-4-5', provider: nil)
+      OpenStruct.new(name: 'haiku-5.5', role: nil, instance: 1, internal_id: 'claude_code/haiku-5.5', provider: 'claude_code'),
+      OpenStruct.new(name: 'sonnet-5.5', role: nil, instance: 1, internal_id: 'claude_code/sonnet-5.5', provider: 'claude_code')
     ]
     AIA.stubs(:config).returns(config)
 
@@ -342,7 +346,7 @@ class RobotFactoryNetworkTest < Minitest::Test
     memory = network.memory
     refute_nil memory.data.session_id
     assert_equal 2, memory.data.model_count
-    assert_equal %w[gpt-4o claude-sonnet-4-5], memory.data.model_names
+    assert_equal %w[haiku-5.5 sonnet-5.5], memory.data.model_names
     assert_equal 0, memory.data.turn_count
   end
 
@@ -379,18 +383,18 @@ class RobotFactoryNetworkTest < Minitest::Test
   # =========================================================================
 
   def test_identity_prompt_single_robot
-    spec = OpenStruct.new(name: 'gpt-4o', provider: nil)
+    spec = OpenStruct.new(name: 'haiku-5.5', provider: 'claude_code')
     roster = [{ name: 'Tobor', spec: spec }]
 
     prompt = AIA::SystemPromptAssembler.build_identity_prompt('Tobor', spec, roster)
 
-    assert_match(/You are Tobor, powered by gpt-4o/, prompt)
+    assert_match(/You are Tobor, powered by haiku-5\.5 \(claude_code\)/, prompt)
     refute_match(/team/, prompt, "Single robot should not mention a team")
   end
 
   def test_identity_prompt_multi_robot_shows_roster
-    spec1 = OpenStruct.new(name: 'gpt-4o', provider: nil)
-    spec2 = OpenStruct.new(name: 'claude-sonnet-4-5', provider: nil)
+    spec1 = OpenStruct.new(name: 'haiku-5.5', provider: 'claude_code')
+    spec2 = OpenStruct.new(name: 'sonnet-5.5', provider: 'claude_code')
     roster = [
       { name: 'Tobor', spec: spec1 },
       { name: 'Spark', spec: spec2 }
@@ -418,8 +422,8 @@ class RobotFactoryNetworkTest < Minitest::Test
   def create_multi_model_config
     OpenStruct.new(
       models: [
-        OpenStruct.new(name: 'gpt-4o', role: nil, instance: 1, internal_id: 'gpt-4o', provider: nil),
-        OpenStruct.new(name: 'claude-sonnet-4-5', role: nil, instance: 1, internal_id: 'claude-sonnet-4-5', provider: nil)
+        OpenStruct.new(name: 'haiku-5.5', role: nil, instance: 1, internal_id: 'claude_code/haiku-5.5', provider: 'claude_code'),
+        OpenStruct.new(name: 'sonnet-5.5', role: nil, instance: 1, internal_id: 'claude_code/sonnet-5.5', provider: 'claude_code')
       ],
       pipeline: [],
       context_files: [],
@@ -464,7 +468,7 @@ class RobotFactoryNetworkTest < Minitest::Test
   def create_single_model_config
     config = create_multi_model_config
     config.models = [
-      OpenStruct.new(name: 'gpt-4o-mini', role: nil, instance: 1, internal_id: 'gpt-4o-mini', provider: nil)
+      OpenStruct.new(name: 'opus-5.5', role: nil, instance: 1, internal_id: 'claude_code/opus-5.5', provider: 'claude_code')
     ]
     config
   end
@@ -472,7 +476,7 @@ class RobotFactoryNetworkTest < Minitest::Test
   def create_pipeline_config(prompts: %w[analyze write review])
     config = create_multi_model_config
     config.models = [
-      OpenStruct.new(name: 'gpt-4o-mini', role: nil, instance: 1, internal_id: 'gpt-4o-mini', provider: nil)
+      OpenStruct.new(name: 'opus-5.5', role: nil, instance: 1, internal_id: 'claude_code/opus-5.5', provider: 'claude_code')
     ]
     config.pipeline = prompts
     config

@@ -14,6 +14,14 @@ module AIA
   class VerificationNetwork
     TEMPERATURE_RANGE = (0.0..1.0)
 
+    VERIFIER_A_PROMPT = "Answer the following question. Be thorough and precise."
+    VERIFIER_B_PROMPT = "Answer the following question independently. " \
+                        "Focus on correctness and completeness."
+    RECONCILER_PROMPT = "Compare two independent answers to the same question. " \
+                        "Identify agreements and disagreements. " \
+                        "Produce a final, reconciled answer that is most accurate. " \
+                        "Note any areas of uncertainty."
+
     class << self
       # Build a verification network for the given config.
       #
@@ -28,42 +36,30 @@ module AIA
         run_config = RobotFactory.build_run_config(config, reconciler_model)
         config_a = verifier_run_config(RobotFactory.build_run_config(config, model_a), temperature_delta, -1)
         config_b = verifier_run_config(RobotFactory.build_run_config(config, model_b), temperature_delta, 1)
-        tools = ToolLoader.filtered_tools(config)
-        mcp = RobotFactory.mcp_servers(config)
+        shared = { local_tools: ToolLoader.filtered_tools(config), mcp: RobotFactory.mcp_servers(config) }
 
+        # The block runs with the network as self, so name this class explicitly.
         RobotLab.create_network(name: "aia-verification") do
-          worker_a = RobotFactory.build_robot(
-            model_a,
-            name:          "verifier-a",
-            system_prompt: "Answer the following question. Be thorough and precise.",
-            local_tools:   tools,
-            mcp:           mcp,
-            config:        config_a
-          )
+          worker_a = VerificationNetwork.verifier_robot(model_a, "verifier-a", VERIFIER_A_PROMPT, config_a, shared)
           task :verify_a, worker_a, depends_on: :none
 
-          worker_b = RobotFactory.build_robot(
-            model_b,
-            name:          "verifier-b",
-            system_prompt: "Answer the following question independently. " \
-                           "Focus on correctness and completeness.",
-            local_tools:   tools,
-            mcp:           mcp,
-            config:        config_b
-          )
+          worker_b = VerificationNetwork.verifier_robot(model_b, "verifier-b", VERIFIER_B_PROMPT, config_b, shared)
           task :verify_b, worker_b, depends_on: :none
 
           reconciler = RobotFactory.build_robot(
             reconciler_model,
             name:          "reconciler",
-            system_prompt: "Compare two independent answers to the same question. " \
-                           "Identify agreements and disagreements. " \
-                           "Produce a final, reconciled answer that is most accurate. " \
-                           "Note any areas of uncertainty.",
+            system_prompt: RECONCILER_PROMPT,
             config:        run_config
           )
           task :reconcile, reconciler, depends_on: %i[verify_a verify_b]
         end
+      end
+
+      # One verifier robot. +shared+ holds the tools and MCP servers
+      # (local_tools:, mcp:) that both verifiers use.
+      def verifier_robot(model, name, prompt, run_config, shared)
+        RobotFactory.build_robot(model, name: name, system_prompt: prompt, config: run_config, **shared)
       end
 
       # Models for verifier-a, verifier-b and the reconciler.

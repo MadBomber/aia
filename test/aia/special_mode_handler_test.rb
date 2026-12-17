@@ -233,6 +233,19 @@ class SpecialModeHandlerTest < Minitest::Test
     assert_equal false, AIA.turn_state.force_concurrent_mcp
   end
 
+  def test_concurrent_mcp_honors_the_configured_threshold_in_chat
+    @config.mcp_servers = [{ name: 'a' }, { name: 'b' }]
+    @config.concurrency = OpenStruct.new(threshold: 3)
+    AIA.turn_state.request(:concurrent_mcp)
+
+    discovery = mock('discovery')
+    discovery.stubs(:discover).returns([{ name: 'a' }, { name: 'b' }])
+    AIA::MCPDiscovery.stubs(:new).returns(discovery)
+    AIA::RobotFactory.expects(:build_concurrent_mcp_network).never
+
+    assert_equal false, @handler.handle("test prompt")
+  end
+
   def test_concurrent_mcp_returns_false_with_single_server
     @config.mcp_servers = [{ name: 'a' }]
     AIA.turn_state.request(:concurrent_mcp)

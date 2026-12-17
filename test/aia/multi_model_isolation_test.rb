@@ -72,7 +72,7 @@ class MultiModelTest < Minitest::Test
       output: output_section,
       llm: llm_section,
       tools: tools_section,
-      models: [OpenStruct.new(name: 'gpt-4o', role: nil, instance: 1, internal_id: 'gpt-4o')],
+      models: [OpenStruct.new(name: 'haiku-5.5', role: nil, instance: 1, internal_id: 'claude_code/haiku-5.5', provider: 'claude_code')],
       pipeline: [],
       context_files: [],
       mcp_servers: [],
@@ -91,19 +91,19 @@ class MultiModelTest < Minitest::Test
     # Given: A single model config
     config = AIA.config
     assert_equal 1, config.models.length
-    assert_equal 'gpt-4o', config.models.first.name
+    assert_equal 'haiku-5.5', config.models.first.name
   end
 
   def test_multi_model_config
     # Given: Multiple models
     AIA.config.models = [
-      OpenStruct.new(name: 'gpt-4o', role: nil, instance: 1, internal_id: 'gpt-4o'),
-      OpenStruct.new(name: 'claude-3', role: 'reviewer', instance: 1, internal_id: 'claude-3')
+      OpenStruct.new(name: 'haiku-5.5', role: nil, instance: 1, internal_id: 'claude_code/haiku-5.5', provider: 'claude_code'),
+      OpenStruct.new(name: 'sonnet-5.5', role: 'reviewer', instance: 1, internal_id: 'claude_code/sonnet-5.5', provider: 'claude_code')
     ]
 
     assert_equal 2, AIA.config.models.length
-    assert_equal 'gpt-4o', AIA.config.models.first.name
-    assert_equal 'claude-3', AIA.config.models.last.name
+    assert_equal 'haiku-5.5', AIA.config.models.first.name
+    assert_equal 'sonnet-5.5', AIA.config.models.last.name
     assert_equal 'reviewer', AIA.config.models.last.role
   end
 

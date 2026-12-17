@@ -96,4 +96,17 @@ class LLMErrorCollectorTest < Minitest::Test
 
     assert_equal 'Tobor: RuntimeError: invalid x-api-key', AIA::LLMErrorCollector.errors.first.to_s
   end
+
+  def test_a_guard_error_is_described_by_robot_guard
+    error = RobotLab::InferenceError.new('Token budget exceeded: 1500 tokens used, budget is 1000')
+    AIA::LLMErrorCollector.on_error(Ctx.new(Bot.new('Tobor'), error))
+
+    assert_equal "Tobor: Budget reached (#{error.message})", AIA::LLMErrorCollector.errors.first.to_s
+  end
+
+  def test_entry_without_detail_names_the_error_class
+    entry = AIA::LLMErrorCollector::Entry.new(robot_name: '', error: RuntimeError.new('boom'))
+
+    assert_equal 'RuntimeError: boom', entry.to_s
+  end
 end

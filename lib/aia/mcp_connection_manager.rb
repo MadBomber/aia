@@ -206,15 +206,20 @@ module AIA
       logger.warn("MCP: Global connection timeout (#{global_limit}s) reached")
 
       error = "global connection timeout (#{global_limit}s)"
-      stragglers = @mutex.synchronize do
+      mark_stragglers_failed(configs, error).each { warn_off_tty(it, error) }
+      self
+    end
+
+    # Record every configured server that neither connected nor failed as
+    # failed with +error+. Returns the names of those servers.
+    def mark_stragglers_failed(configs, error)
+      @mutex.synchronize do
         settled    = @servers.keys + @failed_servers.map { it[:name] }
         stragglers = configs.map { config_name(it) } - settled
         @failed_servers.concat(stragglers.map { { name: it, error: error } })
         @connected = true
         stragglers
       end
-      stragglers.each { warn_off_tty(it, error) }
-      self
     end
 
     # Read global MCP connection timeout from config.
@@ -288,8 +293,9 @@ module AIA
     end
 
     # TTY::Spinner draws nothing when stderr is not a terminal, so say it plainly.
+    # $stderr.puts, not Kernel#warn: warn prints nothing when $VERBOSE is nil (ruby -W0).
     def warn_off_tty(name, error)
-      warn "WARNING: MCP server '#{name}' failed to connect: #{error}" unless $stderr.tty?
+      $stderr.puts "WARNING: MCP server '#{name}' failed to connect: #{error}" unless $stderr.tty?
     end
 
     # Best-effort close; a server that never connected may raise.

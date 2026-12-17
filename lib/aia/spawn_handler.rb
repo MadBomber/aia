@@ -39,16 +39,7 @@ module AIA
       primary.with_bus unless primary.respond_to?(:bus) && primary.bus
 
       role, instruction, spawn_opts = resolve_specialist(context, primary, prompt)
-
-      # Spawn or reuse specialist (evict oldest when cache is full)
-      specialist = @spawned[role] ||= begin
-        evict_oldest! if @spawned.size >= MAX_CACHE_SIZE
-        primary.spawn(
-          name: role, system_prompt: instruction,
-          **chief_tool_opts(primary),
-          **ToolApprover.options(AIA.config), **spawn_opts
-        )
-      end
+      specialist = @spawned[role] ||= spawn_specialist(primary, role, instruction, spawn_opts)
 
       @ui_presenter.display_info("Specialist '#{role}' responding...")
 
@@ -75,6 +66,20 @@ module AIA
     end
 
     private
+
+    # Spawn a specialist from the chief with the chief's tools, the tool
+    # approval settings and the robot guards, evicting the oldest cached
+    # specialist when the cache is full.
+    def spawn_specialist(primary, role, instruction, spawn_opts)
+      config = AIA.config
+      evict_oldest! if @spawned.size >= MAX_CACHE_SIZE
+      primary.spawn(
+        name: role, system_prompt: instruction,
+        **chief_tool_opts(primary),
+        **ToolApprover.options(config),
+        **RobotFactory.infra_options(config), **spawn_opts
+      )
+    end
 
     # Decide the specialist's role, system prompt, and any model/provider
     # override, from (in priority order): an explicit /spawn spec, an explicit
