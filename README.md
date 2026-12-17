@@ -1449,25 +1449,31 @@ export GITHUB_PERSONAL_ACCESS_TOKEN="ghp_your_token_here"
 
 #### Example: Hierarchical Temporal Memory (HTM)
 
+[HTM](https://github.com/madbomber/htm) is database-backed long-term memory. Its MCP server ships in the `htm-cli` gem and is started with `htm mcp`, which talks over stdio. htm-cli 0.3.x runs against htm 0.3.x and installs it as a dependency.
+
 ```shell
-gem install htm
+gem install htm-cli
+
+# Point HTM at a PostgreSQL database, then create its schema
+export HTM_DATABASE__URL="postgresql://localhost:5432/htm_development"
+htm db create
+htm db setup
 ```
 
-See the [full HTM documentation](https://madbomber.github.io/htm) for database configuration and system environment variable usage.
-
-A custom Ruby-based MCP server for accessing database-backed long term memory:
+After upgrading htm, run `htm db migrate` to apply the new migrations. See the [HTM documentation](https://madbomber.github.io/htm) for database configuration and the environment variables HTM reads.
 
 ```yaml
 # ~/.config/aia/aia.yml
 mcp_servers:
   - name: "htm"
-    command: "htm_mcp.rb"
-    args: ["stdio"]
+    command: "htm"
+    args: ["mcp"]
     timeout: 30000
     env:
-      HTM_DBURL: "postgres://localhost:5432/htm_development"
-      ...
+      HTM_DATABASE__URL: "postgresql://localhost:5432/htm_development"
 ```
+
+The server's tools cover memories (`remember`, `recall`, `forget`), named entities, files, groups and tags, entity profiles, hygiene, the recall log and robot teams. The [MCP Server Guide](https://github.com/madbomber/htm-cli/blob/main/docs/mcp/server.md) in htm-cli lists every tool.
 
 **Notes:**
 - The `command` can be just the executable name if it's in your PATH
@@ -1488,11 +1494,11 @@ mcp_servers:
       GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_your_token_here"
 
   - name: "htm"
-    command: "htm_mcp.rb"
-    args: ["stdio"]
+    command: "htm"
+    args: ["mcp"]
     timeout: 30000
     env:
-      HTM_DBURL: "postgres://localhost:5432/htm_development"
+      HTM_DATABASE__URL: "postgresql://localhost:5432/htm_development"
 
   - name: "filesystem"
     command: "filesystem-mcp-server"
@@ -1510,7 +1516,7 @@ When MCP servers are configured, AIA lists them in the startup robot with each s
          (O)               DB: refreshed 2026-11-01 at 22:28
        __|||__    \)     Libs: ruby_llm v2.1.1, robot_lab v0.6.0, simple_flow v0.4.0, trak_flow v0.2.0, typed_bus v0.0.1
      [/ Tobor \]  /     Tools: 109 tools loaded
-    / \_______/ \/        MCP: github(42), brew(14), redis(53) | FAILED: htm
+    / \_______/ \/        MCP: github(42), brew(14), redis(53) | FAILED: filesystem
    /    /___\            Crew: @tobor
   (\   /_____\
      :::     :::
@@ -1528,8 +1534,8 @@ aia --chat
 Available Tools:
 - github_create_issue: Create a new GitHub issue
 - github_list_repos: List repositories for the authenticated user
-- htm_query: Execute a query against the HTM database
-- htm_insert: Insert a record into HTM
+- remember: Store information in HTM long-term memory with optional tags
+- recall: Search and retrieve memories from HTM using semantic, full-text, or hybrid search
 ...
 
 # Filter tools by name (case-insensitive)
@@ -1547,7 +1553,7 @@ If an MCP server fails to load, AIA will display a warning:
 ```
 WARNING: MCP server 'github' command not found: github-mcp-server
 WARNING: MCP server entry missing name or command: {...}
-ERROR: Failed to load MCP server 'htm': Connection timeout
+ERROR: Failed to load MCP server 'filesystem': Connection timeout
 ```
 
 **Common Issues:**
