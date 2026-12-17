@@ -350,6 +350,68 @@ class PromptHandlerApplyMetadataTest < Minitest::Test
     @handler.apply_metadata_config(parsed)
     assert_equal true, @config.flags.erb
   end
+
+  # Issue #146: debug and verbose are root shorthands for flags.debug and
+  # flags.verbose.
+  def test_apply_debug_shorthand
+    apply_front_matter('debug' => true)
+
+    assert_equal true, @config.flags.debug
+    assert_nil @config.flags.verbose, 'verbose is left alone when the key is absent'
+  end
+
+  def test_apply_verbose_shorthand
+    apply_front_matter('verbose' => true)
+
+    assert_equal true, @config.flags.verbose
+    assert_nil @config.flags.debug, 'debug is left alone when the key is absent'
+  end
+
+  def test_flag_shorthand_false_turns_a_flag_off
+    @config.flags.debug   = true
+    @config.flags.verbose = true
+
+    apply_front_matter('debug' => false, 'verbose' => false)
+
+    assert_equal false, @config.flags.debug
+    assert_equal false, @config.flags.verbose
+  end
+
+  def test_flag_shorthand_accepts_symbol_keys
+    apply_front_matter(debug: true, verbose: false)
+
+    assert_equal true, @config.flags.debug
+    assert_equal false, @config.flags.verbose
+  end
+
+  def test_flag_shorthand_rejects_a_value_that_is_not_boolean
+    error = assert_raises(AIA::ConfigurationError) { apply_front_matter('debug' => 'loud') }
+
+    assert_equal %q(Front matter 'debug' must be true or false, got "loud"), error.message
+    assert_nil @config.flags.debug
+  end
+
+  def test_flag_shorthand_reads_one_key
+    assert_equal true,  @handler.send(:flag_shorthand, { 'verbose' => true }, :verbose)
+    assert_equal false, @handler.send(:flag_shorthand, { verbose: false }, :verbose)
+    assert_nil @handler.send(:flag_shorthand, { 'debug' => true }, :verbose)
+  end
+
+  def test_apply_flag_shorthands_sets_only_the_named_flags
+    flags = OpenStruct.new(debug: false, verbose: true, chat: true)
+
+    @handler.send(:apply_flag_shorthands, { 'debug' => true }, flags)
+
+    assert_equal({ debug: true, verbose: true, chat: true }, flags.to_h)
+  end
+
+  private
+
+  def apply_front_matter(meta_hash)
+    parsed = mock('parsed')
+    parsed.stubs(:metadata).returns(OpenStruct.new(to_h: meta_hash))
+    @handler.apply_metadata_config(parsed)
+  end
 end
 
 class PromptHandlerShorthandConflictsTest < Minitest::Test
@@ -399,6 +461,27 @@ class PromptHandlerShorthandConflictsTest < Minitest::Test
     assert_raises(AIA::ConfigurationError) do
       @handler.send(:detect_shorthand_conflicts, meta_hash, config_section)
     end
+  end
+
+  def test_debug_root_and_config_flags_conflict
+    error = assert_raises(AIA::ConfigurationError) do
+      @handler.send(:detect_shorthand_conflicts, { 'debug' => true }, { flags: { debug: true } })
+    end
+
+    assert_equal "Conflict: 'debug' at root level and 'config.flags.debug' in config section", error.message
+  end
+
+  # A false value in the config: section is still a value set both ways.
+  def test_verbose_root_and_false_config_flag_conflict
+    error = assert_raises(AIA::ConfigurationError) do
+      @handler.send(:detect_shorthand_conflicts, { 'verbose' => true }, { flags: { verbose: false } })
+    end
+
+    assert_equal "Conflict: 'verbose' at root level and 'config.flags.verbose' in config section", error.message
+  end
+
+  def test_no_conflict_between_debug_and_another_flag
+    @handler.send(:detect_shorthand_conflicts, { 'debug' => true }, { flags: { tokens: true } })
   end
 
   def test_no_conflict_when_only_root_key
@@ -568,7 +651,7 @@ end
 
 class PromptHandlerShorthandKeysTest < Minitest::Test
   def test_shorthand_keys_constant
-    expected = %w[model temperature top_p next pipeline shell erb]
+    expected = %w[model temperature top_p next pipeline shell erb debug verbose]
     assert_equal expected, AIA::PromptHandler::SHORTHAND_KEYS
   end
 
@@ -578,5 +661,7 @@ class PromptHandlerShorthandKeysTest < Minitest::Test
     assert_includes AIA::PromptHandler::SHORTHAND_CONFLICTS.keys, 'temperature'
     assert_includes AIA::PromptHandler::SHORTHAND_CONFLICTS.keys, 'next'
     assert_includes AIA::PromptHandler::SHORTHAND_CONFLICTS.keys, 'pipeline'
+    assert_includes AIA::PromptHandler::SHORTHAND_CONFLICTS.keys, 'debug'
+    assert_includes AIA::PromptHandler::SHORTHAND_CONFLICTS.keys, 'verbose'
   end
 end

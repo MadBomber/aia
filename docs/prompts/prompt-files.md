@@ -106,9 +106,13 @@ AIA understands these keys at the top level of the front matter:
 | `mode` | Runs this prompt in a special mode (`debate`, `verify`, `decompose`, `delegate`, `spawn`, `orchestrate` or `concurrent`), as the chat directive of that name would. See [Advanced Modes](../extending/advanced-modes.md). | `mode: debate` |
 | `shell` | `false` turns off shell expansion for this file | `shell: false` |
 | `erb` | `false` turns off ERB rendering for this file | `erb: false` |
+| `debug` | `true` or `false`: sets `flags.debug`, the setting `--debug` and `--no-debug` control | `debug: true` |
+| `verbose` | `true` or `false`: sets `flags.verbose`, the setting `--verbose` and `--no-verbose` control | `verbose: true` |
 | `config` | Any other AIA setting, nested the same way as in the config file | see below |
 
 `next` and `pipeline` cannot both appear in one file. AIA stops with an error if they do.
+
+`debug` and `verbose` take `true` or `false` only; any other value stops AIA with an error. They set the flag from this prompt onward, and `false` turns off a flag that the config file or the command line turned on. Two things are decided when AIA starts and are not changed by front matter: the log level that `--debug` raises, and the narration of robot activity that `--verbose` turns on.
 
 Model settings (`model`, `temperature`, `top_p`, and `llm:` keys under `config:`) take effect before the prompt is sent. A different `model:` rebuilds the robot, carrying the conversation over as `model_switch_history` says; the other settings retune it in place. See [Configuration Precedence](../configuration/precedence.md#when-layers-6-and-7-take-effect).
 

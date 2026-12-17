@@ -9,7 +9,7 @@ module AIA
     include AIA::SkillUtils
 
     # Root-level YAML keys that are shorthands for deeper config paths
-    SHORTHAND_KEYS = %w[model temperature top_p next pipeline shell erb].freeze
+    SHORTHAND_KEYS = %w[model temperature top_p next pipeline shell erb debug verbose].freeze
 
     # Maps root shorthand keys to their config paths for conflict detection
     SHORTHAND_CONFLICTS = {
@@ -19,8 +19,13 @@ module AIA
       'next'        => [%w[config next], %w[config pipeline]],
       'pipeline'    => [%w[config pipeline], %w[config next]],
       'shell'       => [%w[config shell], %w[config flags shell]],
-      'erb'         => [%w[config erb], %w[config flags erb]]
+      'erb'         => [%w[config erb], %w[config flags erb]],
+      'debug'       => [%w[config debug], %w[config flags debug]],
+      'verbose'     => [%w[config verbose], %w[config flags verbose]]
     }.freeze
+
+    # Root keys that set the flags.* boolean of the same name.
+    FLAG_SHORTHANDS = %i[debug verbose].freeze
 
     # Front matter `mode:` names that differ from their TurnState mode.
     MODE_SHORTHANDS = { 'concurrent' => :concurrent_mcp }.freeze
@@ -206,7 +211,8 @@ module AIA
     # Apply root-level shorthand keys to AIA.config
     # :reek:TooManyStatements -- one guarded assignment per supported front-matter shorthand key
     def apply_root_shorthands(meta_hash)
-      cfg = AIA.config
+      cfg   = AIA.config
+      flags = cfg.flags
 
       # model → cfg.models (replace; a String or list becomes ModelSpecs)
       model_val = shorthand(meta_hash, :model)
@@ -227,10 +233,12 @@ module AIA
 
       # shell / erb → cfg.flags (and PM's shell/erb via metadata)
       shell_val = shorthand(meta_hash, :shell)
-      cfg.flags.shell = shell_val unless shell_val.nil?
+      flags.shell = shell_val unless shell_val.nil?
 
       erb_val = shorthand(meta_hash, :erb)
-      cfg.flags.erb = erb_val unless erb_val.nil?
+      flags.erb = erb_val unless erb_val.nil?
+
+      apply_flag_shorthands(meta_hash, flags)
 
       # mode → the special mode for this prompt's turn, as the chat
       # directive of that name (/debate, /verify, ...) would request it
@@ -241,6 +249,34 @@ module AIA
     # Fetch a front-matter shorthand value by string or symbol key.
     def shorthand(meta_hash, key)
       meta_hash[key.to_s] || meta_hash[key]
+    end
+
+    # debug / verbose → flags.debug / flags.verbose. A key that is absent
+    # leaves the flag alone; `false` turns off a flag that the config file
+    # or the command line turned on.
+    #
+    # @param meta_hash [Hash] the front matter
+    # @param flags [#debug=, #verbose=] the config's flags section
+    # @raise [ConfigurationError] for a value that is not true or false
+    def apply_flag_shorthands(meta_hash, flags)
+      FLAG_SHORTHANDS.each do |key|
+        value = flag_shorthand(meta_hash, key)
+        flags.public_send(:"#{key}=", value) unless value.nil?
+      end
+    end
+
+    # A boolean front-matter shorthand by string or symbol key: true, false,
+    # or nil when the key is absent. Unlike #shorthand it keeps `false`.
+    #
+    # @raise [ConfigurationError] for a value that is not true or false
+    def flag_shorthand(meta_hash, key)
+      name = [key.to_s, key.to_sym].find { |k| meta_hash.key?(k) }
+      return nil if name.nil?
+
+      value = meta_hash[name]
+      return value if [true, false].include?(value)
+
+      raise ConfigurationError, "Front matter '#{key}' must be true or false, got #{value.inspect}"
     end
 
     # Replace cfg.pipeline, logging when a remaining pipeline is overridden.
@@ -292,7 +328,8 @@ module AIA
     def dig_hash(hash, keys)
       keys.reduce(hash) do |h, key|
         return nil unless h.is_a?(Hash)
-        h[key] || h[key.to_s]
+
+        h.key?(key) ? h[key] : h[key.to_s]
       end
     end
 
