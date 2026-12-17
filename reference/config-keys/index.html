@@ -1165,6 +1165,8 @@
       
         
       
+        
+      
     
     
     
@@ -1393,6 +1395,34 @@
     
   
     Advanced Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../extending/hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hooks
   
 
     
@@ -1896,6 +1926,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#sessions-saved-chats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sessions — saved chats
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#logger" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1933,6 +1974,17 @@
     <span class="md-ellipsis">
       
         require_libs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hooks
       
     </span>
   </a>
@@ -1988,6 +2040,17 @@
     <span class="md-ellipsis">
       
         robot — robot guards
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#learnings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        learnings — saved learnings
       
     </span>
   </a>
@@ -2372,6 +2435,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#sessions-saved-chats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sessions — saved chats
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#logger" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2409,6 +2483,17 @@
     <span class="md-ellipsis">
       
         require_libs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hooks
       
     </span>
   </a>
@@ -2464,6 +2549,17 @@
     <span class="md-ellipsis">
       
         robot — robot guards
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#learnings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        learnings — saved learnings
       
     </span>
   </a>
@@ -3009,7 +3105,7 @@
 <td><code>false</code></td>
 <td><code>AIA_FLAGS__VERBOSE</code></td>
 <td><code>-v</code></td>
-<td>Extra detail.</td>
+<td>Extra detail, and narration of each robot's LLM and tool calls on stderr.</td>
 </tr>
 <tr>
 <td><code>flags.fuzzy</code></td>
@@ -3115,6 +3211,29 @@
 <td><code>10</code></td>
 <td><code>AIA_TOOL_FILTER__TIMEOUT_S</code></td>
 <td>Seconds the chat tool filter may take per turn before it is skipped.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sessions-saved-chats"><code>sessions</code> — saved chats<a class="headerlink" href="#sessions-saved-chats" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Env</th>
+<th>CLI</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sessions.dir</code></td>
+<td>path</td>
+<td>unset (<code>&lt;paths.aia_dir&gt;/sessions</code>)</td>
+<td><code>AIA_SESSIONS__DIR</code></td>
+<td>—</td>
+<td>Directory of saved chat sessions, one <code>&lt;name&gt;.json</code> file each (with a <code>&lt;name&gt;.json.lock</code> used while saving). Used by <code>--session</code>, <code>--resume</code>, <code>--list-sessions</code>, <code>/new</code> and <code>/session save</code>. aia's own directory (unset: <code>&lt;paths.aia_dir&gt;/sessions</code>) is created 0700 and loses any group and other access on each save; a directory you name here is created 0700 if it does not exist, and otherwise left as it is. See <a href="../../everyday/chat/#saving-and-resuming-conversations">Saving and resuming conversations</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -3265,6 +3384,33 @@
 </tbody>
 </table>
 <p>Libraries loaded at startup — tool gems such as <code>shared_tools</code>, provider gems, or code your prompts use.</p>
+<h2 id="hooks"><code>hooks</code><a class="headerlink" href="#hooks" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Env</th>
+<th>CLI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hooks</code></td>
+<td>list of class names</td>
+<td><code>[]</code></td>
+<td><code>AIA_HOOKS</code> (comma-separated)</td>
+<td><code>--hook</code></td>
+</tr>
+</tbody>
+</table>
+<p>robot_lab hook handlers (<code>RobotLab::Hook</code> subclasses) registered for every robot aia runs. They are looked up after <code>require_libs</code> is loaded; a name that doesn't resolve, isn't a hook handler, or appears twice stops aia with a one-line error. See <a href="../../extending/hooks/">Hooks</a>.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">require_libs</span><span class="p">:</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/Users/me/.config/aia/hooks/tool_audit.rb</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">hooks</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MyHooks::ToolAudit</span>
+</span></code></pre></div>
 <h2 id="mcp_servers-mcp_use-mcp_skip"><code>mcp_servers</code>, <code>mcp_use</code>, <code>mcp_skip</code><a class="headerlink" href="#mcp_servers-mcp_use-mcp_skip" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3300,13 +3446,13 @@
 </tr>
 </tbody>
 </table>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">mcp_servers</span><span class="p">:</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">filesystem</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">npx</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">args</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"-y"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"@modelcontextprotocol/server-filesystem"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"~/projects"</span><span class="p p-Indicator">]</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">docs</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://mcp.example.com/mcp</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="nt">requires_approval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">mcp_servers</span><span class="p">:</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">filesystem</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">npx</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nt">args</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"-y"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"@modelcontextprotocol/server-filesystem"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"~/projects"</span><span class="p p-Indicator">]</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">docs</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://mcp.example.com/mcp</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="nt">requires_approval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </span></code></pre></div>
 <p>Each server has a <code>name</code> and either a <code>command</code> (with <code>args</code>, <code>env</code>) for a local stdio server or a <code>url</code> (with <code>headers</code> or <code>bearer_token</code>) for a Streamable HTTP server. Optional keys include <code>prefix</code>, <code>only</code>, <code>except</code>, <code>requires_approval</code>, <code>description</code> and <code>timeout</code>. All of them are explained in <a href="../../extending/mcp/">MCP Servers</a>.</p>
 <h2 id="paths"><code>paths</code><a class="headerlink" href="#paths" title="Permanent link">&para;</a></h2>
@@ -3328,7 +3474,7 @@
 <td><code>~/.config/aia</code></td>
 <td><code>AIA_PATHS__AIA_DIR</code></td>
 <td>—</td>
-<td>aia's own directory. It holds the model list (<code>models.json</code>). Chat history falls back to <code>&lt;aia_dir&gt;/chat_history</code> when <code>output.history_file</code> is unset.</td>
+<td>aia's own directory. It holds the model list (<code>models.json</code>) and, unless <code>sessions.dir</code> is set, saved chat sessions (<code>sessions/</code>). Chat history falls back to <code>&lt;aia_dir&gt;/chat_history</code> when <code>output.history_file</code> is unset.</td>
 </tr>
 <tr>
 <td><code>paths.plugins_dir</code></td>
@@ -3481,6 +3627,56 @@
 <p>The one-line notes about <code>robot:</code> changes and about carrying the conversation over at <code>/model</code> go to stderr, so they stay out of piped output.</p>
 <p>A changed <code>robot.*</code> key reaches robots built after the change. robot_lab offers no way to change these limits on a robot that is already running, so after <code>/config robot.token_budget 50000</code> the robots already in the conversation keep their old limit, and aia prints a one-line note naming the key; use <code>/model</code> to rebuild the crew. A session that has no conversation yet is rebuilt straight away, which is how <code>robot:</code> settings in a prompt's front matter reach the chief.</p>
 <p><code>/model</code> carries the conversation over as <code>model_switch_history</code> says. When the old chief's budget is used up it cannot write the summary, so aia carries the earlier messages over as they were and says so in one line; the same happens when a summary or replay fails. Rebuilding the crew also rebuilds the TrakFlow foreman, with a fresh budget.</p>
+<h2 id="learnings"><code>learnings</code> — saved learnings<a class="headerlink" href="#learnings" title="Permanent link">&para;</a></h2>
+<p>What happens to the learnings taught with <a href="../directives/#learn"><code>/learn</code></a>. robot_lab adds every learning a robot holds to every message it sends that robot, so each one costs input tokens on every turn. See <a href="../../everyday/chat/#learnings-things-the-robots-should-keep-in-mind">Learnings</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Env</th>
+<th>CLI</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>learnings.enabled</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td><code>AIA_LEARNINGS__ENABLED</code></td>
+<td><code>--[no-]learnings</code></td>
+<td>Save each new learning and load the saved ones into the chief, the models of a multi-model session and recruits when they are built. A <code>/spawn</code> specialist gets the learnings its chief holds: the saved ones and those taught to the chief this session. The throwaway robots of the other special modes and the <code>/compact</code> summarizer get none. A one-shot run reads the saved learnings but never writes. When <code>false</code>, <code>/learn</code> still works for the session and nothing is read or written.</td>
+</tr>
+<tr>
+<td><code>learnings.scope</code></td>
+<td><code>global</code> | <code>project</code> | <code>role</code></td>
+<td><code>global</code></td>
+<td><code>AIA_LEARNINGS__SCOPE</code></td>
+<td><code>--learnings-scope SCOPE</code></td>
+<td>Which file: <code>global.md</code>; one file per project (<code>project-NAME-HASH.md</code>, keyed by the nearest directory holding <code>.git</code>, symlinks resolved, or the current directory outside a repository; each git worktree and submodule is a project of its own); or one per <code>--role</code> (<code>role-ID.md</code>, or <code>role-ID-HASH.md</code> when the role id has uppercase letters or characters that are not safe in a file name, or is longer than 40 characters; without a role aia notes that it uses <code>global.md</code>). File names are lowercase.</td>
+</tr>
+<tr>
+<td><code>learnings.max</code></td>
+<td>integer</td>
+<td><code>20</code></td>
+<td><code>AIA_LEARNINGS__MAX</code></td>
+<td>—</td>
+<td>Most learnings loaded and kept in one file. When a new one would go over, the oldest is dropped and <code>/learn</code> names it. A file edited by hand to hold more is loaded as its newest <code>max</code> entries, aia says so at startup, and the extra ones stay in the file until the next saved learning, which drops them and names each. <code>/forget</code> never drops anything else.</td>
+</tr>
+<tr>
+<td><code>learnings.dir</code></td>
+<td>path</td>
+<td>unset (<code>&lt;paths.aia_dir&gt;/learnings</code>)</td>
+<td><code>AIA_LEARNINGS__DIR</code></td>
+<td>—</td>
+<td>Directory of the learnings files. A relative path is taken from the current directory, as with the other path settings.</td>
+</tr>
+</tbody>
+</table>
+<p>Each file is Markdown, one <code>-</code> bullet per learning, with continuation lines indented by two spaces; you can edit it by hand. aia creates the directory with mode 0700 and the files with mode 0600. Its own directory (<code>&lt;paths.aia_dir&gt;/learnings</code>) loses any group and other access whenever aia writes to it (it is never made writable); a directory you name with <code>learnings.dir</code> is created 0700 if it does not exist, and otherwise left as it is. A write holds a lock (<code>NAME.md.lock</code>, next to the file) so two aia sessions on the same scope keep each other's learnings, goes through a temp file that is synced and then renamed over the old one, and writes a symlinked file's target. A file that cannot be read (permissions, bytes that are not UTF-8) gives a one-line warning and loads nothing, and aia does not write to it while it cannot be read: <code>/learn</code> and <code>/forget</code> say <code>not saved: cannot read PATH (reason)</code>. A file repaired mid-session is used again. Blank lines inside a learning are dropped, so the text the robots get and the text in the file are the same.</p>
+<p>Invalid values (an unknown scope, a <code>max</code> that is not a positive whole number, an <code>enabled</code> that is not true or false) stop aia at startup with a one-line error, and <code>/config</code> refuses them. These settings are read when aia starts: a change made with <code>/config</code> applies from the next session, and aia says so.</p>
 <h2 id="context_files"><code>context_files</code><a class="headerlink" href="#context_files" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3523,13 +3719,13 @@
 <hr />
 <h2 id="front-matter-vs-config-keys">Front matter vs. config keys<a class="headerlink" href="#front-matter-vs-config-keys" title="Permanent link">&para;</a></h2>
 <p>A prompt's YAML front matter can change configuration for the run. The short forms <code>model</code>, <code>temperature</code>, <code>top_p</code>, <code>next</code>, <code>pipeline</code>, <code>shell</code> and <code>erb</code> sit at the top level; anything else goes under a <code>config:</code> section using the same section names as this page:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nn">---</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">config</span><span class="p">:</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">output</span><span class="p">:</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">review.md</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nt">flags</span><span class="p">:</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nt">tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="nn">---</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nn">---</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">output</span><span class="p">:</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">review.md</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">flags</span><span class="p">:</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="nt">tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="nn">---</span>
 </span></code></pre></div>
 <p>Setting the same thing both ways (say <code>temperature:</code> and <code>config.llm.temperature:</code>) is an error, as is using both <code>next:</code> and <code>pipeline:</code>. See <a href="../../prompts/prompt-files/">Prompt Files</a>.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>

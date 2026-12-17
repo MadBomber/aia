@@ -892,6 +892,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#saving-and-resuming-conversations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saving and resuming conversations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#long-conversations-and-runaway-turns" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -900,6 +911,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Long conversations and runaway turns">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#checking-and-shrinking-the-context-yourself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking and shrinking the context yourself
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -907,6 +935,17 @@
     <span class="md-ellipsis">
       
         Roles, skills and system prompts in chat
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#learnings-things-the-robots-should-keep-in-mind" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Learnings: things the robots should keep in mind
       
     </span>
   </a>
@@ -1379,6 +1418,8 @@
       
         
       
+        
+      
     
     
     
@@ -1607,6 +1648,34 @@
     
   
     Advanced Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../extending/hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hooks
   
 
     
@@ -2263,6 +2332,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#saving-and-resuming-conversations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saving and resuming conversations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#long-conversations-and-runaway-turns" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2271,6 +2351,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Long conversations and runaway turns">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#checking-and-shrinking-the-context-yourself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking and shrinking the context yourself
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2278,6 +2375,17 @@
     <span class="md-ellipsis">
       
         Roles, skills and system prompts in chat
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#learnings-things-the-robots-should-keep-in-mind" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Learnings: things the robots should keep in mind
       
     </span>
   </a>
@@ -2532,6 +2640,18 @@
 <td>Manage the conversation (see below)</td>
 </tr>
 <tr>
+<td><code>/compact [--summary]</code>, <code>/search QUERY</code> (alias <code>/find</code>)</td>
+<td>Shrink the conversation, or find something said earlier (<a href="#long-conversations-and-runaway-turns">below</a>)</td>
+</tr>
+<tr>
+<td><code>/learn TEXT</code>, <code>/learnings</code>, <code>/forget N</code></td>
+<td>Teach the robots something to keep in mind, list it, remove it (<a href="#learnings-things-the-robots-should-keep-in-mind">Learnings</a>)</td>
+</tr>
+<tr>
+<td><code>/session</code>, <code>/new [NAME]</code></td>
+<td>Show the saved session, or start a new one (<a href="#saving-and-resuming-conversations">see below</a>)</td>
+</tr>
+<tr>
 <td><code>/tools [FILTER]</code>, <code>/mcp</code>, <code>/robots</code>, <code>/plugins</code></td>
 <td>Show loaded tools, MCP servers, the active robots, loaded plugins</td>
 </tr>
@@ -2612,7 +2732,7 @@
 </tr>
 <tr>
 <td><code>/restore [NAME]</code></td>
-<td>Go back to a checkpoint. Without a name, goes back to the second most recent checkpoint (you need at least two). Checkpoints made after that point are discarded.</td>
+<td>Go back to a checkpoint. Without a name, goes back to the second most recent checkpoint (you need at least two; the automatic <code>pre-compact</code> checkpoint doesn't count). Checkpoints made after that point are discarded.</td>
 </tr>
 <tr>
 <td><code>/checkpoints</code> (alias <code>/checkpoints_list</code>)</td>
@@ -2620,7 +2740,7 @@
 </tr>
 <tr>
 <td><code>/review</code> (alias <code>/context</code>)</td>
-<td>Show the conversation so far, with checkpoint markers</td>
+<td>Show the conversation so far, with checkpoint markers and how much of the context window it fills</td>
 </tr>
 <tr>
 <td><code>/clear</code></td>
@@ -2632,34 +2752,189 @@
 </tr>
 </tbody>
 </table>
-<p>Checkpoints live in memory only. They disappear when the chat ends.</p>
+<p>Checkpoints live in memory and disappear when the chat ends, unless the chat is saved as a session. A saved session keeps its checkpoints, so <code>/restore</code> works after you resume it (see below).</p>
+<h2 id="saving-and-resuming-conversations">Saving and resuming conversations<a class="headerlink" href="#saving-and-resuming-conversations" title="Permanent link">&para;</a></h2>
+<p>A chat is lost when AIA exits, unless you give it a session name. With <code>--session NAME</code>, AIA saves the conversation after every answer and every directive (so <code>/compact</code>, <code>/restore</code>, <code>/learn</code> and <code>/forget</code> are saved too), and the next <code>--session NAME</code> picks it up where you left off:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--session<span class="w"> </span>refactor<span class="w">          </span><span class="c1"># starts the session, or continues it if it exists</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--resume<span class="w">                    </span><span class="c1"># continue the most recently saved session</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>aia<span class="w"> </span>--list-sessions<span class="w">                    </span><span class="c1"># list saved sessions and exit</span>
+</span></code></pre></div>
+<p>Starting a new session prints <code>Started session 'refactor' (/Users/you/.config/aia/sessions/refactor.json)</code>. Resuming one prints how much came back:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>Resumed session 'refactor': 12 message(s) restored (/Users/you/.config/aia/sessions/refactor.json)
+</span></code></pre></div>
+<p><code>--list-sessions</code> shows each session's name, when it was last saved, how many messages it holds and its model(s):</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>NAME      UPDATED              MESSAGES  MODELS
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>refactor  2026-12-01 14:03:11        12  claude-sonnet-4-5
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>notes     2026-11-28 09:15:40         4  gpt-4o-mini
+</span></code></pre></div>
+<p>What a session keeps and what it doesn't:</p>
+<ul>
+<li><strong>The conversation</strong>, including tool calls and their results, for every robot in the crew, plus your <a href="#checkpoints-undo-for-conversations">checkpoints</a>.</li>
+<li><strong>Not the system prompt.</strong> The role, skills and <code>--system-prompt</code> you start with this time are used, and the saved messages are put back behind them. So you can resume a session with a different role.</li>
+<li><strong>A different model gets the text only.</strong> If a robot now runs a different model or provider than when it was saved, only your messages and its text answers are carried over, as <code>/model</code> does, because tool-call formats differ between providers. They are carried as alternating text turns: text the robot wrote before a tool call is joined to its answer, and a question answered only by tool calls is left out. AIA prints a one-line note when this happens; if your last question had no answer, the note quotes it so you can ask it again.</li>
+<li><strong>Your <a href="#learnings-things-the-robots-should-keep-in-mind">learnings</a> for this session.</strong> Learnings marked <code>[this session only]</code> are saved with the session and come back when you resume it; they are still not written to the learnings file, even when the learnings file cannot be read. A learning you removed with <code>/forget</code> before the session was saved stays forgotten.</li>
+<li><strong>Not the robot guards.</strong> <code>robot:</code> settings such as <code>max_tool_rounds</code> and the budgets come from your config and command line this time, not from the file.</li>
+<li><strong>Not the costs.</strong> <code>/cost</code> and the token totals start from zero when you resume; the file keeps the conversation, not what it cost.</li>
+<li><strong>Robots are matched by name.</strong> In an ordinary chat the lead robot is always <code>Tobor</code>. Crewmates you added with <code>/add_recruit</code> are recruited again with their saved model and role. In a multi-model chat each robot is matched by its model, so a robot whose model is no longer in <code>--model</code> is skipped, with a note. A robot that is skipped, or a crewmate that cannot be recruited again (its model is gone, its provider has no key, ...), stays in the session file as it was saved, learnings and checkpoints included (also checkpoints that hold only such robots, which <code>/checkpoints</code> does not list), so resuming later with the right <code>--model</code> brings it back. <code>/session</code> lists such robots. They are dropped once a robot of the same name joins the chat, and by <code>/clear</code>, which names them. <code>/new</code> leaves them in the previous session's file and says so.</li>
+<li><strong>An unfinished tool round is repaired.</strong> A conversation saved right after a tool-call limit stopped a robot ends in tool calls without results; on resume that last request is dropped, with a note, so the robot accepts your next message.</li>
+</ul>
+<p>With a prompt ID or context files, they are sent as a new turn on top of the restored conversation, and then the chat continues:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--session<span class="w"> </span>refactor<span class="w"> </span>code_review<span class="w"> </span>lib/order.rb
+</span></code></pre></div>
+<p><code>--session</code> and <code>--resume</code> need <code>--chat</code>; without it AIA stops with <code>--session and --resume continue a chat; add --chat</code>. The <code>--tokens</code>, <code>--cost</code> and <code>/cost</code> totals start from zero in a resumed chat: they count this run's requests, not the saved ones.</p>
+<p>If the newest session file cannot be read, <code>--resume</code> says so in one line on stderr and resumes the newest one it can read. A session file that cannot be read or restored stops <code>--session</code> with a one-line error and is left alone.</p>
+<p>Three directives work with sessions during a chat:</p>
+<table>
+<thead>
+<tr>
+<th>Directive</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/session</code></td>
+<td>Show the session's name and file, the number of messages per robot, the number of checkpoints, when it was last saved, and <code>NOT SAVED</code> while saves are failing</td>
+</tr>
+<tr>
+<td><code>/session save NAME</code></td>
+<td>Save the current conversation, checkpoints and learnings as session NAME, without clearing anything, and keep saving there. The old session's file is left as it was last saved</td>
+</tr>
+<tr>
+<td><code>/new [NAME]</code></td>
+<td>Start a fresh conversation, saved as session NAME. The old session's file is kept. Without a name, the session is named after the current time (<code>20261201-140311</code>). If no session is active, this starts saving from now</td>
+</tr>
+</tbody>
+</table>
+<p>Session names may use letters, digits, <code>.</code>, <code>_</code> and <code>-</code>, start with a letter or digit, and be at most 64 characters. Session files are kept in <code>~/.config/aia/sessions/</code> (set <code>sessions.dir</code> to use another directory), each next to a <code>NAME.json.lock</code> file used while saving. They are readable only by you, and they hold the whole conversation, including tool results, so treat them like the conversation itself. See <a href="../../configuration/security/#what-aia-writes-to-disk">Security</a>.</p>
+<p>If a save fails (a full disk, say), AIA prints a warning, repeats it every 5 failed saves, and the chat goes on; <code>/session</code> shows <code>NOT SAVED</code> until a save succeeds. AIA never overwrites a session file it cannot read, or one that another <code>aia</code> changed since it was loaded: then use <code>/session save NEWNAME</code> to keep the conversation under a new name. Bytes that are not valid UTF-8 in a message (binary output from a tool) are replaced with U+FFFD in the saved copy.</p>
 <h2 id="long-conversations-and-runaway-turns">Long conversations and runaway turns<a class="headerlink" href="#long-conversations-and-runaway-turns" title="Permanent link">&para;</a></h2>
 <p>A long chat eventually outgrows the model's context window, and a model stuck calling tools can run up a large bill in one turn. The <a href="../../reference/config-keys/#robot"><code>robot</code></a> settings guard against both. They are off by default:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--auto-compact<span class="w"> </span>--max-tool-rounds<span class="w"> </span><span class="m">25</span><span class="w"> </span>--cost-budget<span class="w"> </span><span class="m">1</span>.00
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--auto-compact<span class="w"> </span>--max-tool-rounds<span class="w"> </span><span class="m">25</span><span class="w"> </span>--cost-budget<span class="w"> </span><span class="m">1</span>.00
 </span></code></pre></div>
 <ul>
 <li><strong><code>--auto-compact</code></strong> compresses older turns before a turn once the conversation fills 80% (<code>robot.compact_threshold</code>) of the context window. For a local model, set <code>robot.context_window</code> to the window it was loaded with.</li>
 <li><strong><code>--max-tool-rounds N</code></strong> stops a turn after N tool calls. AIA tells you and removes the stopped turn (your last message and the unfinished tool calls, which would make the next request fail) from that robot's conversation, keeping everything before it. Ask again if you still need the answer:</li>
 </ul>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>Tobor: Tool-call limit reached (Circuit breaker triggered: 26 tool calls exceeded max_tool_rounds (25)). The stopped turn (the last message Tobor was given and its unfinished tool calls) was removed from its conversation; the rest is kept. Ask again if you still need an answer.
+<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>Tobor: Tool-call limit reached (Circuit breaker triggered: 26 tool calls exceeded max_tool_rounds (25)). The stopped turn (the last message Tobor was given and its unfinished tool calls) was removed from its conversation; the rest is kept. Ask again if you still need an answer.
 </span></code></pre></div>
 <ul>
 <li><strong><code>--token-budget N</code></strong> and <strong><code>--cost-budget DOLLARS</code></strong> cap what each robot may use. The answer that crosses a budget is still shown and counted, except inside a multi-model chat turn or a special mode, where robot_lab replaces it with its error. Then AIA shows what was used and the session stays open; that robot refuses further requests:</li>
 </ul>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>Tobor: Cost budget reached: $1.0213 spent of $1.0000. Raise robot.cost_budget with /config, then /model to rebuild the crew.
+<div class="language-text highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>Tobor: Cost budget reached: $1.0213 spent of $1.0000. Raise robot.cost_budget with /config, then /model to rebuild the crew.
 </span></code></pre></div>
 <p>These apply to every robot in the session: the chief, <code>@name</code> crewmates, recruits, <code>/spawn</code> specialists and the robots of the special modes, each with its own count. <code>/config robot.max_tool_rounds 10</code> changes the setting for robots built from then on, and AIA says so; robots already in the conversation keep theirs, because robot_lab cannot change them on a running robot. <code>/config robot.cost_budget none</code> removes a limit. <code>/model</code> rebuilds the crew with the new settings and carries the conversation over; if the old chief has no budget left to summarize it, the messages are carried over as they were.</p>
+<p>When auto-compaction removes messages, AIA says so after the answer, so you know the model no longer has them:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>Tobor: conversation compacted automatically to fit the context window (31 → 18 messages, ~104,200 → ~61,900 tokens). Older, less relevant turns are gone.
+</span></code></pre></div>
+<p>In a one-shot run this line goes to stderr, so piped output is unaffected.</p>
+<h3 id="checking-and-shrinking-the-context-yourself">Checking and shrinking the context yourself<a class="headerlink" href="#checking-and-shrinking-the-context-yourself" title="Permanent link">&para;</a></h3>
+<p><code>/review</code> shows how full the context is:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>Total messages: 31
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>Context use: ~104,200 tokens (81% of a 128,000-token window)
+</span></code></pre></div>
+<p>The estimate is message characters / 4, the same one auto-compaction uses. The window comes from <code>robot.context_window</code> when you set it, otherwise from the model registry; for a model the registry doesn't know, only the tokens are shown.</p>
+<p><code>/compact</code> shrinks the conversation now, without waiting for the threshold:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>/compact
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>Compacted the conversation by relevance.
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>  Tobor: 31 → 19 messages, ~104,200 → ~58,700 tokens
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>/restore pre-compact undoes this.
+</span></code></pre></div>
+<p>By default it keeps the last three exchanges and the earlier messages on the same subject, condenses the ones that are only partly related into a sentence or two, and drops the rest. <code>/compact --summary</code> goes further and replaces the whole conversation with one summary written for the model: your goals, decisions, constraints and preferences, file paths and names, open questions and next steps. Words after the directive tell the summary what to keep in view: <code>/compact --summary the payment API</code>. It acts on every robot in the session. The summaries are written by a separate short-lived robot on your first model, with no tools, so those requests don't become part of the conversation.</p>
+<p>Before compacting, AIA saves a checkpoint named <code>pre-compact</code>; <code>/restore pre-compact</code> brings the full conversation back. Each <code>/compact</code> replaces the previous <code>pre-compact</code> checkpoint. A short conversation is left alone, with no checkpoint.</p>
+<p>To find something said earlier, <code>/search</code> lists the best-matching messages with their position in <code>/review</code>:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>/search retry backoff
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>Messages in Tobor's conversation matching "retry backoff" (best first):
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>  #4 [User] 0.52  What retry backoff should the webhook client use?
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>  #5 [Assistant] 0.44  Use exponential backoff starting at 500 ms, capped at 30 s, with jitter...
+</span></code></pre></div>
+<p>Start the query with <code>@name</code> to search a crew member's conversation instead of the chief's (an <code>@word</code> that names no robot is just part of the query). <code>/search</code> matches words (and their stems), not meaning.</p>
 <h2 id="roles-skills-and-system-prompts-in-chat">Roles, skills and system prompts in chat<a class="headerlink" href="#roles-skills-and-system-prompts-in-chat" title="Permanent link">&para;</a></h2>
 <p>In chat, a <code>--role</code> and any <code>--skill</code>s go into the <strong>system prompt</strong>, so they shape every answer rather than just the first one. You can also supply system prompt text directly:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--system-prompt<span class="w"> </span><span class="s2">"Answer in British English. Be concise."</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--system-prompt<span class="w"> </span><span class="s2">"Answer in British English. Be concise."</span>
 </span></code></pre></div>
 <p>To bring a skill in partway through a conversation, use <code>/skill NAME</code>. See <a href="../roles-and-skills/">Roles and Skills</a>.</p>
+<h2 id="learnings-things-the-robots-should-keep-in-mind">Learnings: things the robots should keep in mind<a class="headerlink" href="#learnings-things-the-robots-should-keep-in-mind" title="Permanent link">&para;</a></h2>
+<p>A learning is a short note you teach a robot during a chat, such as "the staging database is read-only" or "answer in metric units". robot_lab adds every learning the robot holds to the front of <strong>every</strong> message it is sent, under a <code>LEARNINGS FROM PREVIOUS RUNS:</code> heading. The heading and list are stored with each message, but AIA leaves them out wherever it shows or summarizes the conversation (<code>/review</code>, <code>/search</code>, <code>/compact</code>).</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>/learn The staging database is read-only; ask before suggesting migrations.
+</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>Learned by Tobor: "The staging database is read-only; ask before sugg..."
+</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
+</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>/learn @critic Point out missing tests first.
+</span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>/learn @crew Answer in metric units.
+</span><span id="__span-22-6"><a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>/learnings
+</span><span id="__span-22-7"><a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>/forget 2
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Directive</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/learn TEXT</code></td>
+<td>Teach the chief. <code>/learn @name TEXT</code> teaches one crew member, <code>/learn @crew TEXT</code> teaches all of them. A learning already covered by one the robot holds is reported as a duplicate.</td>
+</tr>
+<tr>
+<td><code>/learnings</code></td>
+<td>List the learnings, numbered, per robot when more than one robot has any, each marked <code>[saved]</code> or <code>[this session only]</code></td>
+</tr>
+<tr>
+<td><code>/forget N</code></td>
+<td>Remove learning <code>N</code> from every robot and from the saved file. <code>/forget all</code> removes them all.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Learnings, roles and skills.</strong> A <a href="../roles-and-skills/">role or skill</a> is a file you write ahead of time and choose when you start; it goes into the system prompt. A learning is something that comes up during the work, taught with one line, and it can be kept for later sessions. Use a role or skill for standing instructions, and a learning for a fact or correction you don't want to repeat.</p>
+<p><strong>Token cost.</strong> Because the whole list is added to every message, each learning costs its length in input tokens on every turn, for every robot that holds it. Keep learnings short and few. <code>learnings.max</code> (20 by default) caps how many are saved.</p>
+<p><strong>Keeping learnings across sessions.</strong> By default learnings last only for the chat; the first <code>/learn</code> says so. Turn on saving with <code>--learnings</code> or in the config file:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nt">learnings</span><span class="p">:</span>
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">  </span><span class="nt">scope</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">project</span><span class="w">     </span><span class="c1"># global | project | role</span>
+</span></code></pre></div>
+<p>AIA then saves each new learning and loads the saved ones into every robot that takes part in the conversation (the chief, the models of a multi-model chat, and recruits) when it starts, with a line such as <code>Loaded 3 learnings (scope: global)</code> (on stderr, and only when there are any). The throwaway robots of the other special modes (<code>/verify</code>, <code>/decompose</code>, <code>/orchestrate</code> and the like) and the summarizer <code>/compact</code> uses don't get them. A <code>/spawn</code> specialist gets the learnings its chief holds, saved or taught this session; after a <code>/learn</code> or <code>/forget</code> that changes them, the next <code>/spawn</code> makes the specialist again. A one-shot run (<code>aia my_prompt</code>) with saving turned on uses the saved learnings but never adds to them.</p>
+<p>The <code>scope</code> decides which file is used:</p>
+<table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>File</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>global</code> (default)</td>
+<td><code>global.md</code></td>
+<td>every session</td>
+</tr>
+<tr>
+<td><code>project</code></td>
+<td><code>project-NAME-HASH.md</code></td>
+<td>sessions started inside the same project: the nearest directory holding <code>.git</code> (each git worktree and submodule counts as its own project), or the current directory outside a repository</td>
+</tr>
+<tr>
+<td><code>role</code></td>
+<td><code>role-ID.md</code> (<code>role-ID-HASH.md</code> for a role id with uppercase or unusual characters)</td>
+<td>sessions with the same <code>--role</code>; without a role, AIA notes that it is using <code>global.md</code></td>
+</tr>
+</tbody>
+</table>
+<p>The files live in <code>~/.config/aia/learnings/</code> (change it with <code>learnings.dir</code>; a relative path is taken from the current directory). Each is plain Markdown, one <code>-</code> bullet per learning, with a continuation line indented by two spaces, so you can read and edit it by hand:</p>
+<div class="language-markdown highlight"><span class="filename">~/.config/aia/learnings/global.md</span><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="gh"># aia learnings (global)</span>
+</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>
+</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="k">-</span><span class="w"> </span>Answer in metric units.
+</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="k">-</span><span class="w"> </span>The staging database is read-only;
+</span><span id="__span-24-5"><a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>  ask before suggesting migrations.
+</span></code></pre></div>
+<p>When the list is full, the oldest learning is dropped and <code>/learn</code> tells you which. <code>/forget</code> cannot take a learning out of a robot that is already running (robot_lab has no way to do that), so it rebuilds the crew without it, as <code>/model</code> does, carrying every robot's conversation (without the old learnings in front of each message) and the recruits over, without asking any model; token counts and budgets start again. <code>learnings.*</code> settings changed with <code>/config</code> apply from the next session.</p>
 <h2 id="talking-to-more-than-one-model">Talking to more than one model<a class="headerlink" href="#talking-to-more-than-one-model" title="Permanent link">&para;</a></h2>
 <p>Start a chat with several models and each one answers every message:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--model<span class="w"> </span>gpt-4o,claude-sonnet-4-5
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--model<span class="w"> </span>gpt-4o,claude-sonnet-4-5
 </span></code></pre></div>
 <p>Each model runs as a named robot. Begin a message with <code>@name</code> to talk to just one of them, or <code>@crew</code> to address all of them explicitly:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>@tobor what do you think of the other answer?
+<div class="language-text highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>@tobor what do you think of the other answer?
 </span></code></pre></div>
 <p>Use <code>/robots</code> to see the names. Building and managing a crew of robots, including adding and removing members during a chat, is covered in <a href="../../extending/crews/">Crews</a>. Merging the answers into one with <code>--consensus</code> is covered in <a href="../../extending/multi-model/">Multiple Models and Consensus</a>.</p>
 <h2 id="special-modes-for-the-next-message">Special modes for the next message<a class="headerlink" href="#special-modes-for-the-next-message" title="Permanent link">&para;</a></h2>

@@ -1167,6 +1167,8 @@
       
         
       
+        
+      
     
     
     
@@ -1580,6 +1582,34 @@
     
   
     Advanced Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hooks
   
 
     
@@ -2415,6 +2445,7 @@
 <li><strong>name</strong> is required and must be unique (and not <code>crew</code>).</li>
 <li><strong>provider/model</strong> is optional. Leave it out to use the chief's model. Use <code>-</code> or <code>inherit</code> as a placeholder when you want the chief's model <em>and</em> want to write instructions.</li>
 <li>Everything after the model is the crewmate's <strong>system prompt</strong>. Without one, the crewmate is simply told <code>You are &lt;name&gt;.</code></li>
+<li>In a chat saved with <code>--session</code>, recruits are saved too. Resuming the session recruits them again with the same model and role (their skills are kept as the role text they produced) and their conversation.</li>
 </ul>
 <p>AIA confirms the recruit:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>Recruited 'critic' into the crew (anthropic/claude-sonnet-4-5).

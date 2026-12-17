@@ -949,6 +949,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#saved-chat-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saved chat sessions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#token-counts-and-time-tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1330,6 +1341,8 @@
       
         
       
+        
+      
     
     
     
@@ -1558,6 +1571,34 @@
     
   
     Advanced Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../extending/hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hooks
   
 
     
@@ -2159,6 +2200,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#saved-chat-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saved chat sessions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#token-counts-and-time-tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2393,8 +2445,25 @@
 <p>If the history file grows beyond 10 MB, AIA renames it to <code>&lt;file&gt;.1</code> at the start of a session and starts a fresh one, printing <code>History log rotated: …</code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>The history file holds what <em>you</em> typed, not the model's answers. For a record of the whole conversation, use the <a href="#the-output-file">output file</a>.</p>
+<p>The history file holds what <em>you</em> typed, not the model's answers. For a record of the whole conversation, use the <a href="#the-output-file">output file</a>. To pick a conversation up again later, save it as a <a href="#saved-chat-sessions">session</a>.</p>
 </div>
+<h2 id="saved-chat-sessions">Saved chat sessions<a class="headerlink" href="#saved-chat-sessions" title="Permanent link">&para;</a></h2>
+<p>The output file is a transcript for you to read. A <strong>session</strong> is a copy of the conversation that AIA itself can load again: <code>aia --chat --session NAME</code> saves the chat after every answer, and running the same command later continues it. <code>aia --chat --resume</code> continues the most recent one, and <code>aia --list-sessions</code> lists them.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sessions.dir</code></td>
+<td><code>~</code> (<code>~/.config/aia/sessions/</code>, under <code>paths.aia_dir</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Each session is one JSON file, <code>&lt;sessions.dir&gt;/&lt;name&gt;.json</code>, created readable only by you. Nothing is written unless you name a session (or start one with <code>/new</code> in a chat). See <a href="../chat/#saving-and-resuming-conversations">Saving and resuming conversations</a>.</p>
 <h2 id="token-counts-and-time-tokens">Token counts and time: <code>--tokens</code><a class="headerlink" href="#token-counts-and-time-tokens" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>aia<span class="w"> </span>--tokens<span class="w"> </span>summarize<span class="w"> </span>report.txt
 </span></code></pre></div>
@@ -2418,7 +2487,7 @@
 <p>Prices come from the RubyLLM model catalog. When a model has no price listed (local models, very new models), the cost shows <code>N/A</code>.</p>
 <p>With <a href="../../extending/multi-model/">several models</a>, you get one row per model under a <strong>Multi-Model Token Usage</strong> heading, plus a <code>TOTAL</code> row. Time in the total row is the slowest model's, because the models run in parallel.</p>
 <h3 id="a-whole-session-as-csv-cost">A whole session as CSV: <code>/cost</code><a class="headerlink" href="#a-whole-session-as-csv-cost" title="Permanent link">&para;</a></h3>
-<p>In a chat, <code>/cost</code> prints one CSV row per turn so far, plus a totals row, with the columns <code>model,input_tokens,output_tokens,total_tokens,cost,elapsed</code>. The CSV is also appended to the output file, so it's easy to pull into a spreadsheet.</p>
+<p>In a chat, <code>/cost</code> prints one CSV row per turn so far (one per model in a multi-model turn, and one for each other robot that ran, such as a crewmate the chief asked or a <code>/debate</code> robot), plus a totals row, with the columns <code>model,input_tokens,output_tokens,total_tokens,cost,elapsed</code> (and <code>purpose</code> when a row was not the conversation itself, such as <code>compaction</code> for <code>/compact</code>'s summaries). A resumed session starts these figures from zero. The CSV is also appended to the output file, so it's easy to pull into a spreadsheet.</p>
 <h2 id="logging-and-debugging">Logging and debugging<a class="headerlink" href="#logging-and-debugging" title="Permanent link">&para;</a></h2>
 <p>AIA has three logs:</p>
 <table>
@@ -2470,7 +2539,7 @@
 </tr>
 <tr>
 <td><code>-v</code>, <code>--verbose</code></td>
-<td>Show extra detail, such as which tools were picked for each chat turn</td>
+<td>Show extra detail, such as which tools were picked for each chat turn, and narrate each robot's LLM and tool calls on stderr</td>
 </tr>
 </tbody>
 </table>

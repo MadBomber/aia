@@ -1165,6 +1165,8 @@
       
         
       
+        
+      
     
     
     
@@ -1393,6 +1395,34 @@
     
   
     Advanced Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../extending/hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hooks
   
 
     
@@ -2531,9 +2561,19 @@
 <td>Activity; requests at <code>debug</code> level</td>
 <td><code>logger.*</code>, <code>--log-to</code></td>
 </tr>
+<tr>
+<td><code>~/.config/aia/learnings/*.md</code> (mode 0600, directory 0700; a directory named with <code>learnings.dir</code> that already exists keeps its mode)</td>
+<td>The learnings you teach with <code>/learn</code>, which are also sent with every message; only when saving is turned on</td>
+<td><code>learnings.enabled</code> (off by default), <code>--[no-]learnings</code>, <code>learnings.dir</code>; edit or delete the files by hand, or <code>/forget</code></td>
+</tr>
+<tr>
+<td><code>~/.config/aia/sessions/NAME.json</code> and <code>NAME.json.lock</code> (only with <code>--session</code>, <code>--resume</code>, <code>/new</code> or <code>/session save</code>; mode 0600, directory 0700; the default directory loses group and other access on each save, a directory named with <code>sessions.dir</code> that already exists keeps its mode)</td>
+<td>The whole conversation of every robot, including tool calls and tool results, plus checkpoints and the learnings marked <code>[this session only]</code>. Bytes that are not valid UTF-8 are replaced in the saved copy</td>
+<td><code>sessions.dir</code>; delete the file to forget the session</td>
+</tr>
 </tbody>
 </table>
-<p>If you discuss sensitive material, turn the output and history files off or point them somewhere private.</p>
+<p>If you discuss sensitive material, turn the output and history files off or point them somewhere private. A session file holds everything a tool returned during the chat (file contents, command output, web pages), so don't save a session you wouldn't want on disk.</p>
 <h2 id="a-short-checklist">A short checklist<a class="headerlink" href="#a-short-checklist" title="Permanent link">&para;</a></h2>
 <ul class="task-list">
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> API keys only in environment variables; <code>chmod 600</code> any config file that holds tokens.</li>

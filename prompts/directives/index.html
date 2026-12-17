@@ -1368,6 +1368,8 @@
       
         
       
+        
+      
     
     
     
@@ -1596,6 +1598,34 @@
     
   
     Advanced Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../extending/hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hooks
   
 
     
@@ -2498,12 +2528,15 @@
 <h3 id="managing-the-conversation">Managing the conversation<a class="headerlink" href="#managing-the-conversation" title="Permanent link">&para;</a></h3>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>/checkpoint before_refactor   # save a named point (also /ckp, /cp)
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>/checkpoints                  # list saved points
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>/review                       # show the conversation with checkpoint markers
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>/review                       # show the conversation with checkpoint markers and context use
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>/restore before_refactor      # go back; later messages are discarded
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>/clear                        # forget everything except the system prompt
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>/clear --all                  # forget the system prompt too
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>/compact                      # drop or condense less relevant earlier turns
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>/compact --summary            # replace the conversation with one summary
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>/search retry backoff         # find earlier messages (also /find)
 </span></code></pre></div>
-<p><code>/restore</code> with no name goes back to the checkpoint before the most recent one. See <a href="../../everyday/chat/">Chat Sessions</a>.</p>
+<p><code>/restore</code> with no name goes back to the checkpoint before the most recent one. <code>/compact</code> saves a <code>pre-compact</code> checkpoint first, so <code>/restore pre-compact</code> undoes it. See <a href="../../everyday/chat/">Chat Sessions</a>.</p>
 <h3 id="special-modes-for-the-next-prompt">Special modes for the next prompt<a class="headerlink" href="#special-modes-for-the-next-prompt" title="Permanent link">&para;</a></h3>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>/verify
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>Is 2^61 - 1 prime?

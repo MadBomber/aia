@@ -18,7 +18,7 @@
         <link rel="prev" href="../images-and-speech/">
       
       
-        <link rel="next" href="../../configuration/config-file/">
+        <link rel="next" href="../hooks/">
       
       
         
@@ -1167,6 +1167,8 @@
       
         
       
+        
+      
     
     
     
@@ -1582,6 +1584,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2411,7 +2441,8 @@
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>&gt; What's the time complexity of Python's list.sort() on nearly-sorted data?
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>Running verification (2 independent + reconciliation)...
 </span></code></pre></div>
-<p>Use it for factual or technical questions where a confident but wrong answer would be costly. It makes three requests instead of one.</p>
+<p>When the two answers already say the same thing, there is nothing to reconcile: aia skips the reconciler's request, shows the first answer, and says so in one line, such as <code>The two answers agree (similarity 0.98); reconciliation skipped.</code> Agreement is judged strictly, since a missed disagreement is what <code>/verify</code> is for: the answers must score at least 0.95 on robot_lab's <code>Convergence.similarity</code> (stemmed word frequencies) and use the same words and numbers, so a paraphrase, or an answer that differs in one name or figure, is still reconciled. Without the <code>classifier</code> gem the reconciler always runs.</p>
+<p>Use it for factual or technical questions where a confident but wrong answer would be costly. It makes three requests instead of one, or two when the answers agree.</p>
 <h2 id="decompose-split-a-big-question"><code>/decompose</code>: split a big question<a class="headerlink" href="#decompose-split-a-big-question" title="Permanent link">&para;</a></h2>
 <p>The chief breaks your message into two to five independent sub-tasks. AIA runs them all at the same time and then combines the results into one answer.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>&gt; /decompose
