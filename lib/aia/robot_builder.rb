@@ -26,7 +26,7 @@ module AIA
           model_spec,
           name:          robot_name,
           system_prompt: system_prompt,
-          local_tools:   ToolLoader.filtered_tools(config),
+          **Participants.build_options(ToolLoader.filtered_tools(config)),
           mcp:           RobotFactory.mcp_servers(config),
           on_content:    nil,
           config:        RobotFactory.build_run_config(config)

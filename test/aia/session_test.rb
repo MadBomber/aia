@@ -249,6 +249,19 @@ class SessionTest < Minitest::Test
     assert_raises(stop) { @session.start }
   end
 
+  # The extension gems are turned on after --require and before the hooks:
+  # list (which refuses a handler registered already, such as the audit
+  # hook) and before any robot is built.
+  def test_start_turns_on_extension_gems_before_the_hooks_list
+    stop = Class.new(StandardError)
+    order = sequence('startup')
+    AIA::ToolLoader.expects(:require_libs).with(AIA.config).in_sequence(order)
+    AIA::ExtensionSetup.expects(:start).with(AIA.config).in_sequence(order)
+    AIA::ConfigHooks.expects(:install).with(AIA.config).in_sequence(order).raises(stop)
+
+    assert_raises(stop) { @session.start }
+  end
+
   def test_start_installs_the_turn_recorder_and_narration
     stop = Class.new(StandardError)
     RobotLab.stubs(:hooks).returns(RobotLab::HookRegistry.new)

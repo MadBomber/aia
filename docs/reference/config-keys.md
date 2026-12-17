@@ -65,6 +65,7 @@ models:
 | Key | Type | Default | Env | CLI | Meaning |
 |---|---|---|---|---|---|
 | `skills.dir` | path | `~/.prompts/skills` | `AIA_SKILLS__DIR` | `--skills-dir` | Directory whose subdirectories are skills. It does **not** follow `prompts.dir`; set it too if you move your prompts. |
+| `skills.mode` | `inline` \| `auto` | `inline` | `AIA_SKILLS__MODE` | `--skills-mode MODE` | `inline` pastes the `--skill` skills into the system prompt. `auto` also lets robot_lab match the other skills in the skills directory to each message; it needs the `robot_lab-document_store` gem and works only with skills in `~/.prompts/skills`. `tools.allowed` and `tools.rejected` apply to skill scripts, but by whole skill: a skill with a script they remove is not offered. See [Optional extension gems](../extending/extension-gems.md#skills-matched-to-each-message-skillsmode-auto). Read at startup. |
 
 ## `output` — files aia writes
 
@@ -285,6 +286,18 @@ What happens to the learnings taught with [`/learn`](directives.md#learn). robot
 Each file is Markdown, one `- ` bullet per learning, with continuation lines indented by two spaces; you can edit it by hand. aia creates the directory with mode 0700 and the files with mode 0600. Its own directory (`<paths.aia_dir>/learnings`) loses any group and other access whenever aia writes to it (it is never made writable); a directory you name with `learnings.dir` is created 0700 if it does not exist, and otherwise left as it is. A write holds a lock (`NAME.md.lock`, next to the file) so two aia sessions on the same scope keep each other's learnings, goes through a temp file that is synced and then renamed over the old one, and writes a symlinked file's target. A file that cannot be read (permissions, bytes that are not UTF-8) gives a one-line warning and loads nothing, and aia does not write to it while it cannot be read: `/learn` and `/forget` say `not saved: cannot read PATH (reason)`. A file repaired mid-session is used again. Blank lines inside a learning are dropped, so the text the robots get and the text in the file are the same.
 
 Invalid values (an unknown scope, a `max` that is not a positive whole number, an `enabled` that is not true or false) stop aia at startup with a one-line error, and `/config` refuses them. These settings are read when aia starts: a change made with `/config` applies from the next session, and aia says so.
+
+## `audit`, `memory`, `sandbox` — optional extension gems {#extension-gems}
+
+Each of these turns on a robot_lab extension gem that is not installed with AIA. With the defaults nothing is loaded. When a setting is on and its gem is missing, AIA prints one line naming the gem and `gem install NAME`, and carries on without it, except for `sandbox.enabled`, where it stops. See [Optional extension gems](../extending/extension-gems.md).
+
+| Key | Type | Default | Env | CLI | Meaning |
+|---|---|---|---|---|---|
+| `audit.db` | path | unset | `AIA_AUDIT__DB` | `--audit-db PATH` | SQLite file where `robot_lab-audit` records every robot run, LLM call and tool call, prompts and tool output included. Created mode 0600 in a 0700 directory. Empty or unset: no audit log. |
+| `memory.durable` | boolean | `false` | `AIA_MEMORY__DURABLE` | `--[no-]durable-memory` | Give the robots of the conversation `robot_lab-durable`'s long-term memory tools and hook. Works alongside `learnings`, not instead. |
+| `sandbox.enabled` | boolean | `false` | `AIA_SANDBOX__ENABLED` | `--[no-]sandbox` | Load `robot_lab-sandbox` and turn on robot_lab's sandbox for AgentSkill scripts. The limits are robot_lab's own `sandbox.*` settings. Stops AIA when the gem is missing. |
+
+`skills.mode` is under [`skills`](#skills). Invalid values (a `memory.durable` or `sandbox.enabled` that is not true or false, an `audit.db` that is not a path, an unknown `skills.mode`) stop AIA at startup with a one-line error, and `/config` refuses them. These settings are read when AIA starts: a change made with `/config` applies from the next session, and AIA says so.
 
 ## `context_files`
 

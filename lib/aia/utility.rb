@@ -108,6 +108,8 @@ module AIA
         parts << "simple_flow v#{SimpleFlow::VERSION}"     if defined?(SimpleFlow::VERSION)
         parts << "trak_flow v#{TrakFlow::VERSION}"         if defined?(TrakFlow::VERSION)
         parts << "typed_bus v#{TypedBus::VERSION}"         if defined?(TypedBus::VERSION)
+        # The optional robot_lab extension gems aia turned on
+        parts.concat(Extensions.labels)
         parts.join(', ')
       end
 

@@ -6,6 +6,7 @@ require 'word_wrapper'
 require_relative '../skill_utils'
 require_relative '../role_catalog'
 require_relative '../learning_settings'
+require_relative '../extension_settings'
 require_relative '../session_options'
 
 # lib/aia/config/validator.rb
@@ -45,6 +46,7 @@ module AIA
         validate_model_roles(config)
         validate_robot_settings(config)
         validate_learnings_settings(config)
+        validate_extension_settings(config)
         validate_required_prompt_id(config)
         validate_plugins_dir(config)
         handle_fuzzy_search_prompt_id(config)
@@ -447,6 +449,12 @@ module AIA
       # The learnings: settings (enabled, scope, max), before any is used.
       def validate_learnings_settings(config)
         AIA::LearningSettings.validate!(config)
+      end
+
+      # The extension gem settings (audit.db, memory.durable,
+      # sandbox.enabled, skills.mode), before any gem is loaded.
+      def validate_extension_settings(config)
+        AIA::ExtensionSettings.validate!(config)
       end
 
       # The local tools a session would offer: loaded the same way

@@ -59,7 +59,7 @@ The file uses the same sections as the built-in defaults. You can use as many or
 | `models` | Which model or models answer. |
 | `llm` | Temperature, max tokens and other generation parameters. |
 | `prompts` | Where prompts and roles live; default role, skills and chat system prompt. |
-| `skills` | Where skills live. |
+| `skills` | Where skills live, and whether robot_lab matches them to each message (`mode`). |
 | `output` | The response file, appending, chat input history. |
 | `audio` | Speech: voice, speak command, speech and transcription models. |
 | `image` | Image generation model, size, quality, style. |
@@ -70,6 +70,7 @@ The file uses the same sections as the built-in defaults. You can use as many or
 | `concurrency` | Running MCP servers in parallel. |
 | `robot` | Robot guards: automatic context compaction, the tool-call limit, token and cost budgets. |
 | `learnings` | Whether `/learn` learnings are saved and loaded in later sessions, and which file is used. |
+| `audit`, `memory`, `sandbox` | Optional robot_lab extension gems: an audit database, durable memory, a sandbox for skill scripts. See [Optional extension gems](../extending/extension-gems.md). |
 | `paths` | aia's own directory and the plugins directory. |
 | `require_libs` | Ruby libraries to load at startup. |
 
@@ -125,6 +126,15 @@ learnings:
 ```
 
 Every saved learning is added to every message, so keep the list short. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind) and [`learnings`](../reference/config-keys.md#learnings).
+
+### Keep an audit log of every robot
+
+```yaml
+audit:
+  db: ~/.config/aia/audit.db   # needs: gem install robot_lab-audit
+```
+
+Every robot run, LLM call and tool call goes into that SQLite file, prompts and tool output included. See [Optional extension gems](../extending/extension-gems.md#audit-log-robot_lab-audit).
 
 ### Keep prompts in a project or a synced folder
 

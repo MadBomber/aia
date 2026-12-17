@@ -151,6 +151,14 @@ aia could not read a saved session, so it stopped rather than overwrite it. Move
 
 A save failed, for example because the disk is full or another `aia` changed the session file since this one loaded it (`changed on disk since aia last read it`). The chat goes on, but nothing is saved until a save succeeds: the warning comes again every 5 failed saves, and `/session` shows `NOT SAVED`. A full disk clears up once there is space, and the next save writes the whole conversation. A file changed by another `aia` stays changed, so every later save fails too: use `/session save NEWNAME` to save the current conversation under a new name and keep saving there (`/new` would clear it). The other `aia`'s version stays in the old file.
 
+### `audit.db needs the robot_lab-audit gem, which could not be loaded: gem install robot_lab-audit. …`
+
+A setting asks for an optional robot_lab extension gem that is not installed (the same line names `robot_lab-document_store`, `robot_lab-durable` or `robot_lab-sandbox` for the other settings). Install it, or turn the setting off. AIA carries on without the gem, except for `sandbox.enabled`, where it stops. When AIA runs under Bundler the line also says which Gemfile to add the gem to. See [Optional extension gems](../extending/extension-gems.md).
+
+### `skills.mode auto works only with skills in …/.prompts/skills …`
+
+robot_lab reads AgentSkills from `~/.prompts/skills` only, so with `skills.dir` pointing elsewhere AIA stays in `inline` mode. Move the skills there, or leave `skills.mode` at `inline`.
+
 ### `ERROR: The shell 'tcsh' is not supported or the completion script is missing.`
 
 `--completion` supports `bash`, `zsh` and `fish`.

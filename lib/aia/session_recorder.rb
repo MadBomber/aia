@@ -21,6 +21,7 @@ require_relative 'session_restorer'
 require_relative 'session_checkpoints'
 require_relative 'session_kept'
 require_relative 'learnings'
+require_relative 'document_index'
 require_relative 'narration'
 require_relative 'version'
 
@@ -121,7 +122,7 @@ module AIA
       numbers = SessionRestorer.restore_checkpoints(@checkpoints.call, data, runnable)
       @kept   = SessionKept.from(data, result.kept.keys, numbers)
       resumed = "Resumed session '#{@name}': #{result.restored} message(s) restored (#{path})"
-      [resumed, *version_note(data['aia_version']), *result.notes].join("\n")
+      [resumed, *version_note(data['aia_version']), *result.notes, *DocumentIndex.resume_note(data)].join("\n")
     end
 
     # A note when the file was written by a newer aia, whose additions this
@@ -195,7 +196,7 @@ module AIA
         'aia_version'    => AIA::VERSION,
         'created_at'     => @created_at.iso8601,
         'updated_at'     => now.iso8601
-      }.merge(robot_fields(runnable))
+      }.merge(robot_fields(runnable), DocumentIndex.session_fields)
     end
 
     private

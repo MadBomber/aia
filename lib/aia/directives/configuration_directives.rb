@@ -82,12 +82,13 @@ module AIA
         return
       end
 
-      problem = robot_setting_problem(config_item, new_value) || learnings_setting_problem(config_item, new_value)
+      problem = setting_problem(config_item, new_value)
       return $stderr.puts("Warning: #{problem}") if problem
 
       if write_config_value(config_item, new_value)
         AIA::LoggerManager.reconfigure_levels!
-        $stderr.puts(LearningSettings::NEXT_SESSION_NOTE) if setting_key(config_item, :learnings)
+        note = next_session_note(config_item)
+        $stderr.puts(note) if note
       else
         $stderr.puts "Warning: Unknown config option '#{config_item}'"
         AIA::LoggerManager.aia_logger.warn("Unknown config option '#{config_item}'")
@@ -111,6 +112,24 @@ module AIA
     def setting_key(config_item, section)
       path = config_key_path(config_item)
       path.last if path&.first == section && path.size == 2
+    end
+
+    # What is wrong with a value for a key that is checked, or nil.
+    def setting_problem(config_item, value)
+      robot_setting_problem(config_item, value) || learnings_setting_problem(config_item, value) ||
+        ExtensionSettings.problem(dotted_key(config_item), value)
+    end
+
+    # The note for a key read only when aia starts, or nil.
+    def next_session_note(config_item)
+      return LearningSettings::NEXT_SESSION_NOTE if setting_key(config_item, :learnings)
+
+      ExtensionSettings::NEXT_SESSION_NOTE if ExtensionSettings::STARTUP_KEYS.include?(dotted_key(config_item))
+    end
+
+    # "skills.mode" for skills.mode or its flat CLI key skills_mode.
+    def dotted_key(config_item)
+      config_key_path(config_item)&.join('.')
     end
 
     # What is wrong with a robot: value (RobotSettings.problem), or nil.

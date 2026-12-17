@@ -27,6 +27,7 @@ aia runs with your user account's permissions. Prompt files can run shell comman
 | `--tools`, `--require`, `tools.paths`, `require_libs` | Loads Ruby code into aia | Off | Only load code you trust |
 | [Plugins](../prompts/plugins.md) directory | Loads every `*.rb` file in it, and reloads changes during chat | Off | Only put files you trust there |
 | Tools the model calls | Whatever the tool does | — | `--at` / `--rt` |
+| AgentSkill scripts (`skills.mode: auto`) | Runs the script a matching skill ships in `scripts/` | Off | `tools.approval`; [`sandbox.enabled`](../extending/extension-gems.md#sandbox-robot_lab-sandbox) confines them |
 | MCP servers | A local server is a program aia starts as you; a remote one is a service you connect to | Off | Configure only servers you trust; see below |
 
 ### Shell expansion and ERB in prompts
@@ -76,6 +77,10 @@ aia --chat --rq shared_tools --rt delete,shell,exec # everything except these
 ```
 
 Matching is by substring, case-insensitive. Run `aia --list-tools` (with the same options) to see what is left. Note that the automatic tool filter (`-A`) chooses tools by relevance; it is not a security boundary.
+
+### AgentSkill scripts
+
+With [`skills.mode: auto`](../extending/extension-gems.md#skills-matched-to-each-message-skillsmode-auto), robot_lab offers a matching skill's `scripts/` as tools. AIA marks every one as needing approval, so `tools.approval` decides whether it runs. Turn on [`sandbox.enabled`](../extending/extension-gems.md#sandbox-robot_lab-sandbox) as well, so the scripts run confined (on macOS); without `robot_lab-sandbox` they run unconfined, and with `sandbox.enabled` but no gem AIA refuses to start.
 
 ## Tool approval
 
@@ -127,8 +132,11 @@ A few directives send data to other services:
 | Log files you configure | Activity; requests at `debug` level | `logger.*`, `--log-to` |
 | `~/.config/aia/learnings/*.md` (mode 0600, directory 0700; a directory named with `learnings.dir` that already exists keeps its mode) | The learnings you teach with `/learn`, which are also sent with every message; only when saving is turned on | `learnings.enabled` (off by default), `--[no-]learnings`, `learnings.dir`; edit or delete the files by hand, or `/forget` |
 | `~/.config/aia/sessions/NAME.json` and `NAME.json.lock` (only with `--session`, `--resume`, `/new` or `/session save`; mode 0600, directory 0700; the default directory loses group and other access on each save, a directory named with `sessions.dir` that already exists keeps its mode) | The whole conversation of every robot, including tool calls and tool results, plus checkpoints and the learnings marked `[this session only]`. Bytes that are not valid UTF-8 are replaced in the saved copy | `sessions.dir`; delete the file to forget the session |
+| The `audit.db` file (only when it is set; needs `robot_lab-audit`) | Every robot run, LLM call and tool call: the prompts, the answers, tool arguments and what every tool returned. Created mode `0600` in a `0700` directory | `audit.db`, `--audit-db`; delete the file. Query it with `sqlite3 FILE "SELECT ... FROM audit_events"` (see [Optional extension gems](../extending/extension-gems.md#audit-log-robot_lab-audit)) |
 
-If you discuss sensitive material, turn the output and history files off or point them somewhere private. A session file holds everything a tool returned during the chat (file contents, command output, web pages), so don't save a session you wouldn't want on disk.
+If you discuss sensitive material, turn the output and history files off or point them somewhere private. A session file holds everything a tool returned during the chat (file contents, command output, web pages), so don't save a session you wouldn't want on disk. The same goes for an audit database.
+
+The [`/index`](../reference/directives.md#index) document index is kept in memory only; a saved session records the paths of the indexed files, not their text.
 
 ## A short checklist
 

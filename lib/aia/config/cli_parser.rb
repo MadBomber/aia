@@ -12,6 +12,7 @@ require_relative '../errors'
 require_relative '../skill_utils'
 require_relative '../modality_query'
 require_relative '../learning_scope'
+require_relative '../extension_settings'
 
 module AIA
   # rubocop:disable Metrics/ModuleLength
@@ -23,11 +24,20 @@ module AIA
       ['--cost-budget DOLLARS',  Float,   'US dollars each robot may spend',             :cost_budget]
     ].freeze
 
+    # Optional robot_lab extension gems: [flag, type (nil for a switch), help, options key].
+    EXTENSION_OPTIONS = [
+      ['--audit-db PATH', String, 'Record every robot run and tool call in PATH (audit.db; needs robot_lab-audit)', :audit_db],
+      ['--[no-]durable-memory', nil, 'Long-term memory for the crew (memory.durable; needs robot_lab-durable)', :durable_memory],
+      ['--[no-]sandbox', nil, 'Confine AgentSkill scripts (sandbox.enabled; needs robot_lab-sandbox)', :sandbox_enabled],
+      ['--skills-mode MODE', AIA::ExtensionSettings::SKILL_MODES,
+       "How skills reach the robot: #{AIA::ExtensionSettings::SKILL_MODES.join(', ')} (skills.mode)", :skills_mode]
+    ].freeze
+
     # The option groups, in the order --help lists them.
     OPTION_GROUPS = %i[
       setup_mode_options setup_session_options setup_model_options setup_file_options
       setup_prompt_options setup_ai_parameters setup_robot_options setup_learning_options
-      setup_audio_image_options setup_tool_options setup_utility_options
+      setup_extension_options setup_audio_image_options setup_tool_options setup_utility_options
     ].freeze
 
     # Saved chat sessions: [flag, help, options key]. Each flag stores the
@@ -283,6 +293,14 @@ module AIA
         opts.on("--learnings-scope SCOPE", AIA::LearningScope::SCOPES,
                 "Which saved learnings to use: #{AIA::LearningScope::SCOPES.join(', ')} (learnings.scope)") do |scope|
           options[:learnings_scope] = scope
+        end
+      end
+
+      # Optional robot_lab extension gems (see Extensions, ExtensionSettings).
+      def setup_extension_options(opts, options)
+        opts.separator "\nExtension Gems:"
+        EXTENSION_OPTIONS.each do |flag, type, help, key|
+          opts.on(flag, *[type].compact, help) { |value| options[key] = value }
         end
       end
 
