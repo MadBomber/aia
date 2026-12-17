@@ -163,6 +163,7 @@ module AIA
     end
 
     def parse_prompt_string(raw)
+      PromptHandler.sync_prompt_manager
       PM.parse_string(raw).to_s
     rescue StandardError => e
       @ui_presenter.display_info("Error: #{e.class}: #{e.message}")

@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **A prompts directory changed during a session is used at once.** `/config prompts.dir DIR`, or `config: prompts: dir:` in a prompt's front matter, changed the setting but prompts and roles were still read from the directory AIA started with, because the prompt handler and PromptManager each kept their own copy. `prompts.dir` is now the only copy: it is read on every lookup, and PromptManager is pointed at it before every parse, which also undoes robot_lab resetting it (#147).
 - A front matter key set at the top level and set to `false` under `config:` (for example `shell: true` with `config: flags: shell: false`) is now reported as a `Conflict:`. The check used to miss a `false` value.
 
 ## [2.2.0] - 2026-11-18
