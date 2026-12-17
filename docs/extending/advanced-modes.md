@@ -41,7 +41,9 @@ On a single model the two answers are often nearly identical. Pass a temperature
 Running verification (2 independent + reconciliation)...
 ```
 
-Use it for factual or technical questions where a confident but wrong answer would be costly. It makes three requests instead of one.
+When the two answers already say the same thing, there is nothing to reconcile: aia skips the reconciler's request, shows the first answer, and says so in one line, such as `The two answers agree (similarity 0.98); reconciliation skipped.` Agreement is judged strictly, since a missed disagreement is what `/verify` is for: the answers must score at least 0.95 on robot_lab's `Convergence.similarity` (stemmed word frequencies) and use the same words and numbers, so a paraphrase, or an answer that differs in one name or figure, is still reconciled. Without the `classifier` gem the reconciler always runs.
+
+Use it for factual or technical questions where a confident but wrong answer would be costly. It makes three requests instead of one, or two when the answers agree.
 
 ## `/decompose`: split a big question
 

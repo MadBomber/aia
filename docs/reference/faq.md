@@ -48,6 +48,10 @@ output:
 
 Type `exit`, press ++enter++ on an empty line, or press ++ctrl+c++. See [Chat Sessions](../everyday/chat.md).
 
+### Can I continue a chat tomorrow?
+
+Yes, if you name it: `aia --chat --session NAME` saves the conversation after every answer, and the same command continues it later. `aia --chat --resume` picks up the most recent session, and `aia --list-sessions` lists them. A chat started without `--session` is not saved. See [Saving and resuming conversations](../everyday/chat.md#saving-and-resuming-conversations).
+
 ### Where are my prompts?
 
 In `~/.prompts`, unless you've set `--prompts-dir`, `prompts.dir` or `AIA_PROMPTS__DIR`. aia doesn't create the directory or ship any prompts; you write your own. See [Your First Prompt](../getting-started/first-prompt.md).
@@ -135,6 +139,18 @@ A skill named with `-s` or `/skill` isn't a subdirectory of your skills director
 
 `--plugins-dir`, `paths.plugins_dir` or `AIA_PLUGINS_DIR` points at a missing directory. Create it or fix the setting.
 
+### `--session and --resume continue a chat; add --chat`
+
+Sessions save chats, so `--session` and `--resume` only work together with `--chat`.
+
+### `Session file …/NAME.json is not valid JSON` / `… has the wrong structure: …` / `… has schema_version …` / `… could not be restored: …`
+
+aia could not read a saved session, so it stopped rather than overwrite it. Move the file aside (or restore it from a backup) and start again; `aia --list-sessions` shows which files are unreadable.
+
+### `Warning: could not save session 'NAME': …`
+
+A save failed, for example because the disk is full or another `aia` changed the session file since this one loaded it (`changed on disk since aia last read it`). The chat goes on, but nothing is saved until a save succeeds: the warning comes again every 5 failed saves, and `/session` shows `NOT SAVED`. A full disk clears up once there is space, and the next save writes the whole conversation. A file changed by another `aia` stays changed, so every later save fails too: use `/session save NEWNAME` to save the current conversation under a new name and keep saving there (`/new` would clear it). The other `aia`'s version stays in the old file.
+
 ### `ERROR: The shell 'tcsh' is not supported or the completion script is missing.`
 
 `--completion` supports `bash`, `zsh` and `fish`.
@@ -205,7 +221,11 @@ Some local models write their reasoning inside `<think>` tags. aia hides it by d
 
 ### How do I see what a run costs?
 
-`--tokens` shows tokens and elapsed time after each turn, `--cost` adds the price. In chat, `/cost` prints the session so far as CSV.
+`--tokens` shows tokens and elapsed time after each turn, `--cost` adds the price. In chat, `/cost` prints the session so far as CSV, including what crewmates, special-mode robots and helper robots (planning probes, the `/compact` summarizer) spent, with a `purpose` column saying what each of those rows was for.
+
+### How do I see what the robots are doing, or log every tool call?
+
+`--verbose` narrates each robot's LLM and tool calls on stderr as they happen. To keep a record, write a small hook handler and load it with `--require FILE --hook CLASS`; [Hooks](../extending/hooks.md) has a complete tool-call auditor.
 
 ### `Tool-call limit reached` / `Token budget reached` / `Cost budget reached`
 
@@ -214,6 +234,22 @@ A [robot guard](config-keys.md#robot) stopped a robot: `robot.max_tool_rounds`, 
 ### `robot.compact_threshold must be a number greater than 0 and at most 1, got 1.5`
 
 A `robot:` setting is out of range. `auto_compact` takes `none` or `context_window` (`off`, `no` and `false` mean `none`); `compact_threshold` a fraction; the budgets, `max_tool_rounds`, `doom_loop_threshold` and `context_window` positive numbers.
+
+### The model forgot something from earlier in the chat
+
+The conversation may have been compacted: aia prints `conversation compacted automatically` when `robot.auto_compact` removes messages, and `/compact` changes it on request. `/restore pre-compact` brings back the conversation as it was before the last `/compact`. `/review` shows how much of the context window is in use, and `/search QUERY` finds what is still there.
+
+### `Note: learnings are kept for this session only; …`
+
+`/learn` taught the robot, but learnings are not saved because `learnings.enabled` is `false` (the default). Start with `--learnings`, or set `learnings: { enabled: true }` in the config file, to keep them for later sessions. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind).
+
+### `/learn` says `not saved: cannot read …`
+
+The learnings file exists but aia could not read it: its permissions, or bytes in it that are not UTF-8 (a hand edit in another encoding, for example). aia does not write to a file it cannot read, so nothing in it is lost; it says so once and on each `/learn` while the file cannot be read. Fix the file and aia uses it again from the next `/learn` or `/forget`, in the same session.
+
+### How do I make aia stop using something it learned?
+
+`/learnings` lists them with numbers; `/forget N` removes one from the running robots and from the saved file, and `/forget all` removes them all. You can also edit or delete the file in `~/.config/aia/learnings/` by hand between sessions.
 
 ### Switching models with `/model` kept the old conversation
 

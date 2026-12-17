@@ -45,7 +45,7 @@ module AIA
     alias topp top_p
 
     desc "Dump session cost/token metrics as CSV"
-    # :reek:TooManyStatements -- CSV assembly: guards, header, rows, totals, print, optional file append
+    # :reek:TooManyStatements -- two guards, then build, print and optionally append the CSV
     def cost(args = [], context_manager = nil)
       tracker = AIA.session_tracker
       unless tracker
@@ -59,15 +59,7 @@ module AIA
         return ''
       end
 
-      has_similarity = turns.any? { |t| t.key?(:similarity) }
-
-      header = %w[model input_tokens output_tokens total_tokens cost elapsed]
-      header << 'similarity' if has_similarity
-      lines = [header.join(',')]
-      turns.each { |turn| lines << cost_row(turn, has_similarity).join(',') }
-      lines << cost_totals_row(turns, has_similarity).join(',')
-
-      csv = lines.join("\n")
+      csv = cost_csv(turns)
       puts
       puts csv
       puts
@@ -90,11 +82,12 @@ module AIA
         return
       end
 
-      problem = robot_setting_problem(config_item, new_value)
+      problem = robot_setting_problem(config_item, new_value) || learnings_setting_problem(config_item, new_value)
       return $stderr.puts("Warning: #{problem}") if problem
 
       if write_config_value(config_item, new_value)
         AIA::LoggerManager.reconfigure_levels!
+        $stderr.puts(LearningSettings::NEXT_SESSION_NOTE) if setting_key(config_item, :learnings)
       else
         $stderr.puts "Warning: Unknown config option '#{config_item}'"
         AIA::LoggerManager.aia_logger.warn("Unknown config option '#{config_item}'")
@@ -103,7 +96,7 @@ module AIA
 
     # A boolean key takes yes/no words; any other key the type of its default.
     def coerce_config_value(config_item, raw)
-      robot_key = robot_setting_path(config_item)&.last
+      robot_key = setting_key(config_item, :robot)
       return robot_unset_value(robot_key) if robot_key && RobotSettings.unset_word?(raw)
 
       # Resolve the leaf key name regardless of dot-notation (flags.debug → debug)
@@ -113,16 +106,23 @@ module AIA
       typed_config_value(config_item, raw)
     end
 
-    # The robot: section path [:robot, key] for a /config key, else nil.
-    def robot_setting_path(config_item)
+    # The key of a /config key in the +section+ config section
+    # (robot.token_budget -> :token_budget for :robot), else nil.
+    def setting_key(config_item, section)
       path = config_key_path(config_item)
-      path if path&.first == :robot && path.size == 2
+      path.last if path&.first == section && path.size == 2
     end
 
     # What is wrong with a robot: value (RobotSettings.problem), or nil.
     def robot_setting_problem(config_item, value)
-      path = robot_setting_path(config_item)
-      path && RobotSettings.problem(path.last, value)
+      key = setting_key(config_item, :robot)
+      key && RobotSettings.problem(key, value)
+    end
+
+    # What is wrong with a learnings: value (LearningSettings.problems), or nil.
+    def learnings_setting_problem(config_item, value)
+      key = setting_key(config_item, :learnings)
+      key && LearningSettings.problems(key => value).first
     end
 
     # The value that removes a robot: setting (/config robot.KEY none):
@@ -150,6 +150,28 @@ module AIA
         row << (sim.nil? ? 'ref' : "%.1f%%" % (sim * 100))
       end
       row
+    end
+
+    # The /cost CSV: a header, a row per turn and the TOTAL row. A similarity
+    # column is added when a multi-model turn scored its answers, and a last
+    # purpose column when a row was not the conversation (see RunPurpose).
+    def cost_csv(turns)
+      similarity = turns.any? { |t| t.key?(:similarity) }
+      purpose    = turns.any? { |t| t[:purpose] }
+      rows   = [cost_header(similarity), *turns.map { cost_row(it, similarity) }, cost_totals_row(turns, similarity)]
+      labels = ['purpose', *turns.map { it[:purpose] }, nil]
+      rows.zip(labels).map { |row, label| with_purpose(row, label, purpose).join(',') }.join("\n")
+    end
+
+    def cost_header(similarity)
+      header = %w[model input_tokens output_tokens total_tokens cost elapsed]
+      similarity ? header << 'similarity' : header
+    end
+
+    # +row+ with a last purpose column when +shown+ (some row of /cost was
+    # not the conversation: compaction, a special mode, a probe ...).
+    def with_purpose(row, purpose, shown)
+      shown ? row << purpose.to_s : row
     end
 
     # The TOTAL summary row across all turns.
@@ -263,8 +285,14 @@ module AIA
       path.reduce(cfg) do |obj, part|
         break nil unless obj.respond_to?(part)
 
-        obj.public_send(part)
+        config_value_at(obj, part)
       end
+    end
+
+    # A section's own key wins over a same-named method: learnings.max is
+    # the setting, not Enumerable#max.
+    def config_value_at(obj, part)
+      obj.is_a?(MywayConfig::ConfigSection) && obj.key?(part.to_sym) ? obj[part.to_sym] : obj.public_send(part)
     end
 
     # The defaults.yml path for a /config key: "llm.temperature", a flat CLI

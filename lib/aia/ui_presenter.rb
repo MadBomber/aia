@@ -130,11 +130,15 @@ module AIA
       spinner_message = operation_type ? "#{message} #{operation_type}..." : "#{message}..."
       spinner = TTY::Spinner.new("[:spinner] #{spinner_message}", format: :bouncing_ball)
       spinner.auto_spin
+      # Approval prompts and --verbose narration pause it (see ToolApprover, NarrationOutput)
+      previous = ToolApprover.spinner
+      ToolApprover.spinner = spinner
 
       begin
         result = yield
       ensure
         spinner.stop
+        ToolApprover.spinner = previous
       end
       result
     end

@@ -96,6 +96,50 @@ aia --chat --no-auto-tool-filter --tools ~/my_tools
 
 ---
 
+## Session Options
+
+A session saves a chat so you can continue it later. See [Saving and resuming conversations](../everyday/chat.md#saving-and-resuming-conversations).
+
+### `--session NAME`
+
+Save the chat as session NAME, in `sessions.dir` (default `~/.config/aia/sessions/NAME.json`). If the session exists, its conversation, checkpoints and session-only learnings are restored first; the `robot:` guards (`--max-tool-rounds`, `--token-budget`, ...) come from this command line and config, not the file. Notes about the resume go to stderr. Context files and a prompt ID are sent as a new turn on top of the restored conversation; `--tokens` and `--cost` totals count this run only. The conversation is saved after every answer and directive. Needs `--chat`. A name may use letters, digits, `.`, `_` and `-`, must start with a letter or digit, and is at most 64 characters.
+
+| Default | Config key | Env |
+|---|---|---|
+| none | - | - |
+
+```bash
+aia --chat --session refactor
+aia --chat --session refactor code_review lib/order.rb   # the prompt runs on top of the restored chat
+```
+
+```console
+$ aia --session refactor
+--session and --resume continue a chat; add --chat
+```
+
+### `--resume`
+
+Continue the most recently saved session (by its saved time, then by name). Needs `--chat`. Stops with `No saved session to resume in DIR` when there is none. When newer session files cannot be read, it names them in one line on stderr and resumes the newest readable one.
+
+| Default | Config key | Env |
+|---|---|---|
+| off | - | - |
+
+```bash
+aia --chat --resume
+```
+
+### `--list-sessions`
+
+List the saved sessions, newest first (by the saved time, or the file's modification time when that is missing or not a time; ties by name), with when each was last saved, its message count and its model(s), and exit. A file aia cannot read (not JSON, not UTF-8, the wrong structure, a newer `schema_version`) is listed as `(unreadable: REASON)`.
+
+```bash
+aia --list-sessions
+```
+
+---
+
 ## Model Options
 
 ### `--available-models [QUERY]`
@@ -515,6 +559,36 @@ LLM error in prompt 'summarize_logs': Tobor: Token budget reached: 201,344 token
 
 ---
 
+## Learnings
+
+Whether the learnings taught with [`/learn`](directives.md#learn) are saved and loaded again in later sessions. See [`learnings` in Configuration Keys](config-keys.md#learnings).
+
+### `--[no-]learnings`
+
+`--learnings` saves each new learning and loads the saved ones into the robots of the conversation at startup; `--no-learnings` turns that off. A one-shot run reads the saved learnings but never writes them. The option takes no value, so `aia --learnings my_prompt` runs `my_prompt`.
+
+| Default | Config key | Env |
+|---|---|---|
+| `false` | `learnings.enabled` | `AIA_LEARNINGS__ENABLED` |
+
+```bash
+aia --chat --learnings
+```
+
+### `--learnings-scope SCOPE`
+
+Which saved learnings to use: `global` (one file for every session), `project` (one per directory holding `.git`, so each git worktree and submodule is its own project, or per current directory outside a repository) or `role` (one per `--role`). Any other value stops aia with an `invalid argument` error.
+
+| Default | Config key | Env |
+|---|---|---|
+| `global` | `learnings.scope` | `AIA_LEARNINGS__SCOPE` |
+
+```bash
+aia --chat --learnings --learnings-scope project
+```
+
+---
+
 ## Audio & Image Options
 
 See [Images & Speech](../extending/images-and-speech.md) for walkthroughs.
@@ -619,6 +693,18 @@ Ruby libraries (gems) to load at startup, comma-separated. Use it to load tool g
 aia --rq shared_tools --chat
 ```
 
+### `--hook CLASS`
+
+Register a robot_lab hook handler class for every robot aia runs. Repeat the option or give a comma-separated list. The classes are looked up after the `--require` libraries are loaded, so load the file that defines a handler with `--require`. A name that doesn't resolve to a `RobotLab::Hook` subclass, or appears twice, stops aia with a one-line error. See [Hooks](../extending/hooks.md).
+
+| Default | Config key | Env |
+|---|---|---|
+| `[]` | `hooks` | `AIA_HOOKS` (comma-separated) |
+
+```bash
+aia --chat --require ./tool_audit.rb --hook MyHooks::ToolAudit
+```
+
 ### `--tools PATH_LIST`
 
 Load tools from Ruby files. Each entry is a `.rb` file or a directory (every `*.rb` file in it is loaded). aia stops if a path does not exist or a file is not `.rb`:
@@ -721,7 +807,13 @@ aia --debug --log-to /tmp/aia.log --chat
 
 ### `-v`, `--[no-]verbose`
 
-Print extra detail, such as the list of tools offered to the model on each turn.
+Print extra detail, such as the list of tools offered to the model on each turn, and narrate what robots do as they work: a line before each LLM call and each tool call, and one when a tool fails. Narration covers every robot (crewmates, `/spawn` specialists, the robots of the special modes) and is written to stderr, so piped output stays clean; it is printed above the spinner and on its own line, not into a streamed answer. It is turned on at startup: `/config verbose` in a chat doesn't start or stop it.
+
+```text
+  · Tobor: thinking…
+  · → read_file path="Gemfile"
+  · Tobor: thinking…
+```
 
 | Default | Config key | Env |
 |---|---|---|

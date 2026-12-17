@@ -274,6 +274,7 @@ class SpawnHandlerTest < Minitest::Test
     assert_equal AIA::SpawnHandler::MAX_CACHE_SIZE, cache.size
     refute cache.key?("role_0"), "Oldest entry should have been evicted"
     assert cache.key?("role_new"), "New entry should be present"
+    assert_equal cache.keys, handler.instance_variable_get(:@taught).keys, 'evicted roles leave no learnings behind'
   end
 
   def test_force_spawn_flag_and_type

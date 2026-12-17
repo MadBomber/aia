@@ -11,6 +11,7 @@ require_relative 'model_spec'
 require_relative '../errors'
 require_relative '../skill_utils'
 require_relative '../modality_query'
+require_relative '../learning_scope'
 
 module AIA
   # rubocop:disable Metrics/ModuleLength
@@ -20,6 +21,21 @@ module AIA
       ['--max-tool-rounds N',    Integer, 'Stop a robot turn after N tool calls',        :max_tool_rounds],
       ['--token-budget N',       Integer, 'Tokens (input + output) each robot may use', :token_budget],
       ['--cost-budget DOLLARS',  Float,   'US dollars each robot may spend',             :cost_budget]
+    ].freeze
+
+    # The option groups, in the order --help lists them.
+    OPTION_GROUPS = %i[
+      setup_mode_options setup_session_options setup_model_options setup_file_options
+      setup_prompt_options setup_ai_parameters setup_robot_options setup_learning_options
+      setup_audio_image_options setup_tool_options setup_utility_options
+    ].freeze
+
+    # Saved chat sessions: [flag, help, options key]. Each flag stores the
+    # value OptionParser yields (the NAME, or true for a switch).
+    SESSION_FLAGS = [
+      ['--session NAME', 'Save the chat as session NAME, continuing it if it exists (needs --chat)', :session_name],
+      ['--resume', 'Continue the most recently saved chat session (needs --chat)', :resume_session],
+      ['--list-sessions', 'List saved chat sessions and exit', :list_sessions]
     ].freeze
 
     class << self
@@ -52,15 +68,7 @@ module AIA
       def create_option_parser(options)
         OptionParser.new do |opts|
           setup_banner(opts)
-          setup_mode_options(opts, options)
-          setup_model_options(opts, options)
-          setup_file_options(opts, options)
-          setup_prompt_options(opts, options)
-          setup_ai_parameters(opts, options)
-          setup_robot_options(opts, options)
-          setup_audio_image_options(opts, options)
-          setup_tool_options(opts, options)
-          setup_utility_options(opts, options)
+          OPTION_GROUPS.each { send(it, opts, options) }
         end
       end
 
@@ -95,6 +103,13 @@ module AIA
 
         opts.on("-A", "--[no-]auto-tool-filter", "Use TF-IDF similarity-based tool filtering (default: on)") do |v|
           options[:auto_tool_filter] = v
+        end
+      end
+
+      def setup_session_options(opts, options)
+        opts.separator "\nSession Options:"
+        SESSION_FLAGS.each do |flag, help, key|
+          opts.on(flag, help) { |value| options[key] = value }
         end
       end
 
@@ -257,6 +272,20 @@ module AIA
         end
       end
 
+      # Learnings: the learnings: config section (see LearningSettings).
+      def setup_learning_options(opts, options)
+        opts.separator "\nLearnings:"
+
+        opts.on("--[no-]learnings", "Save /learn learnings and load them in later sessions (learnings.enabled)") do |on|
+          options[:learnings_enabled] = on
+        end
+
+        opts.on("--learnings-scope SCOPE", AIA::LearningScope::SCOPES,
+                "Which saved learnings to use: #{AIA::LearningScope::SCOPES.join(', ')} (learnings.scope)") do |scope|
+          options[:learnings_scope] = scope
+        end
+      end
+
       # :reek:TooManyStatements -- one opts.on registration per CLI flag; splitting the group would scatter related flags
       def setup_audio_image_options(opts, options)
         opts.separator "\nAudio & Image Options:"
@@ -303,8 +332,11 @@ module AIA
         end
 
         opts.on("--rq LIBS", "--require LIBS", "Require Ruby libraries for Ruby directive") do |libs|
-          options[:require_libs] ||= []
-          options[:require_libs] += libs.split(',').map(&:strip).reject(&:empty?)
+          append_names(options, :require_libs, libs)
+        end
+
+        opts.on("--hook CLASS", "Register a robot_lab hook handler class (repeatable or comma-separated)") do |names|
+          append_names(options, :hooks, names)
         end
 
         opts.on("--tools PATH_LIST", "Load tool(s) from path") do |path_list|
@@ -330,6 +362,11 @@ module AIA
         opts.on("--list-tools", "List available tools and exit (combine with --mcp-list for MCP tools)") do
           options[:list_tools] = true
         end
+      end
+
+      # Add the comma-separated names in +list+ to options[+key+], blanks dropped.
+      def append_names(options, key, list)
+        (options[key] ||= []).concat(list.split(',').map(&:strip).reject(&:empty?))
       end
 
       def setup_utility_options(opts, options)

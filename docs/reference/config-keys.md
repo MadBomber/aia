@@ -116,7 +116,7 @@ Turning image generation on is a flag: `flags.paint` (`--paint`). See [Images & 
 | `flags.chat` | `false` | `AIA_FLAGS__CHAT` | `--chat` | Start a chat session. |
 | `flags.cost` | `false` | `AIA_FLAGS__COST` | `--cost` | Show cost per turn. |
 | `flags.debug` | `false` | `AIA_FLAGS__DEBUG` | `-d`, `--debug` | Debug output. |
-| `flags.verbose` | `false` | `AIA_FLAGS__VERBOSE` | `-v` | Extra detail. |
+| `flags.verbose` | `false` | `AIA_FLAGS__VERBOSE` | `-v` | Extra detail, and narration of each robot's LLM and tool calls on stderr. |
 | `flags.fuzzy` | `false` | `AIA_FLAGS__FUZZY` | `-f` | Choose the prompt with fzf. |
 | `flags.tokens` | `false` | `AIA_FLAGS__TOKENS` | `--tokens` | Show tokens and elapsed time per turn. |
 | `flags.no_mcp` | `false` | `AIA_FLAGS__NO_MCP` | `--no-mcp` | Don't connect to MCP servers. |
@@ -135,6 +135,12 @@ Turning image generation on is a flag: `flags.paint` (`--paint`). See [Images & 
 | Key | Type | Default | Env | Meaning |
 |---|---|---|---|---|
 | `tool_filter.timeout_s` | number | `10` | `AIA_TOOL_FILTER__TIMEOUT_S` | Seconds the chat tool filter may take per turn before it is skipped. |
+
+## `sessions` — saved chats
+
+| Key | Type | Default | Env | CLI | Meaning |
+|---|---|---|---|---|---|
+| `sessions.dir` | path | unset (`<paths.aia_dir>/sessions`) | `AIA_SESSIONS__DIR` | — | Directory of saved chat sessions, one `<name>.json` file each (with a `<name>.json.lock` used while saving). Used by `--session`, `--resume`, `--list-sessions`, `/new` and `/session save`. aia's own directory (unset: `<paths.aia_dir>/sessions`) is created 0700 and loses any group and other access on each save; a directory you name here is created 0700 if it does not exist, and otherwise left as it is. See [Saving and resuming conversations](../everyday/chat.md#saving-and-resuming-conversations). |
 
 ## `logger` — log destinations and levels {#logger}
 
@@ -184,6 +190,21 @@ Prompts to run in order. Usually given on the command line or in a prompt's fron
 
 Libraries loaded at startup — tool gems such as `shared_tools`, provider gems, or code your prompts use.
 
+## `hooks`
+
+| Key | Type | Default | Env | CLI |
+|---|---|---|---|---|
+| `hooks` | list of class names | `[]` | `AIA_HOOKS` (comma-separated) | `--hook` |
+
+robot_lab hook handlers (`RobotLab::Hook` subclasses) registered for every robot aia runs. They are looked up after `require_libs` is loaded; a name that doesn't resolve, isn't a hook handler, or appears twice stops aia with a one-line error. See [Hooks](../extending/hooks.md).
+
+```yaml
+require_libs:
+  - /Users/me/.config/aia/hooks/tool_audit.rb
+hooks:
+  - MyHooks::ToolAudit
+```
+
 ## `mcp_servers`, `mcp_use`, `mcp_skip`
 
 | Key | Type | Default | Env | CLI |
@@ -208,7 +229,7 @@ Each server has a `name` and either a `command` (with `args`, `env`) for a local
 
 | Key | Type | Default | Env | CLI | Meaning |
 |---|---|---|---|---|---|
-| `paths.aia_dir` | path | `~/.config/aia` | `AIA_PATHS__AIA_DIR` | — | aia's own directory. It holds the model list (`models.json`). Chat history falls back to `<aia_dir>/chat_history` when `output.history_file` is unset. |
+| `paths.aia_dir` | path | `~/.config/aia` | `AIA_PATHS__AIA_DIR` | — | aia's own directory. It holds the model list (`models.json`) and, unless `sessions.dir` is set, saved chat sessions (`sessions/`). Chat history falls back to `<aia_dir>/chat_history` when `output.history_file` is unset. |
 | `paths.plugins_dir` | path | unset | `AIA_PLUGINS_DIR` | `--plugins-dir` | Directory of Ruby plugin files. See [Plugins](../prompts/plugins.md). |
 
 ## `model_aliases`, `model_switch_history`
@@ -249,6 +270,21 @@ The one-line notes about `robot:` changes and about carrying the conversation ov
 A changed `robot.*` key reaches robots built after the change. robot_lab offers no way to change these limits on a robot that is already running, so after `/config robot.token_budget 50000` the robots already in the conversation keep their old limit, and aia prints a one-line note naming the key; use `/model` to rebuild the crew. A session that has no conversation yet is rebuilt straight away, which is how `robot:` settings in a prompt's front matter reach the chief.
 
 `/model` carries the conversation over as `model_switch_history` says. When the old chief's budget is used up it cannot write the summary, so aia carries the earlier messages over as they were and says so in one line; the same happens when a summary or replay fails. Rebuilding the crew also rebuilds the TrakFlow foreman, with a fresh budget.
+
+## `learnings` — saved learnings {#learnings}
+
+What happens to the learnings taught with [`/learn`](directives.md#learn). robot_lab adds every learning a robot holds to every message it sends that robot, so each one costs input tokens on every turn. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind).
+
+| Key | Type | Default | Env | CLI | Meaning |
+|---|---|---|---|---|---|
+| `learnings.enabled` | boolean | `false` | `AIA_LEARNINGS__ENABLED` | `--[no-]learnings` | Save each new learning and load the saved ones into the chief, the models of a multi-model session and recruits when they are built. A `/spawn` specialist gets the learnings its chief holds: the saved ones and those taught to the chief this session. The throwaway robots of the other special modes and the `/compact` summarizer get none. A one-shot run reads the saved learnings but never writes. When `false`, `/learn` still works for the session and nothing is read or written. |
+| `learnings.scope` | `global` \| `project` \| `role` | `global` | `AIA_LEARNINGS__SCOPE` | `--learnings-scope SCOPE` | Which file: `global.md`; one file per project (`project-NAME-HASH.md`, keyed by the nearest directory holding `.git`, symlinks resolved, or the current directory outside a repository; each git worktree and submodule is a project of its own); or one per `--role` (`role-ID.md`, or `role-ID-HASH.md` when the role id has uppercase letters or characters that are not safe in a file name, or is longer than 40 characters; without a role aia notes that it uses `global.md`). File names are lowercase. |
+| `learnings.max` | integer | `20` | `AIA_LEARNINGS__MAX` | — | Most learnings loaded and kept in one file. When a new one would go over, the oldest is dropped and `/learn` names it. A file edited by hand to hold more is loaded as its newest `max` entries, aia says so at startup, and the extra ones stay in the file until the next saved learning, which drops them and names each. `/forget` never drops anything else. |
+| `learnings.dir` | path | unset (`<paths.aia_dir>/learnings`) | `AIA_LEARNINGS__DIR` | — | Directory of the learnings files. A relative path is taken from the current directory, as with the other path settings. |
+
+Each file is Markdown, one `- ` bullet per learning, with continuation lines indented by two spaces; you can edit it by hand. aia creates the directory with mode 0700 and the files with mode 0600. Its own directory (`<paths.aia_dir>/learnings`) loses any group and other access whenever aia writes to it (it is never made writable); a directory you name with `learnings.dir` is created 0700 if it does not exist, and otherwise left as it is. A write holds a lock (`NAME.md.lock`, next to the file) so two aia sessions on the same scope keep each other's learnings, goes through a temp file that is synced and then renamed over the old one, and writes a symlinked file's target. A file that cannot be read (permissions, bytes that are not UTF-8) gives a one-line warning and loads nothing, and aia does not write to it while it cannot be read: `/learn` and `/forget` say `not saved: cannot read PATH (reason)`. A file repaired mid-session is used again. Blank lines inside a learning are dropped, so the text the robots get and the text in the file are the same.
+
+Invalid values (an unknown scope, a `max` that is not a positive whole number, an `enabled` that is not true or false) stop aia at startup with a one-line error, and `/config` refuses them. These settings are read when aia starts: a change made with `/config` applies from the next session, and aia says so.
 
 ## `context_files`
 

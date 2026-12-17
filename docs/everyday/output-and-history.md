@@ -57,7 +57,17 @@ aia --chat --no-history-file                            # don't save input histo
 If the history file grows beyond 10 MB, AIA renames it to `<file>.1` at the start of a session and starts a fresh one, printing `History log rotated: …`.
 
 !!! note
-    The history file holds what *you* typed, not the model's answers. For a record of the whole conversation, use the [output file](#the-output-file).
+    The history file holds what *you* typed, not the model's answers. For a record of the whole conversation, use the [output file](#the-output-file). To pick a conversation up again later, save it as a [session](#saved-chat-sessions).
+
+## Saved chat sessions
+
+The output file is a transcript for you to read. A **session** is a copy of the conversation that AIA itself can load again: `aia --chat --session NAME` saves the chat after every answer, and running the same command later continues it. `aia --chat --resume` continues the most recent one, and `aia --list-sessions` lists them.
+
+| Setting | Default |
+|---------|---------|
+| `sessions.dir` | `~` (`~/.config/aia/sessions/`, under `paths.aia_dir`) |
+
+Each session is one JSON file, `<sessions.dir>/<name>.json`, created readable only by you. Nothing is written unless you name a session (or start one with `/new` in a chat). See [Saving and resuming conversations](chat.md#saving-and-resuming-conversations).
 
 ## Token counts and time: `--tokens`
 
@@ -97,7 +107,7 @@ With [several models](../extending/multi-model.md), you get one row per model un
 
 ### A whole session as CSV: `/cost`
 
-In a chat, `/cost` prints one CSV row per turn so far, plus a totals row, with the columns `model,input_tokens,output_tokens,total_tokens,cost,elapsed`. The CSV is also appended to the output file, so it's easy to pull into a spreadsheet.
+In a chat, `/cost` prints one CSV row per turn so far (one per model in a multi-model turn, and one for each other robot that ran, such as a crewmate the chief asked or a `/debate` robot), plus a totals row, with the columns `model,input_tokens,output_tokens,total_tokens,cost,elapsed` (and `purpose` when a row was not the conversation itself, such as `compaction` for `/compact`'s summaries). A resumed session starts these figures from zero. The CSV is also appended to the output file, so it's easy to pull into a spreadsheet.
 
 ## Logging and debugging
 
@@ -117,7 +127,7 @@ By default all three go to standard output and only show warnings and errors.
 | `-d`, `--debug` | Shortcut for `--log-level debug` |
 | `--no-debug` | Turn debug off again (handy when your config file turns it on) |
 | `--log-to FILE` | Send all three logs to `FILE` instead of the terminal |
-| `-v`, `--verbose` | Show extra detail, such as which tools were picked for each chat turn |
+| `-v`, `--verbose` | Show extra detail, such as which tools were picked for each chat turn, and narrate each robot's LLM and tool calls on stderr |
 
 ```bash
 aia --debug --log-to /tmp/aia.log summarize report.txt

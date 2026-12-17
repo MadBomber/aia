@@ -45,31 +45,33 @@ class DirectivesCheckpointHelpersTest < Minitest::Test
     assert_empty @instance.checkpoint_positions
   end
 
-  def test_remove_invalid_checkpoints_removes_higher_positions
+  def test_remove_checkpoints_after_removes_later_ones
     @instance.checkpoint_store['a'] = { position: 1 }
     @instance.checkpoint_store['b'] = { position: 3 }
     @instance.checkpoint_store['c'] = { position: 5 }
 
-    removed = @instance.remove_invalid_checkpoints(2)
+    removed = @instance.remove_checkpoints_after('a')
     assert_equal 2, removed
-    assert @instance.checkpoint_store.key?('a')
-    refute @instance.checkpoint_store.key?('b')
-    refute @instance.checkpoint_store.key?('c')
+    assert_equal ['a'], @instance.checkpoint_names
   end
 
-  def test_remove_invalid_checkpoints_keeps_equal_positions
-    @instance.checkpoint_store['a'] = { position: 2 }
-    @instance.checkpoint_store['b'] = { position: 2 }
+  def test_remove_checkpoints_after_goes_by_save_order_not_position
+    # After /compact a later checkpoint can sit at a lower position.
+    @instance.checkpoint_store['before'] = { position: 20 }
+    @instance.checkpoint_store['pre-compact'] = { position: 30 }
+    @instance.checkpoint_store['after'] = { position: 8 }
 
-    removed = @instance.remove_invalid_checkpoints(2)
+    removed = @instance.remove_checkpoints_after('pre-compact')
+    assert_equal 1, removed
+    assert_equal %w[before pre-compact], @instance.checkpoint_names
+  end
+
+  def test_remove_checkpoints_after_returns_zero_for_the_newest
+    @instance.checkpoint_store['a'] = { position: 1 }
+    @instance.checkpoint_store['b'] = { position: 1 }
+    removed = @instance.remove_checkpoints_after('b')
     assert_equal 0, removed
     assert_equal 2, @instance.checkpoint_store.size
-  end
-
-  def test_remove_invalid_checkpoints_returns_zero_when_none_removed
-    @instance.checkpoint_store['a'] = { position: 1 }
-    removed = @instance.remove_invalid_checkpoints(10)
-    assert_equal 0, removed
   end
 
   def test_find_previous_checkpoint_returns_nil_with_fewer_than_two
@@ -96,10 +98,68 @@ class DirectivesCheckpointHelpersTest < Minitest::Test
     assert_equal 'early', result
   end
 
+  def test_find_previous_checkpoint_goes_by_save_order
+    @instance.checkpoint_store['first'] = { position: 20 }
+    @instance.checkpoint_store['second'] = { position: 4 }
+    @instance.checkpoint_store['third'] = { position: 9 }
+
+    assert_equal 'second', @instance.find_previous_checkpoint
+  end
+
+  # The automatic /compact checkpoint does not move a bare /restore.
+  def test_find_previous_checkpoint_skips_the_pre_compact_checkpoint
+    @instance.checkpoint_store['one'] = { position: 4 }
+    @instance.checkpoint_store['two'] = { position: 10 }
+    @instance.checkpoint_store['pre-compact'] = { position: 16 }
+
+    assert_equal 'one', @instance.find_previous_checkpoint
+  end
+
+  def test_find_previous_checkpoint_needs_two_besides_pre_compact
+    @instance.checkpoint_store['one'] = { position: 4 }
+    @instance.checkpoint_store['pre-compact'] = { position: 16 }
+
+    assert_nil @instance.find_previous_checkpoint
+  end
+
+  # Order comes from the sequence number, not from where the entry sits in
+  # the store (which a serialized store need not keep).
+  def test_sequence_numbers_decide_the_order
+    @instance.checkpoint_store['b'] = { position: 4, sequence: 2 }
+    @instance.checkpoint_store['c'] = { position: 9, sequence: 3 }
+    @instance.checkpoint_store['a'] = { position: 1, sequence: 1 }
+
+    assert_equal 'b', @instance.find_previous_checkpoint
+    assert_equal 2, @instance.remove_checkpoints_after('a')
+    assert_equal ['a'], @instance.checkpoint_names
+  end
+
+  # Entries without a sequence number come first, in store order, and are
+  # never compared with real sequence numbers.
+  def test_entries_without_a_sequence_come_first_in_store_order
+    @instance.checkpoint_store['x'] = { position: 1, sequence: 5 }
+    @instance.checkpoint_store['y'] = { position: 2 }
+    @instance.checkpoint_store['w'] = { position: 3, sequence: 2 }
+    @instance.checkpoint_store['z'] = { position: 4 }
+
+    assert_equal %w[y z w x], @instance.names_in_saved_order
+  end
+
+  def test_checkpoints_get_increasing_sequence_numbers
+    chat = Struct.new(:messages).new([RubyLLM::Message.new(role: :user, content: 'hi')])
+
+    @instance.save_checkpoint('one', { 'Tobor' => chat })
+    @instance.save_checkpoint('two', { 'Tobor' => chat })
+    @instance.save_checkpoint('one', { 'Tobor' => chat })
+
+    assert_equal([2, 3], %w[two one].map { @instance.checkpoint_store[it][:sequence] })
+  end
+
   def test_aliases_exist
     assert_respond_to @instance, :ckp
     assert_respond_to @instance, :cp
     assert_respond_to @instance, :context
     assert_respond_to @instance, :checkpoints
+    assert_respond_to @instance, :find
   end
 end

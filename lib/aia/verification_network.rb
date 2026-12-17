@@ -9,6 +9,12 @@
 # (and a third model, when given, reconciles). An optional temperature delta
 # moves verifier-a below and verifier-b above the configured temperature so
 # the two answers genuinely diverge.
+#
+# Built with a VerificationGate (see .gate), the network runs the gate
+# after the verifiers and the reconciler only when the gate activates it:
+# when the two answers already agree, no reconciliation is requested.
+
+require_relative 'verification_gate'
 
 module AIA
   class VerificationNetwork
@@ -22,16 +28,29 @@ module AIA
                         "Produce a final, reconciled answer that is most accurate. " \
                         "Note any areas of uncertainty."
 
+    # The verifier robots' names, which key their results in the network context
+    ANSWERS   = %i[verifier-a verifier-b].freeze
+    RECONCILE = :reconcile
+
     class << self
+      # A gate for a network built by .build: it compares the two verifiers'
+      # answers and activates the reconcile task when they differ.
+      #
+      # @return [VerificationGate]
+      def gate
+        VerificationGate.new(answers: ANSWERS, branch: RECONCILE)
+      end
+
       # Build a verification network for the given config.
       #
       # @param config the AIA configuration
       # @param temperature_delta [Numeric, nil] subtracted from the configured
       #   temperature for verifier-a and added for verifier-b (clamped to 0.0..1.0);
       #   nil keeps the configured temperature for both
+      # @param gate [VerificationGate, nil] see .gate; nil always reconciles
       # @return [RobotLab::Network] a consensus network with verifiers + reconciler
       # :reek:TooManyStatements -- builds three robots, each with its own model and run config
-      def build(config, temperature_delta: nil)
+      def build(config, temperature_delta: nil, gate: nil)
         model_a, model_b, reconciler_model = assign_models(config.models)
         run_config = RobotFactory.build_run_config(config, reconciler_model)
         config_a = verifier_run_config(RobotFactory.build_run_config(config, model_a), temperature_delta, -1)
@@ -52,7 +71,12 @@ module AIA
             system_prompt: RECONCILER_PROMPT,
             config:        run_config
           )
-          task :reconcile, reconciler, depends_on: %i[verify_a verify_b]
+          if gate
+            task :gate, gate, depends_on: %i[verify_a verify_b]
+            task RECONCILE, reconciler, depends_on: :optional
+          else
+            task RECONCILE, reconciler, depends_on: %i[verify_a verify_b]
+          end
         end
       end
 

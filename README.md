@@ -164,6 +164,7 @@ Implement a schema registry with event-driven synchronization...
       - [Agent Orchestration](#agent-orchestration)
       - [Prompt Workflows](#prompt-workflows)
       - [Context & Checkpoints](#context--checkpoints)
+      - [Learnings](#learnings)
       - [Status & Info](#status--info)
       - [TrakFlow](#trakflow)
       - [Configuration Directive Examples](#configuration-directive-examples)
@@ -305,6 +306,9 @@ aia --fuzzy
 | Option | Description | Example |
 |--------|-------------|---------|
 | `--chat` | Start interactive chat session | `aia --chat` |
+| `--session NAME` | Save the chat as session NAME and continue it next time (needs `--chat`) | `aia --chat --session refactor` |
+| `--resume` | Continue the most recently saved chat session (needs `--chat`) | `aia --chat --resume` |
+| `--list-sessions` | List saved chat sessions and exit | `aia --list-sessions` |
 | `--model MODEL` | Specify AI model(s) to use. Supports `MODEL[=ROLE]` syntax. A bare provider name (`claude_code`) means that provider's default model | `aia --model gpt-4o-mini,gpt-3.5-turbo` or `aia --model gpt-4o=architect,claude=security` |
 | `--provider SLUG` | Provider for models named without a `provider/` prefix. Also re-points models from `AIA_MODEL` or the config file at this provider, keeping their names. Scopes `--list-models` | `aia --provider ollama -m llama3.2` |
 | `--consensus` | Enable consensus mode for multi-model | `aia --consensus` |
@@ -436,6 +440,15 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | `robot.token_budget` | `--token-budget` | `~` (unset) | `AIA_ROBOT__TOKEN_BUDGET` |
 | `robot.cost_budget` | `--cost-budget` | `~` (unset) | `AIA_ROBOT__COST_BUDGET` |
 
+**Learnings** (see [`learnings`](https://madbomber.github.io/aia/reference/config-keys/#learnings)):
+
+| Config Path | CLI Options | Default | Environment Variable |
+|-------------|-------------|---------|---------------------|
+| `learnings.enabled` | `--[no-]learnings` | `false` | `AIA_LEARNINGS__ENABLED` |
+| `learnings.scope` | `--learnings-scope` | `global` | `AIA_LEARNINGS__SCOPE` |
+| `learnings.max` | | `20` | `AIA_LEARNINGS__MAX` |
+| `learnings.dir` | | `~` (`<paths.aia_dir>/learnings`) | `AIA_LEARNINGS__DIR` |
+
 **Prompts & Roles:**
 
 | Config Path | CLI Options | Default | Environment Variable |
@@ -456,6 +469,7 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | `output.append` | `-a`, `--[no-]append` | `false` | `AIA_OUTPUT__APPEND` |
 | `output.history_file` | `--history-file` | `~/.prompts/_prompts.log` | `AIA_OUTPUT__HISTORY_FILE` |
 | `paths.aia_dir` | | `~/.config/aia` | `AIA_PATHS__AIA_DIR` |
+| `sessions.dir` | | `~` (`<paths.aia_dir>/sessions`) | `AIA_SESSIONS__DIR` |
 | | `-c`, `--config-file` | | |
 
 **Audio & Image:**
@@ -483,6 +497,7 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | | `--mcp FILE` | | |
 | | `--mcp-list` | | |
 | `require_libs` | `--rq`, `--require` | `[]` | |
+| `hooks` | `--hook` | `[]` | `AIA_HOOKS` |
 
 **Logging:**
 
@@ -504,6 +519,7 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | `--completion SHELL` | Generate shell completion script (bash/zsh/fish) and exit |
 | `--available-models [QUERY]` | List available models and exit |
 | `--list-roles` | List available role files and exit |
+| `--list-sessions` | List saved chat sessions and exit |
 | `--list-tools` | List available tools and exit |
 | `--version` | Show version and exit |
 | `-h`, `--help` | Show help and exit |
@@ -568,9 +584,21 @@ Prompt sequencing is not driven by chat directives. Chain prompts with the
 |-----------|---------|-------------|---------|
 | `/checkpoint` | `/ckp`, `/cp` | Create a named context checkpoint | `/checkpoint save_point` |
 | `/restore` | | Restore context to a previous checkpoint | `/restore save_point` |
-| `/review` | `/context` | Display current context with checkpoint markers | `/review` |
+| `/review` | `/context` | Display current context with checkpoint markers and context-window use | `/review` |
 | `/checkpoints` | | List all available checkpoints | `/checkpoints` |
 | `/clear` | | Clear conversation history and checkpoints | `/clear` |
+| `/compact` | | Drop or condense less relevant turns; `--summary` replaces the conversation with one summary | `/compact --summary` |
+| `/search` | `/find` | Find earlier messages matching a query | `/search retry backoff` |
+| `/session` | | Show the saved session: file, message counts, checkpoints, last save; `/session save NAME` saves this conversation as a new session | `/session save refactor-b` |
+| `/new` | | Start a fresh conversation saved as a new session | `/new parser-rewrite` |
+
+#### Learnings
+
+| Directive | Aliases | Description | Example |
+|-----------|---------|-------------|---------|
+| `/learn` | | Teach the chief (or `@name`, `@crew`) a note added to every message; saved across sessions with `--learnings` | `/learn Answer in metric units.` |
+| `/learnings` | | List the learnings, numbered, saved or session-only | `/learnings` |
+| `/forget` | | Remove a learning from the robots and the saved file | `/forget 2` or `/forget all` |
 
 #### Status & Info
 
@@ -678,9 +706,12 @@ Checkpoints: ruby_basics, oop_concepts
 **Key Features:**
 - **Auto-naming**: Checkpoints without names use incrementing integers (1, 2, 3...)
 - **Named checkpoints**: Use meaningful names like `/checkpoint before_refactor`
-- **Default restore**: `/restore` without a name restores to the last checkpoint
+- **Default restore**: `/restore` without a name restores to the checkpoint before the most recent one
 - **Context visualization**: `/context` shows checkpoint markers in conversation history
 - **Clean slate**: `/clear` removes all context and checkpoints
+- **Compaction**: `/compact` shrinks a long conversation (`--summary` replaces it with one summary); it saves a `pre-compact` checkpoint first, so `/restore pre-compact` undoes it
+- **Search**: `/search QUERY` lists the earlier messages that best match a query
+- **Saved with the session**: in a chat started with `--session NAME`, checkpoints are saved with the conversation and come back when you resume it
 
 #### Custom Directive Examples
 

@@ -305,6 +305,7 @@ class CLIToNestedMapCompletenessTest < Minitest::Test
     mcp_files
     pipeline
     require_libs
+    hooks
     context_files
     mcp_use
     mcp_skip
@@ -328,6 +329,9 @@ class CLIToNestedMapCompletenessTest < Minitest::Test
     log_file_override
     executable_prompt_content
     stdin_content
+    session_name
+    resume_session
+    list_sessions
   ].freeze
 
   def test_all_cli_parser_keys_are_accounted_for
@@ -346,7 +350,7 @@ class CLIToNestedMapCompletenessTest < Minitest::Test
 
   def test_cli_to_nested_map_targets_valid_sections
     schema_sections = %i[service llm prompts skills output audio image tools flags registry paths logger concurrency
-                         tool_filter robot]
+                         tool_filter robot learnings]
 
     AIA::Config::CLI_TO_NESTED_MAP.each do |cli_key, (section, _nested_key)|
       assert_includes schema_sections, section,

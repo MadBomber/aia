@@ -70,11 +70,42 @@ class SpecialModeHandlerTest < Minitest::Test
     result = mock('result')
     result.stubs(:reply).returns('ok')
     network.stubs(:run).returns(result)
-    AIA::VerificationNetwork.expects(:build).with(anything, temperature_delta: 0.25).returns(network)
+    AIA::VerificationNetwork.expects(:build).with(anything, has_entries(temperature_delta: 0.25)).returns(network)
     @ui.stubs(:with_spinner).yields.returns(result)
 
     assert_equal true, @handler.handle("q")
     assert_nil AIA.turn_state.verify_delta
+  end
+
+  # The gate found the two answers in agreement, so the reconciler never ran.
+  def test_verification_that_agreed_shows_the_first_answer_and_says_so
+    AIA.turn_state.request(:verify)
+    gate = stub(outcome: AIA::VerificationGate::Outcome.compared(0.987, true))
+    answer = RobotLab::RobotResult.new(robot_name: 'verifier-a',
+                                       output: [RobotLab::TextMessage.new(role: 'assistant', content: 'Canberra.')])
+    result = SimpleFlow::Result.new(:ok, context: { 'verifier-a': answer, 'verifier-b': answer })
+    network = stub(run: result)
+    AIA::VerificationNetwork.stubs(:gate).returns(gate)
+    AIA::VerificationNetwork.expects(:build).with(@config, has_entries(gate: gate)).returns(network)
+    @ui.stubs(:with_spinner).yields.returns(result)
+    @ui.expects(:display_info).with('The two answers agree (similarity 0.99); reconciliation skipped.')
+    @ui.expects(:display_ai_response).with('Canberra.')
+    @tracker.expects(:record_turn).with(model: 'gpt-4o', input: 'q', result: result)
+
+    assert @handler.handle('q')
+  end
+
+  def test_verification_that_did_not_agree_presents_the_whole_network
+    AIA.turn_state.request(:verify)
+    result = mock('result')
+    result.stubs(:reply).returns('reconciled')
+    AIA::VerificationNetwork.stubs(:gate).returns(stub(outcome: AIA::VerificationGate::Outcome.compared(0.4, false)))
+    AIA::VerificationNetwork.stubs(:build).returns(stub(run: result))
+    @ui.stubs(:with_spinner).yields.returns(result)
+    @ui.expects(:display_ai_response).with('reconciled')
+    @tracker.expects(:record_turn).with(has_entries(input: 'q', result: result))
+
+    assert @handler.handle('q')
   end
 
   def test_verification_clears_flag
@@ -265,6 +296,23 @@ class SpecialModeHandlerTest < Minitest::Test
 
     assert_equal true, @handler.handle("debate topic")
     assert_equal false, AIA.turn_state.force_debate
+  end
+
+  # /cost labels the robot runs of a special mode with the mode's name.
+  def test_a_modes_runs_are_labelled_with_its_name
+    AIA.turn_state.request(:debate)
+    seen = nil
+    debate_handler = Object.new
+    debate_handler.define_singleton_method(:handle) do |_ctx|
+      seen = AIA::RunPurpose.current
+      "debate result"
+    end
+    @handler.instance_variable_set(:@debate_handler, debate_handler)
+
+    @handler.handle("debate topic")
+
+    assert_equal 'debate', seen
+    assert_nil AIA::RunPurpose.current
   end
 
   # The debate handler shows each turn live; the returned transcript is saved

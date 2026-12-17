@@ -17,6 +17,13 @@ module AIA
 
     MAX_ROUNDS           = 5
     MIN_ROUNDS           = 2
+    # A round converges when SimilarityScorer rates it this close to the
+    # previous round. The scorer fits TF-IDF on the two rounds, so words both
+    # share (speaker names, the topic) weigh little and the score tracks what
+    # was said anew: 0.85 is reached when the robots mostly repeat
+    # themselves. RobotLab::Convergence's plain term frequencies score a
+    # round that rewords every point at about 0.86, so it is not used here
+    # (test/aia/debate_convergence_test.rb).
     SIMILARITY_THRESHOLD = 0.85
     CONVERGENCE_SIGNAL   = "CONVERGED"
 

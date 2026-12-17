@@ -430,4 +430,34 @@ class ConfigurationDirectivesTest < Minitest::Test
 
     refute_match(/similarity/, lines[0], "Header should not include similarity for single-model")
   end
+
+  # A row that was not the conversation (compaction, a special mode, a
+  # probe) is labelled in a last purpose column; the others leave it empty.
+  def test_cost_adds_a_purpose_column_when_a_row_has_one
+    tracker = AIA::SessionTracker.new
+    turns = tracker.instance_variable_get(:@turns)
+    turns << { model: 'gpt-4o-mini', input_tokens: 100, output_tokens: 50, cost: 0.0, elapsed: 1.0 }
+    turns << { model: 'gpt-4o-mini', input_tokens: 300, output_tokens: 90, cost: 0.0, elapsed: 2.0, purpose: 'compaction' }
+    AIA.stubs(:session_tracker).returns(tracker)
+    @test_config.stubs(:output).returns(OpenStruct.new(file: nil))
+
+    @instance.cost
+    lines = @captured_output.string.strip.split("\n")
+
+    assert_equal 'model,input_tokens,output_tokens,total_tokens,cost,elapsed,purpose', lines[0]
+    assert_equal 'gpt-4o-mini,100,50,150,$0.00000,1.0s,', lines[1]
+    assert_equal 'gpt-4o-mini,300,90,390,$0.00000,2.0s,compaction', lines[2]
+    assert_equal 'TOTAL,400,140,540,$0.00000,2.0s,', lines[3]
+  end
+
+  def test_cost_omits_the_purpose_column_when_no_row_has_one
+    tracker = AIA::SessionTracker.new
+    tracker.instance_variable_get(:@turns) << { model: 'gpt-4o-mini', input_tokens: 1, output_tokens: 1, purpose: nil }
+    AIA.stubs(:session_tracker).returns(tracker)
+    @test_config.stubs(:output).returns(OpenStruct.new(file: nil))
+
+    @instance.cost
+
+    refute_match(/purpose/, @captured_output.string)
+  end
 end

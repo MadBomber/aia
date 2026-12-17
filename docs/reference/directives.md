@@ -30,6 +30,7 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/checkpoint`](#checkpoint) | `/ckp`, `/cp` | Chat | Shown | Save a point in the conversation |
 | [`/checkpoints_list`](#checkpoints_list) | `/checkpoints` | Chat | Shown | List checkpoints |
 | [`/clear`](#clear) | | Chat | Shown | Forget the conversation |
+| [`/compact`](#compact) | | Chat | Shown | Shrink the conversation to free context |
 | [`/compare`](#compare) | `/cmp` | Chat | Shown | Ask several models the same thing |
 | [`/concurrent`](#concurrent) | `/conc` | Chat | Next prompt | Query MCP server groups in parallel |
 | [`/config`](#config) | `/cfg` | Chat | Shown | Show or change settings |
@@ -38,11 +39,15 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/decompose`](#decompose) | | Chat | Next prompt | Split a prompt into parallel sub-tasks |
 | [`/delegate`](#delegate) | `/del` | Chat | Next prompt | Assign sub-tasks to robots via TrakFlow |
 | [`/drop_recruit`](#drop_recruit) | `/drop` | Chat | Shown | Remove a robot from the crew |
+| [`/forget`](#forget) | | Chat | Shown | Remove a learning |
 | [`/help`](#help) | | Chat | Shown | List all directives |
 | [`/include`](#include) | | Both | Sent | Insert another file, processed as a prompt |
 | [`/insert`](#insert) | `/read` | Both | Sent | Insert a file's raw text |
+| [`/learn`](#learn) | | Chat | Shown | Teach a robot something to keep in mind |
+| [`/learnings`](#learnings) | | Chat | Shown | List the learnings |
 | [`/mcp`](#mcp) | | Chat | Shown | MCP server status and tools |
 | [`/model`](#model) | | Chat | Shown | Show or switch the model |
+| [`/new`](#new) | | Chat | Shown | Start a fresh conversation as a new saved session |
 | [`/orchestrate`](#orchestrate) | `/orch` | Chat | Next prompt | Three-tier orchestration |
 | [`/paste`](#paste) | `/clipboard` | Both | Sent | Insert the clipboard contents |
 | [`/plan`](#plan) | | Chat | Sent | Create a TrakFlow plan |
@@ -54,6 +59,8 @@ This page lists every directive in AIA 2.0 in alphabetical order, with its alias
 | [`/robots`](#robots) | | Chat | Shown | Show the active robot(s) |
 | [`/ruby`](#ruby) | `/rb` | Chat | Sent | Run Ruby (needs `--allow-ruby-eval`) |
 | [`/say`](#say) | | Chat | Shown | Speak text aloud |
+| [`/search`](#search) | `/find` | Chat | Shown | Find earlier messages in the conversation |
+| [`/session`](#session) | | Chat | Shown | Show the saved session, or save this conversation as a new one |
 | [`/skill`](#skill) | | Both | Sent | Insert a skill's text |
 | [`/skills`](#skills) | | Chat | Shown | List skills |
 | [`/spawn`](#spawn) | | Chat | Next prompt | One-off specialist robot |
@@ -119,7 +126,7 @@ Lists models with their provider, input price per million tokens, context window
 /checkpoint [NAME]
 ```
 
-Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. Checkpoints last only for the current session.
+Saves the current conversation under `NAME`. Without a name, checkpoints are numbered `1`, `2`, `3` and so on. The name `pre-compact` is reserved for the checkpoint [`/compact`](#compact) saves. Checkpoints last only for the current chat, unless the chat is saved as a [session](#session): then they are saved with it, `pre-compact` included, and come back in the same order when you resume it.
 
 ```text
 /checkpoint before_refactor
@@ -154,6 +161,60 @@ Removes the conversation history from every robot in the session. The system pro
 ```text
 /clear
 Chat context cleared.
+```
+
+In a resumed session, saved robots that could not be restored (see [`/session`](#session)) are dropped too, and named:
+
+```text
+Chat context cleared. Also dropped saved robots that were not restored: Ada.
+```
+
+## /compact
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/compact [--summary] [FOCUS...]
+```
+
+Shrinks the conversation of every robot in the session to free room in the context window.
+
+By default AIA compacts by relevance, using robot_lab's history compression. Each earlier message is compared with the last three exchanges: messages on the same subject are kept, messages on another subject are dropped, and those in between are condensed to a sentence or two by the session's first model. The last three exchanges, the system prompt and all tool calls and results are always kept, along with the message that asked for each kept tool call. A condensing request that comes back empty drops that message. Any `FOCUS` words are passed to the condensing requests as things to keep.
+
+With `--summary`, each robot's whole conversation is replaced by one summary message, written by the session's first model for the model to continue from: goals, decisions, constraints, your preferences, file paths and identifiers, open questions and next steps. The summary is followed by a short acknowledgement from the assistant, so the conversation still ends on an answer. The system prompt is kept. `FOCUS` words get extra attention in the summary.
+
+The summaries come from a separate short-lived robot with no tools and no MCP servers, so the requests don't appear in your conversation. It has the same [`robot`](config-keys.md#robot) budgets as any other robot, and what it spends is included in [`/cost`](#cost), as rows for the first model labelled `compaction`; the requests are not counted as chat turns. If it can't be set up, the default mode drops the in-between messages instead and says so, and `--summary` stops with an error.
+
+Before changing anything, AIA saves the conversation as the checkpoint `pre-compact` (replacing an earlier one), so `/restore pre-compact` undoes the compaction. When there is nothing to compact, AIA says so and saves no checkpoint. If a summary request fails, nothing is changed and AIA prints one line saying why. When the request that crosses the summarizer's token or cost budget completes, its reply is still used, and the report says the budget is now spent:
+
+```text
+The summarizer's budget is now spent (Token budget reached: 51,200 tokens used of 50,000); its last reply was still used.
+```
+
+When a later request is refused because the budget is already spent, the default mode keeps what was already condensed, drops the remaining in-between messages (as it does with no summarizer), applies the result and says so:
+
+```text
+The summarizer hit its limit part way (Token budget reached: 51,200 tokens used of 50,000), so the remaining less relevant turns were dropped instead of condensed. Raise robot.token_budget with /config.
+```
+
+With `--summary`, a refused request changes nothing, and the line names the limit and the setting to raise:
+
+```text
+Compaction stopped, conversation unchanged: the summarizer hit its limit (Token budget reached: 51,200 tokens used of 50,000). Raise robot.token_budget with /config.
+```
+
+The relevance mode needs the `classifier` gem, which AIA installs.
+
+```text
+/compact
+Compacted the conversation by relevance.
+  Tobor: 24 → 15 messages, ~9,120 → ~4,310 tokens
+/restore pre-compact undoes this.
+
+/compact --summary database schema
+Replaced the conversation with a summary.
+  Tobor: 15 → 3 messages, ~4,310 → ~620 tokens
+/restore pre-compact undoes this.
 ```
 
 ## /compare
@@ -215,12 +276,27 @@ The change lasts for the rest of the session only. Model settings such as `tempe
 
 Prints a CSV table of the session's turns. It shows the model, input, output and total tokens, the cost and the elapsed time for each turn, followed by a `TOTAL` row. If an output file is set, the CSV is also appended to it.
 
+Every robot that ran is included, not only the one that answered you: a crewmate the chief asked through a tool, `/spawn` specialists, the robots of `/debate`, `/delegate`, `/decompose` and `/orchestrate`, their planning probes, the `/compact` summarizer and a `/model` history replay. A multi-model turn has a row per model. Runs that report no tokens are left out. A tool loop is counted by its last request (robot_lab reports the tokens of the final response), and `/compare` is not counted.
+
+When some row was not the conversation itself, a last `purpose` column says what it was for: `compaction` (the `/compact` summarizer), `model_summary` or `model_replay` (`/model` carrying the conversation over), `probe` (the planning probes of `/spawn` and `/decompose`), or the special mode that ran (`debate`, `delegate`, `decompose`, `orchestrate`, `spawn`, `verify`, `concurrent_mcp`). Rows of the conversation, including the answer a special mode gives you, leave it empty.
+
+`/cost` covers this run of AIA. A [resumed session](../everyday/chat.md#saving-and-resuming-conversations) starts from zero: the session file keeps the conversation, not what it cost.
+
 ```text
 /cost
 
 model,input_tokens,output_tokens,total_tokens,cost,elapsed
 gpt-4o-mini,412,256,668,$0.00022,2.1s
 TOTAL,412,256,668,$0.00022,2.1s
+```
+
+After a `/compact --summary`:
+
+```text
+model,input_tokens,output_tokens,total_tokens,cost,elapsed,purpose
+gpt-4o-mini,412,256,668,$0.00022,2.1s,
+gpt-4o-mini,1210,340,1550,$0.00039,3.4s,compaction
+TOTAL,1622,596,2218,$0.00061,3.4s,
 ```
 
 ## /debate
@@ -271,6 +347,24 @@ Removes a recruit from the crew.
 Dropped 'critic' from the crew.
 ```
 
+## /forget
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/forget N
+/forget all
+```
+
+Removes learning `N` (as numbered by [`/learnings`](#learnings)) from every robot that holds it and, when learnings are saved, from the learnings file. `/forget all` removes every learning.
+
+robot_lab cannot take a learning out of a running robot, so when a robot holds it AIA rebuilds the crew without it, as [`/model`](#model) does. The new crew takes over only once it is complete, and the learning leaves the saved file only after that: if the rebuild fails, AIA says so and nothing changes. A recruit that cannot be recruited again is named, one line each. Each robot's conversation and the recruits are carried over, with the old learnings taken off the front of each message, and no model is asked anything; token counts and budgets start again.
+
+```text
+/forget 2
+Forgot "Answer in metric units." (held by Tobor); rebuilt the crew without it, conversation kept.
+```
+
 ## /help
 
 **Use in:** Chat · **Chat output:** Shown
@@ -307,6 +401,39 @@ Inserts a file's text exactly as it is, with no shell expansion, ERB or paramete
 Review this code:
 
 <%= insert 'lib/parser.rb' %>
+```
+
+## /learn
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/learn TEXT
+/learn @NAME TEXT
+/learn @crew TEXT
+```
+
+Teaches the chief a learning: a note robot_lab adds to the front of every message the robot is sent. `@NAME` teaches that crew member instead, and `@crew` teaches every member. A leading `@word` that names no robot is part of the text, as with [`/search`](#search): `/learn @param tags are required` teaches the chief that sentence. A learning that one the robot already holds covers (the same text, or text contained in it) is reported as a duplicate; a longer learning that contains an existing one replaces it.
+
+With [`learnings.enabled`](config-keys.md#learnings) the learning is also saved, and the reply ends with `-- saved.`, naming any saved learning it replaced; when the list is full the oldest saved learning is dropped and named. It ends with `-- already saved.` when the saved file already holds it (or a learning that covers it), and with `-- not saved: REASON` when it could not be written. Without it, the first `/learn` of the session says the learnings will not be saved. See [Learnings](../everyday/chat.md#learnings-things-the-robots-should-keep-in-mind).
+
+```text
+/learn @crew Answer in metric units.
+Learned by Tobor and critic: "Answer in metric units." -- saved.
+```
+
+## /learnings
+
+**Use in:** Chat · **Chat output:** Shown
+
+Lists the learnings, numbered for [`/forget`](#forget). When more than one robot holds learnings, they are listed per robot, and a learning keeps the same number under each robot. Each is marked `[saved]` or `[this session only]`, and the last line says where they are saved. In a chat saved as a [session](#session), the `[this session only]` learnings are saved with the session and come back when you resume it.
+
+```text
+/learnings
+Learnings (Tobor):
+  1. Answer in metric units.  [saved]
+  2. The demo is on Friday.  [this session only]
+Saved in /home/me/.config/aia/learnings/global.md (global scope).
 ```
 
 ## /mcp
@@ -349,6 +476,23 @@ See [Choosing Models](../everyday/models.md).
 /model claude-sonnet-4
 /model gpt-4o,claude-sonnet-4
 ```
+
+## /new
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/new [NAME]
+```
+
+Starts a fresh conversation and saves it as session `NAME` from now on. Every robot's conversation and all checkpoints are cleared, as `/clear` does; the system prompt is kept. The previous session's file is kept, so `aia --chat --session OLD` still continues it; saved robots it could not restore stay in that file, and `/new` names them. Without a name, the session is named after the current time, such as `20261201-140311`. If no session was active, `/new` starts saving from now. AIA will not reuse the name of a session that already exists. To keep the conversation instead of clearing it, use [`/session save NAME`](#session).
+
+```text
+/new parser-rewrite
+Started new session 'parser-rewrite' (/Users/you/.config/aia/sessions/parser-rewrite.json). Session 'refactor' is kept.
+```
+
+See [Saving and resuming conversations](../everyday/chat.md#saving-and-resuming-conversations).
 
 ## /orchestrate
 
@@ -420,7 +564,7 @@ Reskilled 'critic' with security_review (clean slate).
 /restore [NAME]
 ```
 
-Returns the conversation to a checkpoint. Everything after it is discarded, and so are any checkpoints saved after it. Without a name, AIA restores the checkpoint before the most recent one. That takes at least two checkpoints.
+Returns the conversation to a checkpoint. Everything after it is discarded, and so are any checkpoints saved after it. Without a name, AIA restores the checkpoint before the most recent one. That takes at least two checkpoints, not counting the `pre-compact` checkpoint that [`/compact`](#compact) saves: `/compact` does not change where a bare `/restore` goes. Use `/restore pre-compact` to undo a compaction.
 
 ```text
 /restore before_refactor
@@ -431,7 +575,14 @@ Context restored to checkpoint 'before_refactor' (position 6).
 
 **Aliases:** `/context` · **Use in:** Chat · **Chat output:** Shown
 
-Prints the conversation so far, one numbered line per message, with 📍 markers where checkpoints were saved. Long messages are shortened, and tool calls are summarized.
+Prints the conversation so far, one numbered line per message, with 📍 markers where checkpoints were saved. A checkpoint saved before the conversation was changed (by `/compact`, `/restore`, or `/model` handing the history over) no longer marks a point in it; instead of a marker, the header names it on a line starting `Not in this conversation`. Long messages are shortened, and tool calls are summarized.
+
+The header includes the context use: the estimated tokens in the conversation (message characters / 4, the estimate robot_lab uses) and the share of the model's context window they fill. The window is `robot.context_window` when set, otherwise the model registry's value. For a model the registry doesn't know, only the tokens are shown.
+
+```text
+Total messages: 24
+Context use: ~9,120 tokens (7% of a 128,000-token window)
+```
 
 ## /robot
 
@@ -473,6 +624,52 @@ Speaks the text with your speak command (`--speak-command` or `audio.speak_comma
 
 ```text
 /say The build is green
+```
+
+## /search
+
+**Aliases:** `/find` · **Use in:** Chat · **Chat output:** Shown
+
+```text
+/search [@NAME] QUERY...
+```
+
+Finds the messages in the conversation that best match `QUERY` and prints up to five, best first, with their position (the number `/review` shows), who wrote them, the match score and the start of the text. Only your messages and the model's replies are searched; the system prompt and tool results are not. The search is on the chief's conversation, or a crew member's when the query starts with `@NAME`. A leading `@word` that names no robot is searched as part of the query. It matches word stems (via the `classifier` gem), so `migrate` finds `migrations`, but it does not match meaning.
+
+```text
+/search database migration
+Messages in Tobor's conversation matching "database migration" (best first):
+  #6 [User] 0.48  How should I order the database migrations for the users table?
+  #7 [Assistant] 0.41  Run the migration that creates users first, then the one that adds...
+```
+
+## /session
+
+**Use in:** Chat · **Chat output:** Shown
+
+```text
+/session
+/session save NAME
+```
+
+Shows the session the chat is being saved to: its name and file, the number of messages each robot holds (not counting the system prompt), saved robots a resume could not restore, the number of checkpoints, and when it was last saved. While saves are failing it adds a `NOT SAVED` line with the reason. Without an active session, it says so and how to start one.
+
+`/session save NAME` saves the current conversation, its checkpoints and session-only learnings as a new session `NAME` and saves there from then on; nothing is cleared. The previous session's file stays as it was last saved. Use it when the session file was changed by another `aia` (every save fails then), or to branch a conversation. Without a name, the session is named after the current time. AIA will not reuse the name of a session that already exists. Without an active session, it starts one.
+
+```text
+/session save refactor-b
+Saved this conversation as session 'refactor-b' (/Users/you/.config/aia/sessions/refactor-b.json); it is saved there from now on.
+```
+
+```text
+/session
+
+Session: refactor
+File: /Users/you/.config/aia/sessions/refactor.json
+Messages:
+  Tobor: 12
+Checkpoints: 1
+Last saved: 2026-12-01 14:03:11
 ```
 
 ## /skill
@@ -602,6 +799,8 @@ How many weekdays are there between 2026-11-02 and 2026-12-25 inclusive?
 With several models configured, the verifiers use the first and second models and the reconciler uses the third (or the first, if there are only two). With one model, all three use it.
 
 The optional `TEMPERATURE_DELTA` (a number of 0 or more) runs verifier A at the configured temperature minus the delta and verifier B at plus the delta, clamped to 0.0–1.0, so the two answers differ more. `/verify 0.3` with temperature 0.7 gives 0.4 and 1.0.
+
+When the two answers already say the same thing, there is nothing to reconcile: aia skips the reconciler's request, shows the first answer, and says so in one line, such as `The two answers agree (similarity 0.98); reconciliation skipped.` Agreement is judged strictly, since a missed disagreement is what `/verify` is for: the answers must score at least 0.95 on robot_lab's `Convergence.similarity` (stemmed word frequencies) and use the same words and numbers, so a paraphrase, or an answer that differs in one name or figure, is still reconciled. Without the `classifier` gem the reconciler always runs.
 
 ## /webpage
 

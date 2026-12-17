@@ -149,6 +149,15 @@ defaults:
     timeout_s: 10
 
   # ---------------------------------------------------------------------------
+  # Saved Chat Sessions (--session NAME, --resume, --list-sessions)
+  # dir: where session files are kept; ~ (nil) means <paths.aia_dir>/sessions
+  # Access: AIA.config.sessions.dir
+  # Env: AIA_SESSIONS__DIR
+  # ---------------------------------------------------------------------------
+  sessions:
+    dir: ~
+
+  # ---------------------------------------------------------------------------
   # Logger Configuration
   # Access: AIA.config.logger.aia.file, AIA.config.logger.llm.level, etc.
   # Env: AIA_LOGGER__AIA__FILE, AIA_LOGGER__LLM__LEVEL, etc.
@@ -191,6 +200,16 @@ defaults:
   # Access: AIA.config.require_libs (array)
   # ---------------------------------------------------------------------------
   require_libs: []
+
+  # ---------------------------------------------------------------------------
+  # robot_lab Hooks
+  # Class names of RobotLab::Hook subclasses to register for every robot run
+  # (audit, tracing, your own extensions). Load the files that define them
+  # with require_libs (--require).
+  # Access: AIA.config.hooks (array)
+  # Env: AIA_HOOKS (comma-separated)
+  # ---------------------------------------------------------------------------
+  hooks: []
 
   # ---------------------------------------------------------------------------
   # MCP Servers Configuration
@@ -253,6 +272,27 @@ defaults:
     doom_loop_threshold: ~
     token_budget: ~
     cost_budget: ~
+
+  # ---------------------------------------------------------------------------
+  # Learnings
+  # /learn teaches a robot something it keeps in mind: robot_lab adds every
+  # learning to every message the robot is sent. With enabled: true aia also
+  # saves them, one "- " bullet each, in <dir>/<scope>.md (a file you can edit
+  # by hand) and loads them into the robots of later sessions; one-shot runs
+  # read them but never write.
+  #   enabled: persist and reload learnings across sessions
+  #   scope:   global | project | role -- project keys the file by the git
+  #            top-level directory (else the current directory); role by --role
+  #   max:     most learnings kept per scope; the oldest is dropped first
+  #   dir:     where the files live (default <paths.aia_dir>/learnings)
+  # Access: AIA.config.learnings.enabled, etc.
+  # Env: AIA_LEARNINGS__ENABLED, AIA_LEARNINGS__SCOPE, etc.
+  # ---------------------------------------------------------------------------
+  learnings:
+    enabled: false
+    scope: global
+    max: 20
+    dir: ~
 
   # ---------------------------------------------------------------------------
   # Concurrency Configuration

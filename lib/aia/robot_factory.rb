@@ -12,6 +12,7 @@ require_relative 'tool_loader'
 require_relative 'system_prompt_assembler'
 require_relative 'network_builder'
 require_relative 'history_transfer'
+require_relative 'learning_replay'
 
 module AIA
   # :reek:TooManyMethods -- factory facade: every robot/network build variant plus its run-config helpers lives behind one entry point
@@ -42,11 +43,13 @@ module AIA
         # be recruited/dropped at runtime. A single model is wrapped in a one-member
         # crew whose chief is that robot; multi-model aggregation networks are
         # already Networks. (Normal turns still stream via the chief — see ChatLoop.)
-        if config.models.length > 1
-          build_multi_model(config, namer)
-        else
-          build_crew(build_single_robot(config, namer))
-        end
+        client = if config.models.length > 1
+                   build_multi_model(config, namer)
+                 else
+                   build_crew(build_single_robot(config, namer))
+                 end
+        # Stored learnings (learnings.enabled) go into every robot of the crew.
+        LearningReplay.load(client)
       rescue RubyLLM::ModelNotFoundError => e
         model_names = config.models.map(&:name).join(', ')
         raise AIA::ConfigurationError,
@@ -56,13 +59,17 @@ module AIA
       # Rebuild robot(s) after config changes (e.g., /model, /config directives).
       # Supports conversation history transfer modes.
       # Reuses cached tools from the initial build (I4/I5).
+      # Each robot's learnings, saved or not, are carried to the robot of the
+      # same name in the new crew (see LearningReplay).
       #
       # @param config [AIA::Config] the AIA configuration
       # @param history_mode [Symbol] :clean, :replay, or :summarize
+      # @param forget [Array<String>] learnings not to carry over (/forget)
       # @return [RobotLab::Robot, RobotLab::Network]
-      def rebuild(config = AIA.config, history_mode: :clean)
+      def rebuild(config = AIA.config, history_mode: :clean, forget: [])
         old_robot = AIA.client
-        new_robot = build(config)
+        learned   = LearningReplay.capture(old_robot)
+        new_robot = LearningReplay.restore(build(config), learned, except: forget)
         reset_cached_robots
 
         case history_mode

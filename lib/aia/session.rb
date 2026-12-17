@@ -25,6 +25,7 @@ require_relative "input_collector"
 require_relative "robot_factory"
 require_relative "tool_filter_registry"
 require_relative "chat_loop"
+require_relative "session_recorder"
 
 module AIA
   # :reek:TooManyInstanceVariables -- session hub wires presenter, trackers, handlers, and robot; each collaborator is a named field
@@ -47,6 +48,8 @@ module AIA
       # --require libraries first, so mcp_servers: entries can name the
       # RubyLLM::MCP subclasses they define (e.g. SharedTools::MCP::Memory).
       ToolLoader.require_libs(cfg)
+      # The hooks: list (--hook) names classes those libraries define.
+      ConfigHooks.install(cfg)
 
       # Connect MCP servers next: every robot built from here on is handed
       # the same live server instances (see RobotFactory.mcp_servers).
@@ -55,6 +58,15 @@ module AIA
       # Repair and report robots stopped by a robot guard (tool-call limit,
       # budget) wherever they run, including inside special-mode networks.
       GuardMonitor.install!
+      # Say when robot.auto_compact compacted a conversation.
+      CompactionNotice.install!
+      # Count what every robot run used (/cost), and narrate runs with --verbose.
+      TurnRecorder.install!
+      Narration.enable(cfg)
+
+      # Saved learnings (learnings.enabled) for the robots built below;
+      # a one-shot run reads them but never writes.
+      Learnings.start(cfg, writable: AIA.chat?)
 
       coordinator = StartupCoordinator.new(robot: nil, ui_presenter: @ui_presenter, mcp_manager: @mcp_manager)
       coordinator.prepare_task_board
@@ -71,6 +83,9 @@ module AIA
 
       # Store session tracker globally for KBS access
       AIA.session_tracker = @session_tracker
+
+      # --session/--resume: restore the saved conversation before any prompt runs
+      SessionRecorder.activate(cfg, client: @robot, presenter: @ui_presenter)
 
       # Handle special chat-only cases first
       if should_start_chat_immediately?

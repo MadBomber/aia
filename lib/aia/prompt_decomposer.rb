@@ -7,10 +7,14 @@
 # and the coordinator reassembles.
 
 require 'json'
+require_relative 'content_extractor'
 
 module AIA
   class PromptDecomposer
     include ContentExtractor
+
+    # The name of the throwaway robot that splits a prompt into sub-tasks.
+    PROBE_NAME = 'decompose-probe'
 
     DECOMPOSITION_PROMPT = <<~PROMPT
       Analyze this user request and determine if it can be broken into independent sub-tasks.
@@ -89,7 +93,7 @@ module AIA
         full_prompt = (DECOMPOSITION_PROMPT + FALLBACK_JSON_INSTRUCTION) % { prompt: prompt }
       end
 
-      result   = probe.run(full_prompt, mcp: :none, tools: :none)
+      result   = run_probe(probe, full_prompt)
       content  = extract_content(result)
       logger.debug("PromptDecomposer#decompose content class=#{content.class}")
       subtasks = extract_subtasks(content)
@@ -123,6 +127,11 @@ module AIA
       false
     end
 
+    # The probe's run, labelled 'probe' in /cost (see RunPurpose).
+    def run_probe(probe, prompt)
+      RunPurpose.during('probe') { probe.run(prompt, mcp: :none, tools: :none) }
+    end
+
     # Build a fresh temporary robot for the decomposition probe.
     # This robot has no conversation history and is discarded after use,
     # keeping @robot's history clean for the normal or synthesis path.
@@ -130,7 +139,7 @@ module AIA
       config     = AIA.config
       run_config = RobotFactory.build_run_config(config)
       RobotLab.build(
-        name:          "decompose-probe",
+        name:          PROBE_NAME,
         model:         config.models.first.internal_id,
         system_prompt: nil,
         config:        run_config

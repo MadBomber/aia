@@ -104,13 +104,16 @@ When you switch models with `/model`, the new model is given a summary of the co
 ```text
 /checkpoint before_refactor   # save a named point (also /ckp, /cp)
 /checkpoints                  # list saved points
-/review                       # show the conversation with checkpoint markers
+/review                       # show the conversation with checkpoint markers and context use
 /restore before_refactor      # go back; later messages are discarded
 /clear                        # forget everything except the system prompt
 /clear --all                  # forget the system prompt too
+/compact                      # drop or condense less relevant earlier turns
+/compact --summary            # replace the conversation with one summary
+/search retry backoff         # find earlier messages (also /find)
 ```
 
-`/restore` with no name goes back to the checkpoint before the most recent one. See [Chat Sessions](../everyday/chat.md).
+`/restore` with no name goes back to the checkpoint before the most recent one. `/compact` saves a `pre-compact` checkpoint first, so `/restore pre-compact` undoes it. See [Chat Sessions](../everyday/chat.md).
 
 ### Special modes for the next prompt
 

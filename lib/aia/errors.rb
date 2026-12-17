@@ -25,6 +25,10 @@ module AIA
   # Raised for crew recruit/drop failures
   class CrewError < Error; end
 
+  # Raised by a learnings store that will not write: its file exists but
+  # could not be read, so writing would replace what is in it
+  class LearningStoreError < Error; end
+
   # Raised when a quality gate blocks prompt execution
   class GateError < Error; end
 

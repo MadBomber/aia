@@ -15,6 +15,23 @@ module AIA
     MODES        = %i[clean replay summarize].freeze
     DEFAULT_MODE = :summarize
 
+    # What a continuation summary must hold. Shared by model switches and
+    # /compact --summary.
+    SUMMARY_INSTRUCTIONS = <<~TEXT
+      Summarize this conversation so that you, the assistant, can carry it on without the original messages. Write it for yourself, not for the user.
+
+      Capture:
+      - the user's goals and what they are working on
+      - decisions made, and the reasons given for them
+      - constraints and requirements
+      - the user's stated preferences (style, tools, conventions)
+      - important file paths, names, identifiers, commands and values, exactly as written
+      - open questions and unfinished work
+      - the best next steps
+
+      Write the summary itself and nothing else: no preamble, no closing remarks, no markdown code fences. Do not mention that this is a summary or that the conversation was shortened.
+    TEXT
+
     module_function
 
     # The history mode configured for model switches (config.model_switch_history),
@@ -60,18 +77,24 @@ module AIA
     # Performance: O(N) API calls per recipient, where N = number of user
     # messages. Each user message triggers a full LLM round-trip on the new
     # model. MCP/tools are disabled during replay to avoid side effects.
+    # The learnings block robot_lab put in front of each user message is
+    # taken off: the new robot puts its own in front again.
     # If the replay fails part way, the turns are carried over as they were
-    # (see #carry_over), so the conversation is never dropped.
+    # (see #carry_over), so the conversation is never dropped. /cost labels
+    # the replayed runs 'model_replay'.
     def replay_history(old_robot, new_robot)
       turns      = conversation(old_robot)
       user_turns = turns.select { it.role == :user }
       return if user_turns.empty?
 
-      recipients(new_robot).each do |robot|
-        user_turns.each { robot.run(it.content.to_s, mcp: :none, tools: :none) }
-      end
+      RunPurpose.during('model_replay') { recipients(new_robot).each { replay_turns(it, user_turns) } }
     rescue StandardError => e
       carry_over(turns, new_robot, "Replaying the conversation failed (#{e.message})")
+    end
+
+    # Send each of +turns+ to +robot+ again, without the learnings block.
+    def replay_turns(robot, turns)
+      turns.each { robot.run(LearningsBlock.strip(it.content.to_s), mcp: :none, tools: :none) }
     end
 
     # Summarize conversation history and inject into new robot.
@@ -85,6 +108,7 @@ module AIA
     # without asking; the same happens when the summary fails. A guard stop
     # of the old chief here is not reported with GuardMonitor's usual advice
     # ("/model to rebuild the crew"): the crew is being rebuilt right now.
+    # /cost labels the summary and injection runs 'model_summary'.
     def summarize_history(old_robot, new_robot)
       turns = conversation(old_robot)
       return if turns.empty?
@@ -92,17 +116,17 @@ module AIA
       chief = chief_of(old_robot)
       return carry_over(turns, new_robot, "#{chief.name} has no budget left to summarize the conversation") if exhausted?(chief)
 
-      inject_summary(summarize(chief, turns), new_robot)
+      RunPurpose.during('model_summary') { inject_summary(summarize(chief, turns), new_robot) }
     rescue StandardError => e
       GuardMonitor.withdraw(e)
       carry_over(turns, new_robot, "Summarizing the conversation failed (#{e.message})")
     end
 
-    # The old chief's summary of +turns+. When writing it is what pushed the
-    # old chief over its budget, the summary was still written: use it.
+    # The old chief's continuation summary of +turns+ (see #summary_prompt).
+    # When writing it is what pushed the old chief over its budget, the
+    # summary was still written: use it.
     def summarize(chief, turns)
-      transcript = turns.map { "#{it.role}: #{it.content}" }.join("\n")
-      summary    = ask_for_summary(chief, "Summarize this conversation concisely for context transfer:\n#{transcript}")
+      summary = ask_for_summary(chief, summary_prompt(transcript(turns)))
       summary.respond_to?(:reply) ? summary.reply : summary.to_s
     end
 
@@ -136,21 +160,112 @@ module AIA
     #
     # @param turns [Array<RubyLLM::Message>, nil]
     # @param new_robot [RobotLab::Robot, RobotLab::Network]
-    # @param reason [String] why the turns are carried over as they were
+    # @param reason [String] why the turns are carried over as text
     def carry_over(turns, new_robot, reason)
       turns = Array(turns)
       return if turns.empty?
 
-      recipients(new_robot).each { carry_turns(it, turns) }
-      $stderr.puts "Note: #{reason}; carried the #{turns.size} earlier messages over unchanged."
+      carried = recipients(new_robot).filter_map { carry_turns(it, turns) }.first
+      NarrationOutput.note("Note: #{reason}; #{carried_note(carried || Carried.new(turns: turns, unanswered: nil))}")
     end
 
-    # Replace +robot+'s conversation with its system prompt plus +turns+.
+    # What a carry-over did, for the one-line notes: the turns carried and
+    # the trailing question left out because it had no answer (or nil).
+    Carried = Data.define(:turns, :unanswered)
+
+    # The longest part of an unanswered question a note quotes.
+    QUOTE_LENGTH = 80
+
+    # "carried the N earlier messages over as alternating text turns.",
+    # plus the question that was left out, if one was.
+    #
+    # @param carried [Carried]
+    # @return [String]
+    def carried_note(carried)
+      note = "carried the #{carried.turns.size} earlier messages over as alternating text turns."
+      question = carried.unanswered
+      question ? "#{note} #{unanswered_note(question)}" : note
+    end
+
+    # The sentence naming a question left out of a carry-over, trimmed to
+    # one line.
+    #
+    # @param question [String]
+    # @return [String]
+    def unanswered_note(question)
+      text = question.to_s.split.join(' ')
+      text = "#{text[0, QUOTE_LENGTH - 3]}..." if text.length > QUOTE_LENGTH
+      "The last question had no answer and was not carried over: \"#{text}\"; ask it again if you still need it."
+    end
+
+    # Replace +robot+'s conversation with its system prompt plus +turns+
+    # (without the learnings block; see LearningsBlock), made to alternate
+    # user/assistant (see #alternating).
+    #
+    # @return [Carried, nil] what was carried; nil when +robot+ cannot take turns
     def carry_turns(robot, turns)
       return unless robot.respond_to?(:replace_messages)
 
-      system = Array(robot.messages).select { it.role == :system }
-      robot.replace_messages(system + turns.map { { role: it.role, content: it.content.to_s } })
+      system  = Array(robot.messages).select { it.role == :system }
+      carried = alternate(turns.map { { role: it.role, content: LearningsBlock.strip(it.content.to_s) } })
+      robot.replace_messages(system + carried.turns)
+      carried
+    end
+
+    # +turns+ ({role:, content:} Hashes, text only) as a conversation that
+    # starts with a user message, alternates, and ends with an answer, as
+    # providers require. Leaving out tool traffic can break that: a question
+    # answered only by tool calls is followed by the next question (the
+    # earlier, unanswered one is dropped), text the model wrote before its
+    # tool calls is followed by its final answer (the two are joined), and an
+    # answer with no question before it is dropped.
+    #
+    # @param turns [Array<Hash>]
+    # @return [Array<Hash>]
+    def alternating(turns)
+      alternate(turns).turns
+    end
+
+    # #alternating, and the trailing question it left out (nil when none).
+    #
+    # @param turns [Array<Hash>]
+    # @return [Carried]
+    def alternate(turns)
+      carried = turns.each_with_object([]) { |turn, out| add_turn(out, turn) }
+      last    = carried.last
+      return Carried.new(turns: carried, unanswered: nil) unless last&.fetch(:role) == :user
+
+      Carried.new(turns: carried[0...-1], unanswered: last[:content])
+    end
+
+    # Add +turn+ to the alternating list +out+.
+    def add_turn(out, turn)
+      last = out.last
+      role = turn[:role]
+      return out << turn if last.nil? ? role == :user : last[:role] != role
+      return if last.nil?
+
+      out[-1] = role == :user ? turn : last.merge(content: "#{last[:content]}\n\n#{turn[:content]}")
+    end
+
+    # "role: content" lines, one per message, without the learnings block
+    # robot_lab put in front of each user message (see LearningsBlock).
+    #
+    # @param turns [Array<#role, #content>]
+    # @return [String]
+    def transcript(turns)
+      turns.map { "#{it.role}: #{LearningsBlock.strip(it.content.to_s)}" }.join("\n")
+    end
+
+    # The prompt asking a model for a continuation summary of +transcript+.
+    #
+    # @param transcript [String] see #transcript
+    # @param focus [Array<String>, String, nil] words to give extra attention to
+    # @return [String]
+    def summary_prompt(transcript, focus = nil)
+      words = Array(focus).join(' ').strip
+      emphasis = words.empty? ? '' : "Give extra attention to anything about: #{words}\n\n"
+      "#{SUMMARY_INSTRUCTIONS}\n#{emphasis}Conversation:\n#{transcript}"
     end
   end
 end

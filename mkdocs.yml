@@ -166,6 +166,7 @@ nav:
     - Local Models: extending/local-models.md
     - Images & Speech: extending/images-and-speech.md
     - Advanced Modes: extending/advanced-modes.md
+    - Hooks: extending/hooks.md
   - Configuration:
     - Config File: configuration/config-file.md
     - Environment Variables: configuration/environment.md
