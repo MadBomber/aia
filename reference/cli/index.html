@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2189,6 +2189,67 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#robot-guards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Robot Guards
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Robot Guards">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#-no-auto-compact" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --[no-]auto-compact
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-max-tool-rounds-n" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --max-tool-rounds N
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-token-budget-n" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --token-budget N
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-cost-budget-dollars" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --cost-budget DOLLARS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#audio-image-options" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3363,6 +3424,67 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#robot-guards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Robot Guards
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Robot Guards">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#-no-auto-compact" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --[no-]auto-compact
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-max-tool-rounds-n" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --max-tool-rounds N
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-token-budget-n" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --token-budget N
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-cost-budget-dollars" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --cost-budget DOLLARS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#audio-image-options" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4522,6 +4644,89 @@
 </table>
 <p>A value that is not a number stops aia with an <code>invalid argument</code> error, for example <code>invalid argument: -t hot</code>.</p>
 <hr />
+<h2 id="robot-guards">Robot Guards<a class="headerlink" href="#robot-guards" title="Permanent link">&para;</a></h2>
+<p>Limits robot_lab applies to every robot aia builds. Each robot keeps its own count. All are off unless set. See <a href="../config-keys/#robot"><code>robot</code> in Configuration Keys</a> for how each behaves and for the keys without an option.</p>
+<h3 id="-no-auto-compact"><code>--[no-]auto-compact</code><a class="headerlink" href="#-no-auto-compact" title="Permanent link">&para;</a></h3>
+<p>Compress older turns before a turn once the conversation fills <code>robot.compact_threshold</code> (default 80%) of the model's context window: <code>--auto-compact</code> sets <code>robot.auto_compact</code> to <code>context_window</code>, <code>--no-auto-compact</code> to <code>none</code>. The option takes no value, so <code>aia --auto-compact my_prompt</code> runs <code>my_prompt</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Default</th>
+<th>Config key</th>
+<th>Env</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code></td>
+<td><code>robot.auto_compact</code></td>
+<td><code>AIA_ROBOT__AUTO_COMPACT</code></td>
+</tr>
+</tbody>
+</table>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--auto-compact
+</span></code></pre></div>
+<p>For a local model, also set <code>robot.context_window</code> to the window the model was loaded with; otherwise compaction measures against a 200,000-token window and never starts.</p>
+<h3 id="-max-tool-rounds-n"><code>--max-tool-rounds N</code><a class="headerlink" href="#-max-tool-rounds-n" title="Permanent link">&para;</a></h3>
+<p>Stop a robot's turn after <code>N</code> tool calls. In chat, aia says so, removes the stopped turn (the message that started it and the tool calls without a result, which would make the next request fail) from that robot's conversation while keeping every earlier turn, and keeps the session open. Ask again if you still need the answer.</p>
+<table>
+<thead>
+<tr>
+<th>Default</th>
+<th>Config key</th>
+<th>Env</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>unset</td>
+<td><code>robot.max_tool_rounds</code></td>
+<td><code>AIA_ROBOT__MAX_TOOL_ROUNDS</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="-token-budget-n"><code>--token-budget N</code><a class="headerlink" href="#-token-budget-n" title="Permanent link">&para;</a></h3>
+<p>Input plus output tokens each robot may use. The call that crosses the budget completes and its answer is shown and recorded; later calls are refused.</p>
+<table>
+<thead>
+<tr>
+<th>Default</th>
+<th>Config key</th>
+<th>Env</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>unset</td>
+<td><code>robot.token_budget</code></td>
+<td><code>AIA_ROBOT__TOKEN_BUDGET</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="-cost-budget-dollars"><code>--cost-budget DOLLARS</code><a class="headerlink" href="#-cost-budget-dollars" title="Permanent link">&para;</a></h3>
+<p>US dollars each robot may spend, from the model's pricing data.</p>
+<table>
+<thead>
+<tr>
+<th>Default</th>
+<th>Config key</th>
+<th>Env</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>unset</td>
+<td><code>robot.cost_budget</code></td>
+<td><code>AIA_ROBOT__COST_BUDGET</code></td>
+</tr>
+</tbody>
+</table>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>aia<span class="w"> </span>--token-budget<span class="w"> </span><span class="m">200000</span><span class="w"> </span>--cost-budget<span class="w"> </span><span class="m">0</span>.50<span class="w"> </span>summarize_logs<span class="w"> </span>app.log
+</span></code></pre></div>
+<p>When a budget runs out in chat, aia prints the amount used against the limit and keeps the session open. In a one-shot run it shows and saves the answer of the call that crossed the budget (labelled with the robot and model when the step runs several models; the other models' answers for that step are not shown), then exits with status 1:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>LLM error in prompt 'summarize_logs': Tobor: Token budget reached: 201,344 tokens used of 200,000
+</span></code></pre></div>
+<hr />
 <h2 id="audio-image-options">Audio &amp; Image Options<a class="headerlink" href="#audio-image-options" title="Permanent link">&para;</a></h2>
 <p>See <a href="../../extending/images-and-speech/">Images &amp; Speech</a> for walkthroughs.</p>
 <h3 id="-speak"><code>--speak</code><a class="headerlink" href="#-speak" title="Permanent link">&para;</a></h3>
@@ -4542,7 +4747,7 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>aia<span class="w"> </span>--speak<span class="w"> </span>--chat
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>aia<span class="w"> </span>--speak<span class="w"> </span>--chat
 </span></code></pre></div>
 <h3 id="-voice-voice"><code>--voice VOICE</code><a class="headerlink" href="#-voice-voice" title="Permanent link">&para;</a></h3>
 <p>The voice. With the default speak command (<code>say</code>), it is passed as <code>say -v VOICE</code>.</p>
@@ -4562,7 +4767,7 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>aia<span class="w"> </span>--speak<span class="w"> </span>--voice<span class="w"> </span>Samantha<span class="w"> </span>daily_briefing
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>aia<span class="w"> </span>--speak<span class="w"> </span>--voice<span class="w"> </span>Samantha<span class="w"> </span>daily_briefing
 </span></code></pre></div>
 <h3 id="-speak-command-cmd"><code>--speak-command CMD</code><a class="headerlink" href="#-speak-command-cmd" title="Permanent link">&para;</a></h3>
 <p>The program that speaks. With <code>say</code>, aia calls <code>say [-v VOICE] TEXT</code>. Any other command is called as <code>CMD TEXT OUTFILE</code>; it must write an audio file to <code>OUTFILE</code>, which aia then plays with your audio player (<code>audio.player</code>; see <a href="../config-keys/"><code>config-keys</code></a>). The speech model is in <code>$SPEECH_MODEL</code>.</p>
@@ -4582,7 +4787,7 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>aia<span class="w"> </span>--speak<span class="w"> </span>--speak-command<span class="w"> </span>~/bin/openai_tts.sh<span class="w"> </span>--speech-model<span class="w"> </span>tts-1-hd<span class="w"> </span>my_prompt
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>aia<span class="w"> </span>--speak<span class="w"> </span>--speak-command<span class="w"> </span>~/bin/openai_tts.sh<span class="w"> </span>--speech-model<span class="w"> </span>tts-1-hd<span class="w"> </span>my_prompt
 </span></code></pre></div>
 <h3 id="-paint"><code>--paint</code><a class="headerlink" href="#-paint" title="Permanent link">&para;</a></h3>
 <p>Generate an image from the prompt instead of a text response. The image is saved next to the output file with a <code>.png</code> extension; the output file itself isn't written, and nothing is spoken.</p>
@@ -4602,7 +4807,7 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>aia<span class="w"> </span>--paint<span class="w"> </span>logo_idea
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>aia<span class="w"> </span>--paint<span class="w"> </span>logo_idea
 </span></code></pre></div>
 <h3 id="-im-image-model-model"><code>--im</code>, <code>--image-model MODEL</code><a class="headerlink" href="#-im-image-model-model" title="Permanent link">&para;</a></h3>
 <table>
@@ -4672,7 +4877,7 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>aia<span class="w"> </span>--paint<span class="w"> </span>--is<span class="w"> </span>1792x1024<span class="w"> </span>--iq<span class="w"> </span>hd<span class="w"> </span>--style<span class="w"> </span>natural<span class="w"> </span>landscape
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-39-1"><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a>aia<span class="w"> </span>--paint<span class="w"> </span>--is<span class="w"> </span>1792x1024<span class="w"> </span>--iq<span class="w"> </span>hd<span class="w"> </span>--style<span class="w"> </span>natural<span class="w"> </span>landscape
 </span></code></pre></div>
 <hr />
 <h2 id="tool-extension-options">Tool &amp; Extension Options<a class="headerlink" href="#tool-extension-options" title="Permanent link">&para;</a></h2>
@@ -4712,12 +4917,12 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>aia<span class="w"> </span>--rq<span class="w"> </span>shared_tools<span class="w"> </span>--chat
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-40-1"><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>aia<span class="w"> </span>--rq<span class="w"> </span>shared_tools<span class="w"> </span>--chat
 </span></code></pre></div>
 <h3 id="-tools-path_list"><code>--tools PATH_LIST</code><a class="headerlink" href="#-tools-path_list" title="Permanent link">&para;</a></h3>
 <p>Load tools from Ruby files. Each entry is a <code>.rb</code> file or a directory (every <code>*.rb</code> file in it is loaded). aia stops if a path does not exist or a file is not <code>.rb</code>:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--tools<span class="w"> </span>README<span class="w"> </span>my_prompt
-</span><span id="__span-38-2"><a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="go">file/dir path is not valid: README</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-41-1"><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--tools<span class="w"> </span>README<span class="w"> </span>my_prompt
+</span><span id="__span-41-2"><a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a><span class="go">file/dir path is not valid: README</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -4735,7 +4940,7 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-39-1"><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--tools<span class="w"> </span>~/my_tools,./project_tools/deploy_tool.rb
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-42-1"><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--tools<span class="w"> </span>~/my_tools,./project_tools/deploy_tool.rb
 </span></code></pre></div>
 <p>See <a href="../../extending/tools/">Tools</a>.</p>
 <h3 id="-at-allowed-tools-tools_list"><code>--at</code>, <code>--allowed-tools TOOLS_LIST</code><a class="headerlink" href="#-at-allowed-tools-tools_list" title="Permanent link">&para;</a></h3>
@@ -4774,7 +4979,7 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-40-1"><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--rq<span class="w"> </span>shared_tools<span class="w"> </span>--rt<span class="w"> </span>delete,shell
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-43-1"><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--rq<span class="w"> </span>shared_tools<span class="w"> </span>--rt<span class="w"> </span>delete,shell
 </span></code></pre></div>
 <h3 id="-tool-approval-mode"><code>--tool-approval MODE</code><a class="headerlink" href="#-tool-approval-mode" title="Permanent link">&para;</a></h3>
 <p>What to do with tool calls that need approval (tools from an MCP server marked <code>requires_approval:</code>) and with an MCP server's requests for input:</p>
@@ -4799,19 +5004,19 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-41-1"><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>aia<span class="w"> </span>--tool-approval<span class="w"> </span>deny<span class="w"> </span>nightly_report
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-44-1"><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a>aia<span class="w"> </span>--tool-approval<span class="w"> </span>deny<span class="w"> </span>nightly_report
 </span></code></pre></div>
 <p>Any other value stops aia with <code>invalid argument: --tool-approval …</code>.</p>
 <h3 id="-list-tools"><code>--list-tools</code><a class="headerlink" href="#-list-tools" title="Permanent link">&para;</a></h3>
 <p>List the local tools (from <code>--tools</code> and <code>--require</code>) with their descriptions, after <code>--allowed-tools</code> and <code>--rejected-tools</code> are applied, and exit. Add <code>--mcp-list</code> to connect to each MCP server and list its tools as well. When output is not a terminal, the list is written as Markdown.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-42-1"><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>aia<span class="w"> </span>--tools<span class="w"> </span>~/my_tools<span class="w"> </span>--list-tools
-</span><span id="__span-42-2"><a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a>aia<span class="w"> </span>--list-tools<span class="w"> </span>--mcp-list<span class="w"> </span>&gt;<span class="w"> </span>tools.md
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-45-1"><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a>aia<span class="w"> </span>--tools<span class="w"> </span>~/my_tools<span class="w"> </span>--list-tools
+</span><span id="__span-45-2"><a id="__codelineno-45-2" name="__codelineno-45-2" href="#__codelineno-45-2"></a>aia<span class="w"> </span>--list-tools<span class="w"> </span>--mcp-list<span class="w"> </span>&gt;<span class="w"> </span>tools.md
 </span></code></pre></div>
 <hr />
 <h2 id="utility-options">Utility Options<a class="headerlink" href="#utility-options" title="Permanent link">&para;</a></h2>
 <h3 id="-log-level-level"><code>--log-level LEVEL</code><a class="headerlink" href="#-log-level-level" title="Permanent link">&para;</a></h3>
 <p>Set the level of all three logs (aia, LLM, MCP) to <code>debug</code>, <code>info</code>, <code>warn</code>, <code>error</code> or <code>fatal</code>. <code>debug</code> also turns on <code>--debug</code>.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-43-1"><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a>aia<span class="w"> </span>--log-level<span class="w"> </span>info<span class="w"> </span>my_prompt
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-46-1"><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a>aia<span class="w"> </span>--log-level<span class="w"> </span>info<span class="w"> </span>my_prompt
 </span></code></pre></div>
 <p>The level for each log can be set separately in the config file; see <code>logger.*</code> in <a href="../config-keys/#logger">Configuration Keys</a>.</p>
 <h3 id="-d-debug"><code>-d</code>, <code>--debug</code><a class="headerlink" href="#-d-debug" title="Permanent link">&para;</a></h3>
@@ -4836,7 +5041,7 @@
 <p>Turn debug output off, overriding a config file or environment setting.</p>
 <h3 id="-log-to-file"><code>--log-to FILE</code><a class="headerlink" href="#-log-to-file" title="Permanent link">&para;</a></h3>
 <p>Send all three logs to <code>FILE</code> instead of their configured destinations.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-44-1"><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a>aia<span class="w"> </span>--debug<span class="w"> </span>--log-to<span class="w"> </span>/tmp/aia.log<span class="w"> </span>--chat
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-47-1"><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a>aia<span class="w"> </span>--debug<span class="w"> </span>--log-to<span class="w"> </span>/tmp/aia.log<span class="w"> </span>--chat
 </span></code></pre></div>
 <h3 id="-v-no-verbose"><code>-v</code>, <code>--[no-]verbose</code><a class="headerlink" href="#-v-no-verbose" title="Permanent link">&para;</a></h3>
 <p>Print extra detail, such as the list of tools offered to the model on each turn.</p>
@@ -4910,13 +5115,13 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-45-1"><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a>aia<span class="w"> </span>--cost<span class="w"> </span>-m<span class="w"> </span>gpt-4o,claude-sonnet-4-6<span class="w"> </span>compare_designs
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-48-1"><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a>aia<span class="w"> </span>--cost<span class="w"> </span>-m<span class="w"> </span>gpt-4o,claude-sonnet-4-6<span class="w"> </span>compare_designs
 </span></code></pre></div>
 <h3 id="-refresh-days"><code>--refresh DAYS</code><a class="headerlink" href="#-refresh-days" title="Permanent link">&para;</a></h3>
 <p>How often, in days, AIA refreshes its list of models. AIA keeps the list in <code>models.json</code> in its own directory (<code>paths.aia_dir</code>, <code>~/.config/aia</code> by default). When a session starts and the file is missing or more than <code>DAYS</code> days old, AIA asks the providers you have API keys for and the published RubyLLM catalogue for their current models, and saves the result. <code>0</code> turns refreshing off; AIA then uses the saved file if there is one, or the list that comes with RubyLLM. If the refresh fails (for example, offline), AIA warns and carries on with the list it already had.</p>
 <p>The chat banner's <code>DB:</code> line shows when the list was last refreshed. <code>/models</code> searches this list. <code>--available-models</code> runs before the session starts, so it searches the list RubyLLM keeps for itself.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-46-1"><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a>aia<span class="w"> </span>--refresh<span class="w"> </span><span class="m">0</span><span class="w"> </span>--chat<span class="w">     </span><span class="c1"># never refresh</span>
-</span><span id="__span-46-2"><a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a>aia<span class="w"> </span>--refresh<span class="w"> </span><span class="m">1</span><span class="w"> </span>--chat<span class="w">     </span><span class="c1"># refresh at most once a day</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-49-1"><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a>aia<span class="w"> </span>--refresh<span class="w"> </span><span class="m">0</span><span class="w"> </span>--chat<span class="w">     </span><span class="c1"># never refresh</span>
+</span><span id="__span-49-2"><a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a>aia<span class="w"> </span>--refresh<span class="w"> </span><span class="m">1</span><span class="w"> </span>--chat<span class="w">     </span><span class="c1"># refresh at most once a day</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -4936,8 +5141,8 @@
 </table>
 <h3 id="-dump-file"><code>--dump FILE</code><a class="headerlink" href="#-dump-file" title="Permanent link">&para;</a></h3>
 <p>Write the complete configuration aia would run with — after config files, environment variables and the other options on the command line — to <code>FILE</code> and exit. <code>FILE</code> must end in <code>.yml</code> or <code>.yaml</code>.</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-47-1"><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--dump<span class="w"> </span>current.yml
-</span><span id="__span-47-2"><a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a><span class="go">Config successfully dumped to current.yml</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-50-1"><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--dump<span class="w"> </span>current.yml
+</span><span id="__span-50-2"><a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a><span class="go">Config successfully dumped to current.yml</span>
 </span></code></pre></div>
 <p>This is the quickest way to answer "where did that setting come from?". See <a href="../../configuration/config-file/#see-what-aia-is-using">The Config File</a>.</p>
 <h3 id="-completion-shell"><code>--completion SHELL</code><a class="headerlink" href="#-completion-shell" title="Permanent link">&para;</a></h3>
@@ -4945,27 +5150,27 @@
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">bash</label><label for="__tabbed_1_2">zsh</label><label for="__tabbed_1_3">fish</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-48-1"><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="c1"># ~/.bashrc</span>
-</span><span id="__span-48-2"><a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_PROMPTS__DIR</span><span class="o">=</span>~/.prompts
-</span><span id="__span-48-3"><a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a><span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>aia<span class="w"> </span>--completion<span class="w"> </span>bash<span class="k">)</span><span class="s2">"</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-51-1"><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a><span class="c1"># ~/.bashrc</span>
+</span><span id="__span-51-2"><a id="__codelineno-51-2" name="__codelineno-51-2" href="#__codelineno-51-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_PROMPTS__DIR</span><span class="o">=</span>~/.prompts
+</span><span id="__span-51-3"><a id="__codelineno-51-3" name="__codelineno-51-3" href="#__codelineno-51-3"></a><span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>aia<span class="w"> </span>--completion<span class="w"> </span>bash<span class="k">)</span><span class="s2">"</span>
 </span></code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="language-zsh highlight"><pre><span></span><code><span id="__span-49-1"><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a><span class="c1"># ~/.zshrc</span>
-</span><span id="__span-49-2"><a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_PROMPTS__DIR</span><span class="o">=</span>~/.prompts
-</span><span id="__span-49-3"><a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a><span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>aia<span class="w"> </span>--completion<span class="w"> </span>zsh<span class="k">)</span><span class="s2">"</span>
+<div class="language-zsh highlight"><pre><span></span><code><span id="__span-52-1"><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a><span class="c1"># ~/.zshrc</span>
+</span><span id="__span-52-2"><a id="__codelineno-52-2" name="__codelineno-52-2" href="#__codelineno-52-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_PROMPTS__DIR</span><span class="o">=</span>~/.prompts
+</span><span id="__span-52-3"><a id="__codelineno-52-3" name="__codelineno-52-3" href="#__codelineno-52-3"></a><span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>aia<span class="w"> </span>--completion<span class="w"> </span>zsh<span class="k">)</span><span class="s2">"</span>
 </span></code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="language-fish highlight"><pre><span></span><code><span id="__span-50-1"><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="c"># ~/.config/fish/config.fish</span>
-</span><span id="__span-50-2"><a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a><span class="k">set</span> -gx AIA_PROMPTS__DIR ~/.prompts
-</span><span id="__span-50-3"><a id="__codelineno-50-3" name="__codelineno-50-3" href="#__codelineno-50-3"></a>aia --completion <span class="nb">fish</span> <span class="o">|</span> <span class="nb">source</span>
+<div class="language-fish highlight"><pre><span></span><code><span id="__span-53-1"><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a><span class="c"># ~/.config/fish/config.fish</span>
+</span><span id="__span-53-2"><a id="__codelineno-53-2" name="__codelineno-53-2" href="#__codelineno-53-2"></a><span class="k">set</span> -gx AIA_PROMPTS__DIR ~/.prompts
+</span><span id="__span-53-3"><a id="__codelineno-53-3" name="__codelineno-53-3" href="#__codelineno-53-3"></a>aia --completion <span class="nb">fish</span> <span class="o">|</span> <span class="nb">source</span>
 </span></code></pre></div>
 </div>
 </div>
 </div>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-51-1"><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--completion<span class="w"> </span>tcsh
-</span><span id="__span-51-2"><a id="__codelineno-51-2" name="__codelineno-51-2" href="#__codelineno-51-2"></a><span class="go">ERROR: The shell 'tcsh' is not supported or the completion script is missing.</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-54-1"><a id="__codelineno-54-1" name="__codelineno-54-1" href="#__codelineno-54-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--completion<span class="w"> </span>tcsh
+</span><span id="__span-54-2"><a id="__codelineno-54-2" name="__codelineno-54-2" href="#__codelineno-54-2"></a><span class="go">ERROR: The shell 'tcsh' is not supported or the completion script is missing.</span>
 </span></code></pre></div>
 <h3 id="-mcp-file"><code>--mcp FILE</code><a class="headerlink" href="#-mcp-file" title="Permanent link">&para;</a></h3>
 <p>Add MCP servers from a JSON file. Repeat it to load several files. The file can describe a single server (named after the file) or hold an <code>mcpServers</code> object, the format used by Claude Desktop and other MCP clients. A missing or malformed file produces a warning and is skipped. See <a href="../../extending/mcp/">MCP Servers</a>.</p>
@@ -4985,7 +5190,7 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-52-1"><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--mcp<span class="w"> </span>~/mcp/github.json<span class="w"> </span>--mcp<span class="w"> </span>~/mcp/filesystem.json
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-55-1"><a id="__codelineno-55-1" name="__codelineno-55-1" href="#__codelineno-55-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--mcp<span class="w"> </span>~/mcp/github.json<span class="w"> </span>--mcp<span class="w"> </span>~/mcp/filesystem.json
 </span></code></pre></div>
 <h3 id="-no-mcp"><code>--no-mcp</code><a class="headerlink" href="#-no-mcp" title="Permanent link">&para;</a></h3>
 <p>Don't connect to any MCP server, even ones in your config file.</p>
@@ -5007,14 +5212,14 @@
 </table>
 <h3 id="-mcp-list"><code>--mcp-list</code><a class="headerlink" href="#-mcp-list" title="Permanent link">&para;</a></h3>
 <p>List the configured MCP servers (after <code>--mcp-use</code> / <code>--mcp-skip</code> filtering) and exit. Combine with <code>--list-tools</code> to also list each server's tools.</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-53-1"><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--mcp-list
-</span><span id="__span-53-2"><a id="__codelineno-53-2" name="__codelineno-53-2" href="#__codelineno-53-2"></a><span class="go">Configured MCP servers:</span>
-</span><span id="__span-53-3"><a id="__codelineno-53-3" name="__codelineno-53-3" href="#__codelineno-53-3"></a>
-</span><span id="__span-53-4"><a id="__codelineno-53-4" name="__codelineno-53-4" href="#__codelineno-53-4"></a><span class="go">  github</span>
-</span><span id="__span-53-5"><a id="__codelineno-53-5" name="__codelineno-53-5" href="#__codelineno-53-5"></a><span class="go">    command: github-mcp-server stdio</span>
-</span><span id="__span-53-6"><a id="__codelineno-53-6" name="__codelineno-53-6" href="#__codelineno-53-6"></a>
-</span><span id="__span-53-7"><a id="__codelineno-53-7" name="__codelineno-53-7" href="#__codelineno-53-7"></a><span class="go">  filesystem</span>
-</span><span id="__span-53-8"><a id="__codelineno-53-8" name="__codelineno-53-8" href="#__codelineno-53-8"></a><span class="go">    command: npx -y @modelcontextprotocol/server-filesystem /Users/you/projects</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-56-1"><a id="__codelineno-56-1" name="__codelineno-56-1" href="#__codelineno-56-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--mcp-list
+</span><span id="__span-56-2"><a id="__codelineno-56-2" name="__codelineno-56-2" href="#__codelineno-56-2"></a><span class="go">Configured MCP servers:</span>
+</span><span id="__span-56-3"><a id="__codelineno-56-3" name="__codelineno-56-3" href="#__codelineno-56-3"></a>
+</span><span id="__span-56-4"><a id="__codelineno-56-4" name="__codelineno-56-4" href="#__codelineno-56-4"></a><span class="go">  github</span>
+</span><span id="__span-56-5"><a id="__codelineno-56-5" name="__codelineno-56-5" href="#__codelineno-56-5"></a><span class="go">    command: github-mcp-server stdio</span>
+</span><span id="__span-56-6"><a id="__codelineno-56-6" name="__codelineno-56-6" href="#__codelineno-56-6"></a>
+</span><span id="__span-56-7"><a id="__codelineno-56-7" name="__codelineno-56-7" href="#__codelineno-56-7"></a><span class="go">  filesystem</span>
+</span><span id="__span-56-8"><a id="__codelineno-56-8" name="__codelineno-56-8" href="#__codelineno-56-8"></a><span class="go">    command: npx -y @modelcontextprotocol/server-filesystem /Users/you/projects</span>
 </span></code></pre></div>
 <h3 id="-mu-mcp-use-names"><code>--mu</code>, <code>--mcp-use NAMES</code><a class="headerlink" href="#-mu-mcp-use-names" title="Permanent link">&para;</a></h3>
 <p>Use only these MCP servers (comma-separated names). aia warns about names that are not configured.</p>
@@ -5052,13 +5257,13 @@
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-54-1"><a id="__codelineno-54-1" name="__codelineno-54-1" href="#__codelineno-54-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--mu<span class="w"> </span>github
-</span><span id="__span-54-2"><a id="__codelineno-54-2" name="__codelineno-54-2" href="#__codelineno-54-2"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--ms<span class="w"> </span>slow_db_server
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-57-1"><a id="__codelineno-57-1" name="__codelineno-57-1" href="#__codelineno-57-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--mu<span class="w"> </span>github
+</span><span id="__span-57-2"><a id="__codelineno-57-2" name="__codelineno-57-2" href="#__codelineno-57-2"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--ms<span class="w"> </span>slow_db_server
 </span></code></pre></div>
 <h3 id="-version"><code>--version</code><a class="headerlink" href="#-version" title="Permanent link">&para;</a></h3>
 <p>Print the version and exit.</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-55-1"><a id="__codelineno-55-1" name="__codelineno-55-1" href="#__codelineno-55-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--version
-</span><span id="__span-55-2"><a id="__codelineno-55-2" name="__codelineno-55-2" href="#__codelineno-55-2"></a><span class="go">2.0.0</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-58-1"><a id="__codelineno-58-1" name="__codelineno-58-1" href="#__codelineno-58-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--version
+</span><span id="__span-58-2"><a id="__codelineno-58-2" name="__codelineno-58-2" href="#__codelineno-58-2"></a><span class="go">2.0.0</span>
 </span></code></pre></div>
 <h3 id="-h-help"><code>-h</code>, <code>--help</code><a class="headerlink" href="#-h-help" title="Permanent link">&para;</a></h3>
 <p>Print the option summary and exit.</p>

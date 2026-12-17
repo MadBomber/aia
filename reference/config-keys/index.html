@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1984,6 +1984,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#robot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        robot — robot guards
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#context_files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2442,6 +2453,17 @@
     <span class="md-ellipsis">
       
         concurrency — parallel MCP servers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#robot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        robot — robot guards
       
     </span>
   </a>
@@ -3382,6 +3404,83 @@
 </tr>
 </tbody>
 </table>
+<h2 id="robot"><code>robot</code> — robot guards<a class="headerlink" href="#robot" title="Permanent link">&para;</a></h2>
+<p>Limits that robot_lab applies to every robot aia builds: the chief, the robots of a multi-model session, recruits, <code>/spawn</code> specialists, and the robots that <code>/verify</code>, <code>/decompose</code>, <code>/orchestrate</code>, <code>/delegate</code> and <code>/debate</code> use. Each robot keeps its own count, so a budget limits each robot separately, not the session as a whole. Every key is off until you set it.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Env</th>
+<th>CLI</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>robot.auto_compact</code></td>
+<td><code>none</code> | <code>context_window</code></td>
+<td><code>none</code></td>
+<td><code>AIA_ROBOT__AUTO_COMPACT</code></td>
+<td><code>--[no-]auto-compact</code></td>
+<td><code>context_window</code> compresses older turns before a turn once the conversation fills <code>compact_threshold</code> of the model's context window. Recent turns, the system prompt and tool traffic are kept. <code>off</code>, <code>no</code> and <code>false</code> mean <code>none</code>.</td>
+</tr>
+<tr>
+<td><code>robot.compact_threshold</code></td>
+<td>float (0–1)</td>
+<td><code>0.80</code></td>
+<td><code>AIA_ROBOT__COMPACT_THRESHOLD</code></td>
+<td>—</td>
+<td>Fraction of the context window that triggers compaction. Only used when <code>auto_compact</code> is <code>context_window</code>.</td>
+</tr>
+<tr>
+<td><code>robot.context_window</code></td>
+<td>integer (tokens)</td>
+<td>unset</td>
+<td><code>AIA_ROBOT__CONTEXT_WINDOW</code></td>
+<td>—</td>
+<td>The context window to measure against. robot_lab takes the window from the model registry and assumes 200,000 tokens for a model it doesn't know, so a local model loaded with a small window (LM Studio, Ollama) never triggers compaction unless you set this.</td>
+</tr>
+<tr>
+<td><code>robot.max_tool_rounds</code></td>
+<td>integer</td>
+<td>unset</td>
+<td><code>AIA_ROBOT__MAX_TOOL_ROUNDS</code></td>
+<td><code>--max-tool-rounds N</code></td>
+<td>Tool calls one robot may make in one turn. One more stops the turn. aia then removes the stopped turn from that robot's conversation (the message that started it and the tool calls that never got a result, which would make the next request fail), keeping every earlier turn; only if that is not possible is the conversation cleared. Ask again if you still need the answer.</td>
+</tr>
+<tr>
+<td><code>robot.doom_loop_threshold</code></td>
+<td>integer</td>
+<td>unset (robot_lab uses 3)</td>
+<td><code>AIA_ROBOT__DOOM_LOOP_THRESHOLD</code></td>
+<td>—</td>
+<td>How many times a tool-call pattern may repeat before the model is warned, inside the tool result, to change approach. Detection is always on; this only tunes it.</td>
+</tr>
+<tr>
+<td><code>robot.token_budget</code></td>
+<td>integer</td>
+<td>unset</td>
+<td><code>AIA_ROBOT__TOKEN_BUDGET</code></td>
+<td><code>--token-budget N</code></td>
+<td>Input plus output tokens one robot may use.</td>
+</tr>
+<tr>
+<td><code>robot.cost_budget</code></td>
+<td>float (US dollars)</td>
+<td>unset</td>
+<td><code>AIA_ROBOT__COST_BUDGET</code></td>
+<td><code>--cost-budget DOLLARS</code></td>
+<td>Money one robot may spend. Needs pricing data for the model; a model with no pricing counts as free.</td>
+</tr>
+</tbody>
+</table>
+<p>The call that crosses a budget completes, and its answer is shown, saved to the output file and counted by <code>--tokens</code>, <code>--cost</code> and <code>/cost</code> like any other: for a chat turn, an <code>@name</code> turn, and a prompt or pipeline step. In a multi-model prompt or pipeline step, the over-budget robot's answer is shown labelled with its name and model (<code>**Ace** [gpt-4o]:</code>); the step still fails, so the other models' answers and the merged answer for that step are not shown. Inside a multi-model chat turn or a special mode (<code>/verify</code>, <code>/decompose</code>, <code>/debate</code>, <code>/spawn</code>, <code>/delegate</code>, <code>/orchestrate</code>), robot_lab replaces that robot's answer with its error, so only the notice below is shown. After that the robot refuses further requests. In chat, aia prints what was used against the limit and the session stays open. In a one-shot run aia exits with status 1 and a one-line error, after showing the answer.</p>
+<p>Invalid values (an unknown <code>auto_compact</code> mode, a threshold outside 0–1, a budget that is zero or negative) stop aia at startup with a one-line error. <code>/config robot.KEY VALUE</code> checks the value the same way and refuses a bad one, and a prompt's front matter that changes a <code>robot:</code> key mid-session is checked when it is applied. <code>/config robot.KEY none</code> (or <code>off</code>, <code>nil</code>, <code>~</code>) removes a limit; for <code>auto_compact</code> it means <code>none</code>. An empty value, such as <code>AIA_ROBOT__TOKEN_BUDGET=</code>, means unset; <code>0</code> is still an error.</p>
+<p>The one-line notes about <code>robot:</code> changes and about carrying the conversation over at <code>/model</code> go to stderr, so they stay out of piped output.</p>
+<p>A changed <code>robot.*</code> key reaches robots built after the change. robot_lab offers no way to change these limits on a robot that is already running, so after <code>/config robot.token_budget 50000</code> the robots already in the conversation keep their old limit, and aia prints a one-line note naming the key; use <code>/model</code> to rebuild the crew. A session that has no conversation yet is rebuilt straight away, which is how <code>robot:</code> settings in a prompt's front matter reach the chief.</p>
+<p><code>/model</code> carries the conversation over as <code>model_switch_history</code> says. When the old chief's budget is used up it cannot write the summary, so aia carries the earlier messages over as they were and says so in one line; the same happens when a summary or replay fails. Rebuilding the crew also rebuilds the TrakFlow foreman, with a fresh budget.</p>
 <h2 id="context_files"><code>context_files</code><a class="headerlink" href="#context_files" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

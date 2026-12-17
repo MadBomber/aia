@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -885,6 +885,17 @@
     <span class="md-ellipsis">
       
         Checkpoints: undo for conversations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#long-conversations-and-runaway-turns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Long conversations and runaway turns
       
     </span>
   </a>
@@ -2252,6 +2263,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#long-conversations-and-runaway-turns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Long conversations and runaway turns
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#roles-skills-and-system-prompts-in-chat" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2611,17 +2633,33 @@
 </tbody>
 </table>
 <p>Checkpoints live in memory only. They disappear when the chat ends.</p>
+<h2 id="long-conversations-and-runaway-turns">Long conversations and runaway turns<a class="headerlink" href="#long-conversations-and-runaway-turns" title="Permanent link">&para;</a></h2>
+<p>A long chat eventually outgrows the model's context window, and a model stuck calling tools can run up a large bill in one turn. The <a href="../../reference/config-keys/#robot"><code>robot</code></a> settings guard against both. They are off by default:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--auto-compact<span class="w"> </span>--max-tool-rounds<span class="w"> </span><span class="m">25</span><span class="w"> </span>--cost-budget<span class="w"> </span><span class="m">1</span>.00
+</span></code></pre></div>
+<ul>
+<li><strong><code>--auto-compact</code></strong> compresses older turns before a turn once the conversation fills 80% (<code>robot.compact_threshold</code>) of the context window. For a local model, set <code>robot.context_window</code> to the window it was loaded with.</li>
+<li><strong><code>--max-tool-rounds N</code></strong> stops a turn after N tool calls. AIA tells you and removes the stopped turn (your last message and the unfinished tool calls, which would make the next request fail) from that robot's conversation, keeping everything before it. Ask again if you still need the answer:</li>
+</ul>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>Tobor: Tool-call limit reached (Circuit breaker triggered: 26 tool calls exceeded max_tool_rounds (25)). The stopped turn (the last message Tobor was given and its unfinished tool calls) was removed from its conversation; the rest is kept. Ask again if you still need an answer.
+</span></code></pre></div>
+<ul>
+<li><strong><code>--token-budget N</code></strong> and <strong><code>--cost-budget DOLLARS</code></strong> cap what each robot may use. The answer that crosses a budget is still shown and counted, except inside a multi-model chat turn or a special mode, where robot_lab replaces it with its error. Then AIA shows what was used and the session stays open; that robot refuses further requests:</li>
+</ul>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>Tobor: Cost budget reached: $1.0213 spent of $1.0000. Raise robot.cost_budget with /config, then /model to rebuild the crew.
+</span></code></pre></div>
+<p>These apply to every robot in the session: the chief, <code>@name</code> crewmates, recruits, <code>/spawn</code> specialists and the robots of the special modes, each with its own count. <code>/config robot.max_tool_rounds 10</code> changes the setting for robots built from then on, and AIA says so; robots already in the conversation keep theirs, because robot_lab cannot change them on a running robot. <code>/config robot.cost_budget none</code> removes a limit. <code>/model</code> rebuilds the crew with the new settings and carries the conversation over; if the old chief has no budget left to summarize it, the messages are carried over as they were.</p>
 <h2 id="roles-skills-and-system-prompts-in-chat">Roles, skills and system prompts in chat<a class="headerlink" href="#roles-skills-and-system-prompts-in-chat" title="Permanent link">&para;</a></h2>
 <p>In chat, a <code>--role</code> and any <code>--skill</code>s go into the <strong>system prompt</strong>, so they shape every answer rather than just the first one. You can also supply system prompt text directly:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--system-prompt<span class="w"> </span><span class="s2">"Answer in British English. Be concise."</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--system-prompt<span class="w"> </span><span class="s2">"Answer in British English. Be concise."</span>
 </span></code></pre></div>
 <p>To bring a skill in partway through a conversation, use <code>/skill NAME</code>. See <a href="../roles-and-skills/">Roles and Skills</a>.</p>
 <h2 id="talking-to-more-than-one-model">Talking to more than one model<a class="headerlink" href="#talking-to-more-than-one-model" title="Permanent link">&para;</a></h2>
 <p>Start a chat with several models and each one answers every message:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--model<span class="w"> </span>gpt-4o,claude-sonnet-4-5
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--model<span class="w"> </span>gpt-4o,claude-sonnet-4-5
 </span></code></pre></div>
 <p>Each model runs as a named robot. Begin a message with <code>@name</code> to talk to just one of them, or <code>@crew</code> to address all of them explicitly:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>@tobor what do you think of the other answer?
+<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>@tobor what do you think of the other answer?
 </span></code></pre></div>
 <p>Use <code>/robots</code> to see the names. Building and managing a crew of robots, including adding and removing members during a chat, is covered in <a href="../../extending/crews/">Crews</a>. Merging the answers into one with <code>--consensus</code> is covered in <a href="../../extending/multi-model/">Multiple Models and Consensus</a>.</p>
 <h2 id="special-modes-for-the-next-message">Special modes for the next message<a class="headerlink" href="#special-modes-for-the-next-message" title="Permanent link">&para;</a></h2>
