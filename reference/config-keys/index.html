@@ -1167,6 +1167,8 @@
       
         
       
+        
+      
     
     
     
@@ -1423,6 +1425,34 @@
     
   
     Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../extending/extension-gems/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optional Extension Gems
   
 
     
@@ -2058,6 +2088,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#extension-gems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audit, memory, sandbox — optional extension gems
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#context_files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2567,6 +2608,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#extension-gems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audit, memory, sandbox — optional extension gems
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#context_files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2875,6 +2927,14 @@
 <td><code>AIA_SKILLS__DIR</code></td>
 <td><code>--skills-dir</code></td>
 <td>Directory whose subdirectories are skills. It does <strong>not</strong> follow <code>prompts.dir</code>; set it too if you move your prompts.</td>
+</tr>
+<tr>
+<td><code>skills.mode</code></td>
+<td><code>inline</code> | <code>auto</code></td>
+<td><code>inline</code></td>
+<td><code>AIA_SKILLS__MODE</code></td>
+<td><code>--skills-mode MODE</code></td>
+<td><code>inline</code> pastes the <code>--skill</code> skills into the system prompt. <code>auto</code> also lets robot_lab match the other skills in the skills directory to each message; it needs the <code>robot_lab-document_store</code> gem and works only with skills in <code>~/.prompts/skills</code>. <code>tools.allowed</code> and <code>tools.rejected</code> apply to skill scripts, but by whole skill: a skill with a script they remove is not offered. See <a href="../../extending/extension-gems/#skills-matched-to-each-message-skillsmode-auto">Optional extension gems</a>. Read at startup.</td>
 </tr>
 </tbody>
 </table>
@@ -3677,6 +3737,47 @@
 </table>
 <p>Each file is Markdown, one <code>-</code> bullet per learning, with continuation lines indented by two spaces; you can edit it by hand. aia creates the directory with mode 0700 and the files with mode 0600. Its own directory (<code>&lt;paths.aia_dir&gt;/learnings</code>) loses any group and other access whenever aia writes to it (it is never made writable); a directory you name with <code>learnings.dir</code> is created 0700 if it does not exist, and otherwise left as it is. A write holds a lock (<code>NAME.md.lock</code>, next to the file) so two aia sessions on the same scope keep each other's learnings, goes through a temp file that is synced and then renamed over the old one, and writes a symlinked file's target. A file that cannot be read (permissions, bytes that are not UTF-8) gives a one-line warning and loads nothing, and aia does not write to it while it cannot be read: <code>/learn</code> and <code>/forget</code> say <code>not saved: cannot read PATH (reason)</code>. A file repaired mid-session is used again. Blank lines inside a learning are dropped, so the text the robots get and the text in the file are the same.</p>
 <p>Invalid values (an unknown scope, a <code>max</code> that is not a positive whole number, an <code>enabled</code> that is not true or false) stop aia at startup with a one-line error, and <code>/config</code> refuses them. These settings are read when aia starts: a change made with <code>/config</code> applies from the next session, and aia says so.</p>
+<h2 id="extension-gems"><code>audit</code>, <code>memory</code>, <code>sandbox</code> — optional extension gems<a class="headerlink" href="#extension-gems" title="Permanent link">&para;</a></h2>
+<p>Each of these turns on a robot_lab extension gem that is not installed with AIA. With the defaults nothing is loaded. When a setting is on and its gem is missing, AIA prints one line naming the gem and <code>gem install NAME</code>, and carries on without it, except for <code>sandbox.enabled</code>, where it stops. See <a href="../../extending/extension-gems/">Optional extension gems</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Env</th>
+<th>CLI</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>audit.db</code></td>
+<td>path</td>
+<td>unset</td>
+<td><code>AIA_AUDIT__DB</code></td>
+<td><code>--audit-db PATH</code></td>
+<td>SQLite file where <code>robot_lab-audit</code> records every robot run, LLM call and tool call, prompts and tool output included. Created mode 0600 in a 0700 directory. Empty or unset: no audit log.</td>
+</tr>
+<tr>
+<td><code>memory.durable</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td><code>AIA_MEMORY__DURABLE</code></td>
+<td><code>--[no-]durable-memory</code></td>
+<td>Give the robots of the conversation <code>robot_lab-durable</code>'s long-term memory tools and hook. Works alongside <code>learnings</code>, not instead.</td>
+</tr>
+<tr>
+<td><code>sandbox.enabled</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td><code>AIA_SANDBOX__ENABLED</code></td>
+<td><code>--[no-]sandbox</code></td>
+<td>Load <code>robot_lab-sandbox</code> and turn on robot_lab's sandbox for AgentSkill scripts. The limits are robot_lab's own <code>sandbox.*</code> settings. Stops AIA when the gem is missing.</td>
+</tr>
+</tbody>
+</table>
+<p><code>skills.mode</code> is under <a href="#skills"><code>skills</code></a>. Invalid values (a <code>memory.durable</code> or <code>sandbox.enabled</code> that is not true or false, an <code>audit.db</code> that is not a path, an unknown <code>skills.mode</code>) stop AIA at startup with a one-line error, and <code>/config</code> refuses them. These settings are read when AIA starts: a change made with <code>/config</code> applies from the next session, and AIA says so.</p>
 <h2 id="context_files"><code>context_files</code><a class="headerlink" href="#context_files" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

@@ -1167,6 +1167,8 @@
       
         
       
+        
+      
     
     
     
@@ -1423,6 +1425,34 @@
     
   
     Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../extending/extension-gems/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optional Extension Gems
   
 
     
@@ -2185,6 +2215,28 @@
     <span class="md-ellipsis">
       
         Warning: could not save session 'NAME': …
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auditdb-needs-the-robot_lab-audit-gem-which-could-not-be-loaded-gem-install-robot_lab-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audit.db needs the robot_lab-audit gem, which could not be loaded: gem install robot_lab-audit. …
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#skillsmode-auto-works-only-with-skills-in-promptsskills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        skills.mode auto works only with skills in …/.prompts/skills …
       
     </span>
   </a>
@@ -3055,6 +3107,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#auditdb-needs-the-robot_lab-audit-gem-which-could-not-be-loaded-gem-install-robot_lab-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audit.db needs the robot_lab-audit gem, which could not be loaded: gem install robot_lab-audit. …
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#skillsmode-auto-works-only-with-skills-in-promptsskills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        skills.mode auto works only with skills in …/.prompts/skills …
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#error-the-shell-tcsh-is-not-supported-or-the-completion-script-is-missing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3537,6 +3611,10 @@
 <p>aia could not read a saved session, so it stopped rather than overwrite it. Move the file aside (or restore it from a backup) and start again; <code>aia --list-sessions</code> shows which files are unreadable.</p>
 <h3 id="warning-could-not-save-session-name"><code>Warning: could not save session 'NAME': …</code><a class="headerlink" href="#warning-could-not-save-session-name" title="Permanent link">&para;</a></h3>
 <p>A save failed, for example because the disk is full or another <code>aia</code> changed the session file since this one loaded it (<code>changed on disk since aia last read it</code>). The chat goes on, but nothing is saved until a save succeeds: the warning comes again every 5 failed saves, and <code>/session</code> shows <code>NOT SAVED</code>. A full disk clears up once there is space, and the next save writes the whole conversation. A file changed by another <code>aia</code> stays changed, so every later save fails too: use <code>/session save NEWNAME</code> to save the current conversation under a new name and keep saving there (<code>/new</code> would clear it). The other <code>aia</code>'s version stays in the old file.</p>
+<h3 id="auditdb-needs-the-robot_lab-audit-gem-which-could-not-be-loaded-gem-install-robot_lab-audit"><code>audit.db needs the robot_lab-audit gem, which could not be loaded: gem install robot_lab-audit. …</code><a class="headerlink" href="#auditdb-needs-the-robot_lab-audit-gem-which-could-not-be-loaded-gem-install-robot_lab-audit" title="Permanent link">&para;</a></h3>
+<p>A setting asks for an optional robot_lab extension gem that is not installed (the same line names <code>robot_lab-document_store</code>, <code>robot_lab-durable</code> or <code>robot_lab-sandbox</code> for the other settings). Install it, or turn the setting off. AIA carries on without the gem, except for <code>sandbox.enabled</code>, where it stops. When AIA runs under Bundler the line also says which Gemfile to add the gem to. See <a href="../../extending/extension-gems/">Optional extension gems</a>.</p>
+<h3 id="skillsmode-auto-works-only-with-skills-in-promptsskills"><code>skills.mode auto works only with skills in …/.prompts/skills …</code><a class="headerlink" href="#skillsmode-auto-works-only-with-skills-in-promptsskills" title="Permanent link">&para;</a></h3>
+<p>robot_lab reads AgentSkills from <code>~/.prompts/skills</code> only, so with <code>skills.dir</code> pointing elsewhere AIA stays in <code>inline</code> mode. Move the skills there, or leave <code>skills.mode</code> at <code>inline</code>.</p>
 <h3 id="error-the-shell-tcsh-is-not-supported-or-the-completion-script-is-missing"><code>ERROR: The shell 'tcsh' is not supported or the completion script is missing.</code><a class="headerlink" href="#error-the-shell-tcsh-is-not-supported-or-the-completion-script-is-missing" title="Permanent link">&para;</a></h3>
 <p><code>--completion</code> supports <code>bash</code>, <code>zsh</code> and <code>fish</code>.</p>
 <h2 id="mcp-servers-and-tools">MCP servers and tools<a class="headerlink" href="#mcp-servers-and-tools" title="Permanent link">&para;</a></h2>

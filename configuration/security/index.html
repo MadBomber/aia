@@ -1167,6 +1167,8 @@
       
         
       
+        
+      
     
     
     
@@ -1423,6 +1425,34 @@
     
   
     Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../extending/extension-gems/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optional Extension Gems
   
 
     
@@ -1712,6 +1742,17 @@
     <span class="md-ellipsis">
       
         Tools, libraries and plugins
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#agentskill-scripts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AgentSkill scripts
       
     </span>
   </a>
@@ -2221,6 +2262,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#agentskill-scripts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AgentSkill scripts
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2449,6 +2501,12 @@
 <td><code>--at</code> / <code>--rt</code></td>
 </tr>
 <tr>
+<td>AgentSkill scripts (<code>skills.mode: auto</code>)</td>
+<td>Runs the script a matching skill ships in <code>scripts/</code></td>
+<td>Off</td>
+<td><code>tools.approval</code>; <a href="../../extending/extension-gems/#sandbox-robot_lab-sandbox"><code>sandbox.enabled</code></a> confines them</td>
+</tr>
+<tr>
 <td>MCP servers</td>
 <td>A local server is a program aia starts as you; a remote one is a service you connect to</td>
 <td>Off</td>
@@ -2487,6 +2545,8 @@
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>aia<span class="w"> </span>--chat<span class="w"> </span>--rq<span class="w"> </span>shared_tools<span class="w"> </span>--rt<span class="w"> </span>delete,shell,exec<span class="w"> </span><span class="c1"># everything except these</span>
 </span></code></pre></div>
 <p>Matching is by substring, case-insensitive. Run <code>aia --list-tools</code> (with the same options) to see what is left. Note that the automatic tool filter (<code>-A</code>) chooses tools by relevance; it is not a security boundary.</p>
+<h3 id="agentskill-scripts">AgentSkill scripts<a class="headerlink" href="#agentskill-scripts" title="Permanent link">&para;</a></h3>
+<p>With <a href="../../extending/extension-gems/#skills-matched-to-each-message-skillsmode-auto"><code>skills.mode: auto</code></a>, robot_lab offers a matching skill's <code>scripts/</code> as tools. AIA marks every one as needing approval, so <code>tools.approval</code> decides whether it runs. Turn on <a href="../../extending/extension-gems/#sandbox-robot_lab-sandbox"><code>sandbox.enabled</code></a> as well, so the scripts run confined (on macOS); without <code>robot_lab-sandbox</code> they run unconfined, and with <code>sandbox.enabled</code> but no gem AIA refuses to start.</p>
 <h2 id="tool-approval">Tool approval<a class="headerlink" href="#tool-approval" title="Permanent link">&para;</a></h2>
 <p>Tools from an MCP server marked <code>requires_approval: true</code> don't run until they're approved. The same rule covers an MCP server asking you for input. <code>tools.approval</code> (<code>--tool-approval</code>) decides what happens:</p>
 <table>
@@ -2571,9 +2631,15 @@
 <td>The whole conversation of every robot, including tool calls and tool results, plus checkpoints and the learnings marked <code>[this session only]</code>. Bytes that are not valid UTF-8 are replaced in the saved copy</td>
 <td><code>sessions.dir</code>; delete the file to forget the session</td>
 </tr>
+<tr>
+<td>The <code>audit.db</code> file (only when it is set; needs <code>robot_lab-audit</code>)</td>
+<td>Every robot run, LLM call and tool call: the prompts, the answers, tool arguments and what every tool returned. Created mode <code>0600</code> in a <code>0700</code> directory</td>
+<td><code>audit.db</code>, <code>--audit-db</code>; delete the file. Query it with <code>sqlite3 FILE "SELECT ... FROM audit_events"</code> (see <a href="../../extending/extension-gems/#audit-log-robot_lab-audit">Optional extension gems</a>)</td>
+</tr>
 </tbody>
 </table>
-<p>If you discuss sensitive material, turn the output and history files off or point them somewhere private. A session file holds everything a tool returned during the chat (file contents, command output, web pages), so don't save a session you wouldn't want on disk.</p>
+<p>If you discuss sensitive material, turn the output and history files off or point them somewhere private. A session file holds everything a tool returned during the chat (file contents, command output, web pages), so don't save a session you wouldn't want on disk. The same goes for an audit database.</p>
+<p>The <a href="../../reference/directives/#index"><code>/index</code></a> document index is kept in memory only; a saved session records the paths of the indexed files, not their text.</p>
 <h2 id="a-short-checklist">A short checklist<a class="headerlink" href="#a-short-checklist" title="Permanent link">&para;</a></h2>
 <ul class="task-list">
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> API keys only in environment variables; <code>chmod 600</code> any config file that holds tokens.</li>
