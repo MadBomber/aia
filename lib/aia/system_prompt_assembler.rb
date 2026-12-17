@@ -84,6 +84,7 @@ module AIA
                                                       extname: prompts_cfg.extname)
       return nil unless File.exist?(role_file)
 
+      PromptHandler.sync_prompt_manager(prompts_cfg.dir)
       PM.parse(Pathname.new(role_file)).to_s
     rescue => e
       $stderr.puts "Warning: Could not load role '#{role_id}': #{e.message}"

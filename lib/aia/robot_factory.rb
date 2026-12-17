@@ -387,7 +387,7 @@ module AIA
 
         # RobotLab's after_load sets PM.config.prompts_dir to its own default ('prompts').
         # Restore AIA's configured prompts dir so PM.parse finds the correct files.
-        PM.configure { |c| c.prompts_dir = AIA.config.prompts.dir }
+        PromptHandler.sync_prompt_manager
 
         # Configure local provider API endpoints from environment variables
         configure_local_providers(config)

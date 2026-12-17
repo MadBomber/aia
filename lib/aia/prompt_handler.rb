@@ -31,17 +31,39 @@ module AIA
     MODE_SHORTHANDS = { 'concurrent' => :concurrent_mcp }.freeze
 
     def initialize
-      @prompts_dir = AIA.config.prompts.dir
+      handler = self.class
+      handler.sync_prompt_manager
 
       flags = AIA.config.flags
       PM.configure do |c|
-        c.prompts_dir = @prompts_dir
         # flags.shell / flags.erb are the defaults; a file's front matter can still override them
-        c.shell = self.class.flag_enabled?(flags, :shell)
-        c.erb   = self.class.flag_enabled?(flags, :erb)
+        c.shell = handler.flag_enabled?(flags, :shell)
+        c.erb   = handler.flag_enabled?(flags, :erb)
       end
 
       register_pm_directives
+    end
+
+    # The prompts directory. AIA.config.prompts.dir is the only copy of it:
+    # it is read on every use, so a change made during a session (/config
+    # prompts.dir, or `config: prompts: dir:` in front matter) takes effect
+    # for the next prompt or role.
+    #
+    # @return [String, nil]
+    def self.prompts_dir
+      AIA.config&.prompts&.dir
+    end
+
+    # Point PromptManager at +dir+, the configured prompts directory. PM
+    # keeps its own setting, and robot_lab overwrites it when its config
+    # loads, so aia sets it again before every parse. With no directory
+    # configured, PM is left as it is.
+    #
+    # @param dir [String, nil]
+    # @return [String, nil] +dir+
+    def self.sync_prompt_manager(dir = prompts_dir)
+      PM.configure { it.prompts_dir = dir } unless dir.nil? || PM.config.prompts_dir == dir
+      dir
     end
 
     # The TurnState mode a front matter `mode:` +value+ names: a chat
@@ -109,7 +131,7 @@ module AIA
         role_id = "#{prompts_cfg.roles_prefix}/#{role_id}"
       end
 
-      role_file_path = File.join(@prompts_dir, "#{role_id}#{prompts_cfg.extname}")
+      role_file_path = File.join(prompts_dir, "#{role_id}#{prompts_cfg.extname}")
 
       parsed = if File.exist?(role_file_path)
                  parse_prompt_file(role_id)
@@ -169,6 +191,7 @@ module AIA
 
     def fetch_executable_prompt
       content = AIA.config.executable_prompt_content
+      self.class.sync_prompt_manager
       parsed = PM.parse_string(content)
       apply_metadata_config(parsed) if parsed
       parsed
@@ -410,24 +433,30 @@ module AIA
       parse_prompt_file(new_role_id)
     end
 
+    # The prompts directory as configured right now (see .prompts_dir).
+    def prompts_dir
+      self.class.prompts_dir
+    end
+
     # Full path of the prompt file for +prompt_id+ (relative to the prompts dir).
     def prompt_path(prompt_id)
-      SkillUtils.prompt_file_path(prompt_id, dir: @prompts_dir, extname: AIA.config.prompts.extname)
+      SkillUtils.prompt_file_path(prompt_id, dir: prompts_dir, extname: AIA.config.prompts.extname)
     end
 
     # Parse the prompt file for +prompt_id+. PM.parse only treats a single
     # \w+ word as a file name, so IDs such as "code-review" or "dev/review"
     # would be parsed as literal text; a Pathname is always read as a file.
     def parse_prompt_file(prompt_id)
+      self.class.sync_prompt_manager
       PM.parse(Pathname.new(prompt_path(prompt_id)))
     end
 
     def search_prompt_id_with_fzf(initial_query)
-      prompt_files = Dir.glob(File.join(@prompts_dir, "*#{AIA.config.prompts.extname}"))
+      prompt_files = Dir.glob(File.join(prompts_dir, "*#{AIA.config.prompts.extname}"))
                         .map { |file| File.basename(file, AIA.config.prompts.extname) }
       fzf = AIA::Fzf.new(
         list: prompt_files,
-        directory: @prompts_dir,
+        directory: prompts_dir,
         query: initial_query,
         subject: 'Prompt IDs',
         prompt: 'Select a prompt ID:'
@@ -438,10 +467,10 @@ module AIA
     def search_role_id_with_fzf(initial_query)
       prompts_cfg = AIA.config.prompts
       prefix     = prompts_cfg.roles_prefix
-      role_files = RoleCatalog.names(@prompts_dir, prefix, extname: prompts_cfg.extname)
+      role_files = RoleCatalog.names(prompts_dir, prefix, extname: prompts_cfg.extname)
       fzf = AIA::Fzf.new(
         list: role_files,
-        directory: File.join(@prompts_dir, prefix.to_s),
+        directory: File.join(prompts_dir, prefix.to_s),
         query: initial_query,
         subject: 'Role IDs',
         prompt: 'Select a role ID:'
