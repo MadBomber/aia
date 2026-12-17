@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [2.6.4] - 2026-12-17
+
+Top-level `debug` and `verbose` in a prompt's front matter, a prompts directory that can change during a session, and `robot_lab` 0.6.3 as the minimum.
+
 ### Added
 
 - **`debug` and `verbose` at the top level of a prompt's front matter.** `debug: true` and `verbose: true` (or `false`) set `flags.debug` and `flags.verbose`, as `config: flags: debug:` already did; before, the top-level keys were ignored without a message. A value that is not `true` or `false` stops AIA with an error, and so does setting the same flag both at the top level and under `config:`. The log level and the `--verbose` narration of robot activity are still set only when AIA starts (#146).
@@ -10,6 +14,10 @@
 
 - **A prompts directory changed during a session is used at once.** `/config prompts.dir DIR`, or `config: prompts: dir:` in a prompt's front matter, changed the setting but prompts and roles were still read from the directory AIA started with, because the prompt handler and PromptManager each kept their own copy. `prompts.dir` is now the only copy: it is read on every lookup, and PromptManager is pointed at it before every parse, which also undoes robot_lab resetting it (#147).
 - A front matter key set at the top level and set to `false` under `config:` (for example `shell: true` with `config: flags: shell: false`) is now reported as a `Conflict:`. The check used to miss a `false` value.
+
+### Changed
+
+- Requires `robot_lab` 0.6.3 or newer (adds the `RobotLab::Delegate` tool and binds each tool in a robot's `local_tools` to that robot on every run).
 
 ## [2.2.0] - 2026-11-18
 

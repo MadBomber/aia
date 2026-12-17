@@ -53,7 +53,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'bigdecimal',   '>= 4.0'
 
   # Core dependencies
-  spec.add_dependency 'robot_lab',    '~> 0.6'     # Execution engine: robots, networks, tools, MCP, memory
+  spec.add_dependency 'robot_lab',    '~> 0.6', '>= 0.6.3'     # Execution engine: robots, networks, tools, MCP, memory
   spec.add_dependency 'myway_config'               # AIA-specific config (CLI settings, prompts, UI)
   spec.add_dependency 'prompt_manager', '~> 1.2'   # Prompt parsing/directive DSL
   spec.add_dependency 'lumberjack', '~> 2.1'       # Structured logging, 3 loggers (aia, llm, mcp); 2.x API (LogFile shift_age/autoflush)
