@@ -67,23 +67,39 @@ module AIA
       end
     end
 
+    # The data behind --list-roles (both the markdown and the --json
+    # output): each role's ID (as --role takes it), file and front matter.
+    #
+    # @return [Hash] { dir:, dir_exists:, extname:, roles: [{ id:, path:, front_matter: }] }
+    def catalog(dir, prefix, extname: '.md')
+      roles_dir = File.join(dir.to_s, prefix.to_s)
+      roles = names(dir, prefix, extname: extname).map do |role_id|
+        path = File.join(roles_dir, "#{role_id}#{extname}")
+        { id: role_id, path: path, front_matter: SkillUtils.parse_front_matter(path) }
+      end
+      { dir: roles_dir, dir_exists: Dir.exist?(roles_dir), extname: extname, roles: roles }
+    end
+
     # The --list-roles report: a heading and front-matter table per role.
     def listing(dir, prefix, extname: '.md')
-      roles_dir = File.join(dir.to_s, prefix.to_s)
-      unless Dir.exist?(roles_dir)
+      listing_markdown(catalog(dir, prefix, extname: extname))
+    end
+
+    # Render a catalog as the --list-roles markdown report.
+    def listing_markdown(catalog)
+      roles_dir = catalog[:dir]
+      unless catalog[:dir_exists]
         return "No roles directory found at #{roles_dir}\nCreate this directory and add role files to use roles."
       end
 
-      roles = names(dir, prefix, extname: extname)
-      return "No role files found in #{roles_dir}\nCreate #{extname} files in this directory to define roles." if roles.empty?
+      roles = catalog[:roles]
+      return "No role files found in #{roles_dir}\nCreate #{catalog[:extname]} files in this directory to define roles." if roles.empty?
 
-      roles.flat_map { listing_entry(roles_dir, it, extname) }.join("\n")
+      roles.flat_map { listing_entry(it) }.join("\n")
     end
 
-    def listing_entry(roles_dir, role_id, extname)
-      front_matter = SkillUtils.parse_front_matter(File.join(roles_dir, "#{role_id}#{extname}"))
-      rows = front_matter.map { |key, value| "| #{key} | #{value.to_s.gsub('|', '\\|')} |" }
-      ["## #{role_id}", '', '| Key | Value |', '|-----|-------|', *rows, '']
+    def listing_entry(role)
+      ["## #{role[:id]}", '', *SkillUtils.front_matter_table(role[:front_matter]), '']
     end
   end
 end

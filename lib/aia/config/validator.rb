@@ -8,6 +8,8 @@ require_relative '../role_catalog'
 require_relative '../learning_settings'
 require_relative '../extension_settings'
 require_relative '../session_options'
+require_relative '../listing_entries'
+require_relative '../json_listing'
 
 # lib/aia/config/validator.rb
 #
@@ -272,78 +274,95 @@ module AIA
         :early_exit
       end
 
+      # True when --json asked for the machine-readable form of a listing.
+      def json_output?(config)
+        config.respond_to?(:json_output) && config.json_output ? true : false
+      end
+
       def handle_mcp_list(config)
         return unless config.mcp_list
         return if config.list_tools
+        return JsonListing.emit('mcp-list') { mcp_server_listing(config) } if json_output?(config)
 
-        servers = filter_mcp_servers(config)
-
-        if servers.empty?
-          puts "No MCP servers configured."
-        else
-          label = mcp_filter_active?(config) ? "Active" : "Configured"
-          puts "#{label} MCP servers:\n\n"
-          servers.each { |server| print_mcp_server(McpServerConfig.from_hash(server)) }
-        end
-
+        print_mcp_listing(mcp_server_listing(config))
         :early_exit
       end
 
-      def print_mcp_server(server_config)
-        args_str = server_config.args.empty? ? '' : " #{server_config.args.join(' ')}"
-        puts "  #{server_config.name || '(unnamed)'}"
-        if server_config.command.nil? && server_config.url
-          puts "    url: #{server_config.url}"
+      def print_mcp_listing(listing)
+        servers = listing[:servers]
+        return puts("No MCP servers configured.") if servers.empty?
+
+        label = listing[:filter_active] ? "Active" : "Configured"
+        puts "#{label} MCP servers:\n\n"
+        servers.each { |server| print_mcp_server(server) }
+      end
+
+      # The --mcp-list data: the servers --mcp-use/--mcp-skip keep.
+      def mcp_server_listing(config)
+        ListingEntries.mcp_servers(filter_mcp_servers(config), filter_active: mcp_filter_active?(config))
+      end
+
+      # One server entry from ListingEntries.mcp_server.
+      def print_mcp_server(server)
+        args = server[:args]
+        args_str = args.empty? ? '' : " #{args.join(' ')}"
+        puts "  #{server[:name] || '(unnamed)'}"
+        if server[:transport] == 'http'
+          puts "    url: #{server[:url]}"
         else
-          puts "    command: #{server_config.command || '(no command)'}#{args_str}"
+          puts "    command: #{server[:command] || '(no command)'}#{args_str}"
         end
         puts
       end
 
       def handle_list_tools(config)
         return unless config.list_tools
+        return JsonListing.emit('list-tools') { tool_listing(config) } if json_output?(config)
 
-        local_tools = load_local_tools(config)
-        mcp_tool_groups = {}
-
-        if config.mcp_list
-          mcp_tool_groups = load_mcp_tools_grouped(config)
-        end
-
-        if local_tools.empty? && mcp_tool_groups.empty?
+        listing = tool_listing(config)
+        if listing[:tools].empty? && ListingEntries.connected_groups(listing).empty?
           $stderr.puts "No tools available."
           return :early_exit
         end
 
         if $stdout.tty?
-          list_tools_terminal(local_tools, mcp_tool_groups)
+          list_tools_terminal(listing)
         else
-          list_tools_markdown(local_tools, mcp_tool_groups)
+          list_tools_markdown(listing)
         end
 
         :early_exit
       end
 
-      def list_tools_terminal(local_tools, mcp_tool_groups)
+      # The --list-tools data: the session's local tools and, with
+      # --mcp-list, each MCP server's tools and connection status.
+      def tool_listing(config)
+        local_tools = load_local_tools(config)
+        server_results = config.mcp_list ? connect_mcp_servers(config) : []
+        ListingEntries.tools(local_tools, server_results)
+      end
+
+      def list_tools_terminal(listing)
         width  = (ENV['COLUMNS'] || 80).to_i - 4
         indent = '    '
+        local_tools = ListingEntries.local_tools(listing)
 
         unless local_tools.empty?
           puts "Local Tools:\n\n"
           local_tools.each { |tool| print_tool_terminal(tool, width, indent) }
         end
 
-        mcp_tool_groups.each do |server_name, tools|
+        ListingEntries.connected_groups(listing).each do |server_name, tools|
           puts "MCP: #{server_name} (#{tools.size} tools)\n\n"
           tools.each { |tool| print_tool_terminal(tool, width, indent) }
         end
       end
 
+      # One tool entry from ListingEntries.tool.
       def print_tool_terminal(tool, width, indent)
-        name = ToolIntrospection.tool_name(tool)
-        desc = ToolIntrospection.tool_description(tool).strip
+        desc = tool[:description]
 
-        puts "  #{name}"
+        puts "  #{tool[:name]}"
         unless desc.empty?
           brief = first_sentences(desc, 3)
           wrapped = WordWrapper::MinimumRaggedness.new(width, brief).wrap
@@ -352,34 +371,27 @@ module AIA
         puts
       end
 
-      # :reek:TooManyStatements -- sequential markdown report: header, local tools section, one section per MCP server
-      def list_tools_markdown(local_tools, mcp_tool_groups)
-        total = local_tools.size + mcp_tool_groups.values.sum(&:size)
+      # Failed MCP servers contribute no tools, so every listed tool counts.
+      def list_tools_markdown(listing)
+        local_tools = ListingEntries.local_tools(listing)
+        mcp_tool_groups = ListingEntries.connected_groups(listing)
         sources = 1 + mcp_tool_groups.size
 
-        puts "# Available Tools"
-        puts
-        puts "> #{total} tools from #{sources} source#{'s' if sources > 1}"
-        puts
-
-        unless local_tools.empty?
-          puts "## Local Tools (#{local_tools.size})"
-          puts
-          local_tools.each { |tool| print_tool_markdown(tool) }
-        end
-
-        mcp_tool_groups.each do |server_name, tools|
-          puts "## MCP: #{server_name} (#{tools.size})"
-          puts
-          tools.each { |tool| print_tool_markdown(tool) }
-        end
+        puts "# Available Tools", '', "> #{listing[:tools].size} tools from #{sources} source#{'s' if sources > 1}", ''
+        print_tools_markdown_section("Local Tools (#{local_tools.size})", local_tools) unless local_tools.empty?
+        mcp_tool_groups.each { |name, tools| print_tools_markdown_section("MCP: #{name} (#{tools.size})", tools) }
       end
 
-      def print_tool_markdown(tool)
-        name = ToolIntrospection.tool_name(tool)
-        desc = ToolIntrospection.tool_description(tool).strip
+      def print_tools_markdown_section(heading, tools)
+        puts "## #{heading}", ''
+        tools.each { |tool| print_tool_markdown(tool) }
+      end
 
-        puts "### `#{name}`"
+      # One tool entry from ListingEntries.tool.
+      def print_tool_markdown(tool)
+        desc = tool[:description]
+
+        puts "### `#{tool[:name]}`"
         puts
         return if desc.empty?
         puts nest_markdown_headings(desc, 3)
@@ -416,17 +428,28 @@ module AIA
       def handle_list_skills(config)
         return unless config.respond_to?(:list_skills) && config.list_skills
 
-        puts AIA::SkillUtils.list_skills_markdown(config)
+        return JsonListing.emit('list-skills') { skill_listing(config) } if json_output?(config)
+
+        puts AIA::SkillUtils.skills_markdown(skill_listing(config))
         :early_exit
+      end
+
+      def skill_listing(config)
+        AIA::SkillUtils.skill_catalog(AIA::SkillUtils.skills_base_dir(config))
       end
 
       # --list-roles, from the configured prompts directory and roles prefix.
       def handle_list_roles(config)
         return unless config.respond_to?(:list_roles) && config.list_roles
+        return JsonListing.emit('list-roles') { role_listing(config) } if json_output?(config)
 
-        prompts = config.prompts
-        puts AIA::RoleCatalog.listing(prompts.dir, prompts.roles_prefix, extname: prompts.extname)
+        puts AIA::RoleCatalog.listing_markdown(role_listing(config))
         :early_exit
+      end
+
+      def role_listing(config)
+        prompts = config.prompts
+        AIA::RoleCatalog.catalog(prompts.dir, prompts.roles_prefix, extname: prompts.extname)
       end
 
       # Every -m MODEL=ROLE role must exist in the configured prompts directory.
@@ -472,22 +495,26 @@ module AIA
         result.empty? ? normalized : result
       end
 
-      # :reek:TooManyStatements -- per-server connect loop with progress prints on each outcome path
-      def load_mcp_tools_grouped(config)
-        servers = filter_mcp_servers(config)
-        return {} if servers.empty?
+      # Connect to each selected MCP server in turn, reporting progress on
+      # stderr. One result per server: { name:, tools: } when it connected,
+      # { name:, error: } when it did not.
+      def connect_mcp_servers(config)
+        filter_mcp_servers(config).map { connect_mcp_server(it) }
+      end
 
-        servers.each_with_object({}) do |server, groups|
-          server_config = McpServerConfig.from_hash(server)
-          $stderr.print "MCP: Connecting to #{server_config.name}..."
-          $stderr.flush
+      # :reek:TooManyStatements -- connect with progress prints on each outcome path
+      def connect_mcp_server(server)
+        server_config = McpServerConfig.from_hash(server)
+        name = server_config.name
+        $stderr.print "MCP: Connecting to #{name}..."
+        $stderr.flush
 
-          tools = collect_server_tools(server, server_config)
-          groups[server_config.name] = tools
-          $stderr.puts " #{tools.size} tools"
-        rescue StandardError => e
-          $stderr.puts " error: #{e.message}"
-        end
+        tools = collect_server_tools(server, server_config)
+        $stderr.puts " #{tools.size} tools"
+        { name: name, tools: tools }
+      rescue StandardError => e
+        $stderr.puts " error: #{e.message}"
+        { name: name, error: e.message }
       end
 
       # Build the server the way MCPConnectionManager does (RobotLab::MCP.build,

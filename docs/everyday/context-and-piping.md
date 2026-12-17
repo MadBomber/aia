@@ -97,6 +97,58 @@ aia --output release_notes.md release_notes CHANGELOG.md
 
 See [Output, History and Usage](output-and-history.md).
 
+## Scripting with `--json`
+
+The listing options `--list-skills`, `--list-roles`, `--list-tools` and `--mcp-list` print text meant for reading. Add `--json` and they print one JSON document instead, for scripts and tools such as `jq`.
+
+Every document is a single JSON object with these fields first:
+
+| Field | Value |
+|-------|-------|
+| `schema_version` | `1`. It goes up only when a field is renamed or removed; new fields can appear without a change. |
+| `command` | `list-skills`, `list-roles`, `list-tools` or `mcp-list` |
+| `ok` | `true`, or `false` when the listing failed |
+| `error` | Only when `ok` is `false`: what went wrong |
+
+Standard output carries only the document, pretty-printed and followed by a newline. Progress messages, such as `MCP: Connecting to github...`, and warnings go to stderr. The exit status is 0 on success. When gathering the listing fails, AIA prints a document with `"ok": false` and an `error`, and exits with status 1. Mistakes caught before the listing starts, such as an unknown option or `--json` on its own, are reported on stderr as plain text, also with status 1.
+
+**`--list-skills --json`**: each skill's folder name (`id`), `name`, `description`, `path` and full `front_matter`, plus the `problems` found in the skills directory (see [Finding skills](roles-and-skills.md#finding-skills)). `dir_exists` is `false` when the skills directory is missing.
+
+```console
+$ aia --list-skills --json | jq -r '.skills[] | "\(.id): \(.description)"'
+code_review: Review Ruby code for bugs first, style second.
+security_audit: Check a change for injection, secrets and unsafe defaults.
+$ aia --list-skills --json | jq -r '.problems[] | "\(.skill) \(.problem)"'
+drafts missing_skill_md
+```
+
+Problem codes are `missing_skill_md`, `unreadable_skill_md`, `no_front_matter`, `invalid_front_matter`, `front_matter_not_mapping`, `missing_name`, `name_not_string` and `missing_description`.
+
+**`--list-roles --json`**: each role's `id` (as `--role` takes it), `path` and `front_matter`, plus the roles directory (`dir`, `dir_exists`).
+
+```console
+$ aia --list-roles --json | jq -r '.roles[].id'
+editor
+reviewer
+```
+
+**`--list-tools --json`**: one entry per tool with `name`, `description`, `source` (`local`, or `mcp` with the `server` it came from) and `parameters` (the tool's JSON Schema, or `null` when the tool can't say). With `--mcp-list`, `mcp_servers` gives each server's `status` (`connected` or `error`), `tool_count` and `error`; without it, `mcp_servers` is empty.
+
+```console
+$ aia --list-tools --mcp-list --json | jq -r '.mcp_servers[] | select(.status == "error") | .name'
+postgres
+```
+
+**`--mcp-list --json`**: each configured server's `name`, `transport` (`stdio` or `http`), `command` and `args`, or `url`. Environment values are never included. `filter_active` is `true` when `--mcp-use` or `--mcp-skip` narrowed the list.
+
+```console
+$ aia --mcp-list --json | jq -r '.servers[] | "\(.name) \(.transport)"'
+github stdio
+filesystem stdio
+```
+
+`--json` works only with these four options. On its own, or with `--list-providers` or `--list-models`, it is an error.
+
 ## Patterns worth stealing
 
 **Review only what changed**
@@ -128,4 +180,5 @@ aia --chat summarize meetings/*.md
 - [Running Prompts](running-prompts.md): how AIA assembles the final text
 - [ERB and Shell Expansion](../prompts/erb-and-shell.md)
 - [Pipelines](../prompts/pipelines.md): feed one prompt's answer into the next
+- [`--json`](../reference/cli.md#-json): the listing options' machine-readable output
 - [Security](../configuration/security.md): what to watch for when prompts run commands

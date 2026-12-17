@@ -137,7 +137,8 @@ class SkillsListMarkdownTest < Minitest::Test
       out = AIA::SkillUtils.list_skills_markdown(config_for(skills_dir))
 
       assert_match(/testing/, out)
-      refute_match(/incomplete/, out)
+      refute_match(/^## incomplete/, out)
+      assert_match(/^- incomplete: no SKILL\.md/, out) # reported under Problems
       refute_match(/orphan/, out)
     end
   end
@@ -322,6 +323,7 @@ class CLIToNestedMapCompletenessTest < Minitest::Test
     mcp_list
     list_tools
     list_skills
+    json_output
     list_models
     list_providers
     provider

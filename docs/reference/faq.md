@@ -133,7 +133,7 @@ The tool is written for aia 1.x. Change `param :x, desc: "…"` to `parameter :x
 
 ### `Warning: Skill 'x' not found in …` / `Warning: SKILL.md not found in …`
 
-A skill named with `-s` or `/skill` isn't a subdirectory of your skills directory, or the subdirectory has no `SKILL.md`. Run `aia --list-skills`. Remember that the skills directory is `~/.prompts/skills` unless you set `skills.dir` / `--skills-dir`; it doesn't follow `--prompts-dir`.
+A skill named with `-s` or `/skill` isn't a subdirectory of your skills directory, or the subdirectory has no `SKILL.md`. Run `aia --list-skills`; folders without a `SKILL.md` are listed under **Problems** at the end. Remember that the skills directory is `~/.prompts/skills` unless you set `skills.dir` / `--skills-dir`; it doesn't follow `--prompts-dir`.
 
 ### `Warning: configured plugins directory does not exist: …`
 

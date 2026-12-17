@@ -322,6 +322,7 @@ aia --fuzzy
 | `--thinking` | Show raw reasoning blocks from local models (default: off) | `aia --chat --thinking -m ollama/qwen3:latest` |
 | `--mcp-list` | List configured MCP servers and exit | `aia --mcp-list` |
 | `--list-tools` | List available tools and exit | `aia --require shared_tools --list-tools` |
+| `--json` | Print `--list-skills`, `--list-roles`, `--list-tools` or `--mcp-list` output as JSON | `aia --list-skills --json` |
 | `--help` | Show complete help | `aia --help` |
 
 ### Directory Structure
@@ -530,6 +531,7 @@ The configuration schema is defined in [defaults.yml](lib/aia/config/defaults.ym
 | `--list-roles` | List available role files and exit |
 | `--list-sessions` | List saved chat sessions and exit |
 | `--list-tools` | List available tools and exit |
+| `--json` | Print the listing options' output as JSON |
 | `--version` | Show version and exit |
 | `-h`, `--help` | Show help and exit |
 

@@ -44,4 +44,8 @@ module AIA
   # Raised when a robot's LLM call fails during a batch (non-chat) pipeline
   # step; robot_lab shields the exception into reply text, this surfaces it
   class LLMError < Error; end
+
+  # Raised after a --json listing failed; the JSON error document is
+  # already on stdout, so this only sets the exit status and stderr note
+  class ListingError < Error; end
 end
