@@ -5,6 +5,33 @@
 require_relative '../test_helper'
 require_relative '../../lib/aia'
 
+class ToolFileLoadingTest < Minitest::Test
+  def test_syntax_error_warns_once_and_loads_the_next_file
+    Dir.mktmpdir('aia_tools', TEST_TMPDIR) do |dir|
+      broken = File.join(dir, 'broken_tool.rb')
+      valid = File.join(dir, 'valid_tool.rb')
+      File.write(broken, "class Broken < RubyLLM::Tool\n  def execute(\nend\n")
+      File.write(valid, "class ToolFileLoadingTest::NextTool < RubyLLM::Tool\n  def execute = :ok\nend\n")
+      config = AIA::Config.new
+      config.tools.paths = [broken, valid]
+      loader = AIA::ToolLoader.new
+
+      _out, err = capture_io do
+        loader.require_tool_files(config)
+        assert_equal :ok, NextTool.new.execute
+        loader.require_tool_files(config)
+      end
+
+      assert_equal 1, err.lines.size
+      assert_includes err, "Warning: Failed to load tool '#{broken}': "
+      assert_match(/syntax\s*error/i, err)
+    ensure
+      self.class.send(:remove_const, :NextTool) if defined?(NextTool)
+      $LOADED_FEATURES.delete(valid)
+    end
+  end
+end
+
 class ToolLoaderTest < Minitest::Test
   def setup
     @config = create_test_config
