@@ -117,8 +117,8 @@ module AIA
         else
           $stderr.puts "Warning: Tool file not found: #{path}"
         end
-      rescue LoadError, StandardError => e
-        $stderr.puts "Warning: Failed to load tool '#{path}': #{e.message}"
+      rescue ScriptError, StandardError => e
+        AIA.debug_warn("Warning: Failed to load tool '#{path}': #{e.message.lines.first.to_s.strip}")
       end
     end
 
