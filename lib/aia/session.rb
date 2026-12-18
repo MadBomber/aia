@@ -121,7 +121,9 @@ module AIA
     # Called automatically via at_exit registered in #start.
     # Safe to call multiple times.
     def cleanup
-      @mcp_manager&.close_all
+      # AIA.mcp_manager is set before connecting, so it is there even when
+      # interrupted before MCPConnectionManager.start returns.
+      (@mcp_manager || AIA.mcp_manager)&.close_all
       @filters&.each_value(&:cleanup)
     end
 
