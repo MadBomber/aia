@@ -16,7 +16,7 @@ export AIA_PLUGINS_DIR=path/to/plugins         # environment variable
 ```
 
 ```yaml
-# ~/.aia/config.yml
+# ~/.config/aia/aia.yml
 paths:
   plugins_dir: /path/to/plugins
 ```
