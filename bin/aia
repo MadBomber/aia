@@ -30,4 +30,10 @@ Signal.trap('INT') do
   exit 130
 end
 
+# Exit through at_exit on SIGTERM too, so MCP server processes are closed.
+Signal.trap('TERM') do
+  warn "\nTerminated. Exiting..."
+  exit 143
+end
+
 AIA.run

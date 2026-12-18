@@ -32,13 +32,16 @@ module AIA
       # @return [MCPConnectionManager]
       def start(config)
         manager = new
+        # Publish the manager before connecting so cleanup can reach it (and
+        # the servers it has spawned) if aia is interrupted mid-connect.
+        AIA.mcp_manager = manager
         unless config.flags&.no_mcp
           discovered = MCPDiscovery.new.discover(config)
           warn_unknown_mcp_use_names(config, discovered)
           manager.connect_all(discovered)
           manager.update_config if manager.connected?
         end
-        AIA.mcp_manager = manager
+        manager
       end
 
       # Warn when --mcp-use names don't match any configured server.
@@ -58,6 +61,7 @@ module AIA
 
     def initialize
       @servers        = {} # name => RubyLLM::MCP (connected)
+      @built          = [] # every server built, connected or not, so close_all can stop mid-handshake ones
       @server_tools   = {} # name => Array<RubyLLM::MCP::Tool>
       @failed_servers = []
       @connected      = false
@@ -167,10 +171,14 @@ module AIA
       @mutex.synchronize { @failed_servers.map { it[:name] } }
     end
 
-    # Close all connected servers (stopping stdio processes) and reset state.
+    # Close every server built (stopping stdio processes), including ones
+    # still connecting, and reset state. Safe to call from another thread
+    # while connect_all is running, e.g. from an at_exit handler after Ctrl-C.
     def close_all
-      servers.each { close_quietly(it) }
+      to_close = @mutex.synchronize { (@servers.values + @built).uniq }
+      to_close.each { close_quietly(it) }
       @mutex.synchronize do
+        @built        = []
         @servers      = {}
         @server_tools = {}
         @connected    = false
@@ -181,6 +189,7 @@ module AIA
 
     def reset_connection_state
       @servers        = {}
+      @built          = []
       @server_tools   = {}
       @failed_servers = []
     end
@@ -239,6 +248,7 @@ module AIA
       logger.info("MCP: connecting to '#{name}'...")
 
       server = RobotLab::MCP.build(MCPConfigNormalizer.normalize(server_config))
+      @mutex.synchronize { @built << server }
       tools  = Timeout.timeout(timeout) { server.tools }
       record_connected(name, server, tools, spinner)
     rescue Timeout::Error

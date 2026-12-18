@@ -331,6 +331,24 @@ class MCPConnectionManagerTest < Minitest::Test
     assert_empty @manager.servers
   end
 
+  # A server still mid-handshake (never recorded as connected) must be closed
+  # too, e.g. when aia is interrupted while connecting.
+  def test_close_all_closes_servers_still_connecting
+    hanging = FakeServer.new('slow')
+    release = Queue.new
+    hanging.define_singleton_method(:tools) { release.pop }
+    stub_build(hanging)
+
+    connecting = Thread.new { @manager.connect_all([config_for('slow', timeout: 30)]) }
+    Thread.pass until @manager.instance_variable_get(:@built).include?(hanging)
+
+    @manager.close_all
+
+    assert hanging.closed
+    release << []
+    connecting.join
+  end
+
   # ===================================================================
   # .start
   # ===================================================================
@@ -354,6 +372,20 @@ class MCPConnectionManagerTest < Minitest::Test
     assert_kind_of AIA::MCPConnectionManager, AIA::MCPConnectionManager.start(cfg)
     assert_equal ['fs'], cfg.connected_mcp_servers
     assert_equal({ 'fs' => 1 }, cfg.mcp_server_tool_counts)
+  end
+
+  def test_start_publishes_manager_before_connecting
+    cfg = start_config
+    AIA.stubs(:config).returns(cfg)
+    published = nil
+    AIA.stubs(:mcp_manager=).with { published = it }
+    fs = FakeServer.new('fs', tools: [FakeTool.new('t')])
+    seen = nil
+    RobotLab::MCP.stubs(:build).with { seen = published; true }.returns(fs)
+
+    AIA::MCPConnectionManager.start(cfg)
+
+    assert_kind_of AIA::MCPConnectionManager, seen
   end
 
   def test_start_with_no_mcp_connects_nothing
