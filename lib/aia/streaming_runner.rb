@@ -19,7 +19,7 @@ module AIA
     end
 
     # Run a robot with streaming output.
-    # Spinner shows until the first chunk arrives, then stops and
+    # Spinner shows until the first visible chunk arrives, then stops and
     # chunks are printed directly to stdout.
     #
     # @param robot [RobotLab::Robot, RobotLab::Network] the robot to run
@@ -27,66 +27,83 @@ module AIA
     # @param header [String] text printed before the first streamed chunk
     # @param spinner_message [String] spinner label
     # @param tools [Array<String>, nil] tool names to allow for this turn (nil = all)
-    # @return [Array(Object, String, Float)] [result, streamed_content_or_nil, elapsed_seconds]
-    # :reek:TooManyStatements -- one streaming turn: spinner lifecycle, chunk-filter closure, robot run with cleanup, timing
-    # :reek:DuplicateMethodCall -- @spinner.stop guards three distinct control paths (first chunk, exception, completion)
+    # @return [Array(Object, String or nil, Float)] [result, streamed_content_or_nil, elapsed_seconds]
     def run(robot, prompt, header: "\nAI:\n   ", spinner_message: "Processing...", tools: nil)
+      stream_answer(header, spinner_message, show_thinking: show_thinking?) do |streaming_block|
+        tools_param = resolve_tools_param(tools, robot)
+        begin
+          with_approval_spinner { robot.run(prompt, mcp: :inherit, tools: tools_param, &streaming_block) }
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          overrun_answer(e, robot)
+        end
+      end
+    end
+
+    private
+
+    def stream_answer(header, spinner_message, show_thinking:, &run)
+      streamed = []
       @spinner.reset
       @spinner.update(title: spinner_message)
       @spinner.auto_spin
       NarrationOutput.reset!
-      streamed = []
-      header_printed = false
-      in_think_block = false  # tracks position inside a <think>...</think> span across chunks
       start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      result, received_text = filter_chunks(run, show_thinking) do |text|
+        write_chunk(text, header, streamed)
+      end
+
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time
+      [result, streamed_content(result, streamed, received_text), elapsed]
+    ensure
+      @spinner.stop if streamed.empty?
+      NarrationOutput.reset!
+    end
+
+    def streamed_content(result, streamed, received_text)
+      return nil unless received_text
+      return streamed.join unless streamed.empty?
+
+      raw = result.raw if result.respond_to?(:raw)
+      return nil if raw.respond_to?(:halted?) && raw.halted? && raw.role == :tool && !raw.content.to_s.empty?
+
+      ''
+    end
+
+    def filter_chunks(run, show_thinking)
+      received_text = false
+      in_think_block, pending = false, ''
 
       streaming_block = proc do |chunk|
         text = chunk.respond_to?(:content) ? chunk.content.to_s : chunk.to_s
         next if text.empty?
 
+        received_text = true
         # qwen3 and similar local reasoning models embed thinking inline in the
         # content stream wrapped in <think>...</think> tags. Filter them out
-        # unless --thinking is on. Tag boundaries may split across chunks, so
-        # in_think_block persists across calls via the closure.
-        unless show_thinking?
-          text, in_think_block = filter_thinking(text, in_think_block)
-          next if text.empty?
+        # unless --thinking is on.
+        unless show_thinking
+          text, in_think_block, pending = filter_thinking(text, in_think_block, pending)
         end
-
-        unless header_printed
-          @spinner.stop
-          print header
-          header_printed = true
-        end
-
-        streamed << text
-        $stdout.print(text)
-        NarrationOutput.wrote(text)
+        yield text
       end
 
-      tools_param = resolve_tools_param(tools, robot)
-
-      begin
-        result = with_approval_spinner { robot.run(prompt, mcp: :inherit, tools: tools_param, &streaming_block) }
-      rescue Exception => e # rubocop:disable Lint/RescueException
-        @spinner.stop unless header_printed
-        result = overrun_answer(e, robot)
-      end
-
-      finish(header_printed)
-      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time
-      content = streamed.empty? ? nil : streamed.join
-      [result, content, elapsed]
+      result = run.call(streaming_block)
+      yield pending unless in_think_block
+      [result, received_text]
     end
 
-    private
+    def write_chunk(text, header, streamed)
+      return if text.empty?
 
-    # The run is over: stop a spinner no answer stopped. The line the answer
-    # left open is ended when the answer is presented, so narration starts
-    # no new line for it.
-    def finish(header_printed)
-      @spinner.stop unless header_printed
-      NarrationOutput.reset!
+      if streamed.empty?
+        @spinner.stop
+        print header
+      end
+
+      streamed << text
+      $stdout.print(text)
+      NarrationOutput.wrote(text)
     end
 
     # A call that completed but pushed the robot over its token or cost
@@ -170,29 +187,31 @@ module AIA
     #
     # @param text [String] raw chunk text
     # @param in_think_block [Boolean] whether a <think> tag is currently open
-    # @return [Array(String, Boolean)] [filtered_text, updated_in_think_block]
-    def filter_thinking(text, in_think_block)
+    # @param pending [String]
+    # @return [Array(String, Boolean, String)] [filtered_text, updated_in_think_block, pending]
+    def filter_thinking(text, in_think_block, pending = '')
+      text = pending + text unless pending.empty?
       output = +''
 
-      until text.empty?
-        if in_think_block
-          if (idx = text.index('</think>'))
-            in_think_block = false
-            text = text[(idx + '</think>'.length)..]
-          else
-            break  # entire remaining chunk is thinking — discard
-          end
-        elsif (idx = text.index('<think>'))
-          output << text[0...idx]
-          in_think_block = true
-          text = text[(idx + '<think>'.length)..]
+      loop do
+        tag = in_think_block ? '</think>' : '<think>'
+        if (idx = text.index(tag))
+          output << text[...idx] unless in_think_block
+          text = text[(idx + tag.length)..]
+          in_think_block = !in_think_block
         else
-          output << text
-          break
+          text, pending = split_pending_tag(text, tag)
+          output << text unless in_think_block
+          return [output, in_think_block, pending]
         end
       end
+    end
 
-      [output, in_think_block]
+    def split_pending_tag(text, tag)
+      idx = text.rindex('<')
+      return [text, ''] unless idx && tag.start_with?(text[idx..])
+
+      [text[...idx], text[idx..]]
     end
   end
 end
