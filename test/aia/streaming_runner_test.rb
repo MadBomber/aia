@@ -161,3 +161,135 @@ class StreamingRunnerTest < Minitest::Test
     end
   end
 end
+
+class StreamingRunnerThinkingTest < Minitest::Test
+  def test_every_split_of_the_opening_and_closing_tags
+    text = 'Hello <think>secret reasoning</think> world'
+    assert_stream 'Hello  world', [text]
+    (1...text.length).each do |cut|
+      assert_stream 'Hello  world', [text[...cut], text[cut..]]
+    end
+  end
+
+  def test_multiple_blocks_split_one_character_at_a_time
+    text = '你好<think>一</think>🌍<think>二</think>！'
+    assert_stream '你好🌍！', [text]
+    assert_stream '你好🌍！', text.chars
+  end
+
+  def test_mismatched_prefixes_and_empty_chunks
+    assert_stream 'a <thing> b', ['a <thi', '', 'ng><th', '', 'ink>x</thi', 's></thi', '', 'nk> b']
+  end
+
+  def test_flushes_incomplete_opening_tags
+    assert_stream '<', ['<']
+    assert_stream '1 <', ['1 ', '<']
+    assert_stream 'text<think', ['text<', 'thi', 'nk']
+  end
+
+  def test_no_streamed_text_returns_nil
+    assert_stream nil, []
+    assert_stream nil, ['', '']
+    assert_stream nil, [RubyLLM::Chunk.new(role: :assistant, content: nil)]
+  end
+
+  def test_fully_filtered_stream_returns_an_empty_string_without_a_header
+    assert_stream '', ['<think>secret</think>']
+    assert_stream '', ['<thi', 'nk>secret</thi', 'nk>']
+  end
+
+  def test_halted_tool_reply_is_left_to_the_presenter_after_hidden_text
+    result = halted_tool_result('Filed', reply: 'Filed')
+    assert_stream nil, ['<think>secret</think>'], result: result
+    assert_stream nil, ['<thi', 'nk>secret</thi', 'nk>'], result: result
+    assert_stream 'Ready', ['<think>secret</think>Ready'], result: result
+  end
+
+  def test_empty_halted_tool_result_does_not_reveal_the_assistant_reply_from_history
+    result = halted_tool_result('', reply: '<think>secret</think>')
+    assert_stream '', ['<think>secret</think>'], result: result
+    assert_stream '', ['<thi', 'nk>secret</thi', 'nk>'], result: result
+  end
+
+  def test_unclosed_thinking_stays_hidden_and_does_not_affect_the_next_turn
+    assert_stream '', ['<think>secret</th']
+    assert_stream 'ink>answer', ['ink>answer']
+    assert_stream 'visible', ['visible<think>secret<']
+  end
+
+  def test_show_thinking_keeps_the_original_text
+    text = '<think>reasoning</think>answer<'
+    assert_stream text, text.chars, show_thinking: true
+    assert_stream 'answer<', text.chars
+  end
+
+  def test_first_visible_text_stops_the_spinner_without_waiting_for_the_next_tag
+    capture_io do
+      _, content = stream do |write|
+        write.call(RubyLLM::Chunk.new(role: :assistant, content: '<thi'))
+        write.call(RubyLLM::Chunk.new(role: :assistant, content: 'nk>hidden</thi'))
+        assert_empty $stdout.string
+        assert spinner.spinning?
+
+        write.call(RubyLLM::Chunk.new(role: :assistant, content: 'nk>visible<'))
+        assert_equal 'AI: visible', $stdout.string
+        assert spinner.done?
+      end
+      assert_equal 'AI: visible<', $stdout.string
+      assert_equal 'visible<', content
+    end
+  end
+
+  def test_interrupted_stream_stops_the_spinner_without_flushing_a_partial_tag
+    stdout, = capture_io do
+      assert_raises(EOFError) do
+        stream do |write|
+          IO.pipe do |reader, writer|
+            writer.write('<thi')
+            writer.close
+            loop { write.call(reader.readpartial(4)) }
+          end
+        end
+      end
+    end
+    assert_empty stdout
+    assert spinner.done?
+    assert_stream 'nk>answer', ['nk>answer']
+  end
+
+  private
+
+  def stream(show_thinking: false, &)
+    @runner ||= AIA::StreamingRunner.new
+    @runner.send(:stream_answer, 'AI: ', 'Processing...', show_thinking:, &)
+  end
+
+  def spinner
+    @runner.instance_variable_get(:@spinner)
+  end
+
+  def halted_tool_result(content, reply:)
+    raw = RubyLLM::Message.new(role: :tool, content: content, tool_call_id: 'file', finish_reason: :halted)
+    output = RobotLab::TextMessage.new(role: 'assistant', content: reply)
+    RobotLab::RobotResult.new(robot_name: 'Filer', output: [output], raw: raw)
+  end
+
+  def assert_stream(expected, chunks, show_thinking: false, result: nil)
+    content = nil
+    stdout, = capture_io do
+      returned, content = stream(show_thinking:) do |write|
+        chunks.each(&write)
+        result
+      end
+      assert_same result, returned if result
+    end
+
+    expected_output = expected.to_s.empty? ? '' : "AI: #{expected}"
+    assert_equal expected_output, stdout, chunks.inspect
+    if expected.nil?
+      assert_nil content
+    else
+      assert_equal expected, content
+    end
+  end
+end
