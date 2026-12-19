@@ -93,7 +93,9 @@ end
 
 class SpawnedSpecialistTest < Minitest::Test
   def setup
-    AIA.stubs(:config).returns(OpenStruct.new(models: [OpenStruct.new(name: 'gpt-4o-mini')]))
+    config = AIA::Config.new
+    config.models = AIA::Config::TO_MODEL_SPECS.call(['gpt-4o-mini'])
+    AIA.stubs(:config).returns(config)
     AIA.stubs(:task_coordinator).returns(nil)
     AIA::ToolApprover.stubs(:options).returns({})
     @ui = mock('ui')
@@ -101,12 +103,18 @@ class SpawnedSpecialistTest < Minitest::Test
     @tracker = mock('tracker')
     @tracker.stubs(:record_turn)
     @primary = mock('primary')
+    @primary.stubs(:model).returns('gpt-4o-mini')
+    @primary.stubs(:provider).returns(nil)
     @primary.stubs(:name).returns('Tobor')
     @primary.stubs(:chief).returns(@primary)
     @primary.stubs(:respond_to?).with(:bus).returns(true)
     @primary.stubs(:bus).returns(mock('bus'))
     @specialist = mock('specialist')
     @specialist.stubs(:run).returns(OpenStruct.new(reply: 'done'))
+  end
+
+  def teardown
+    AIA.unstub(:config)
   end
 
   def run_spawn(spec)
@@ -120,6 +128,18 @@ class SpawnedSpecialistTest < Minitest::Test
     AIA::Crew.stubs(:chief_local_tools).with(@primary).returns([tool])
     AIA::Crew.stubs(:chief_mcp).with(@primary).returns({ mcp: [server] })
     @primary.expects(:spawn).with(has_entries(local_tools: [tool], mcp: [server])).returns(@specialist)
+
+    assert_equal 'done', run_spawn(name: 'helper')
+  end
+
+  def test_specialist_inheriting_a_provider_with_its_own_tools_drops_tools_and_mcp
+    @primary.stubs(:provider).returns('agent')
+    AIA::Crew.stubs(:chief_local_tools).returns([:tool])
+    AIA::Crew.stubs(:chief_mcp).returns({ mcp: [{ name: 'server' }] })
+    AIA::ProviderRegistry.stubs(:providers).returns('agent' => stub(accepts_tools?: false))
+    AIA::RobotFactory.stubs(:ensure_provider_loaded)
+    AIA::RobotFactory.expects(:notice_tools_dropped).with('agent', ['tools', 'MCP servers'])
+    @primary.expects(:spawn).with(has_entries(local_tools: [], mcp: [])).returns(@specialist)
 
     assert_equal 'done', run_spawn(name: 'helper')
   end

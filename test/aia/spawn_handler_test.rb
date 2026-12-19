@@ -10,11 +10,8 @@ class SpawnHandlerTest < Minitest::Test
     # Spawned specialists get the chief's tools and MCP servers (see chat_crew_fixes_test.rb).
     AIA::Crew.stubs(:chief_local_tools).returns([])
     AIA::Crew.stubs(:chief_mcp).returns({})
-    @config = OpenStruct.new(
-      flags: OpenStruct.new(chat: false, debug: false, verbose: false),
-      models: [OpenStruct.new(name: 'gpt-4o-mini')],
-      mcp_servers: []
-    )
+    @config = AIA::Config.new
+    @config.models = AIA::Config::TO_MODEL_SPECS.call(['gpt-4o-mini'])
     AIA.stubs(:config).returns(@config)
     @turn_state = AIA::TurnState.new
     AIA.stubs(:turn_state).returns(@turn_state)
@@ -30,13 +27,18 @@ class SpawnHandlerTest < Minitest::Test
     AIA::ToolApprover.stubs(:options).returns({}) # covered by test_spawn_passes_tool_approval_options
   end
 
+  def teardown
+    AIA.unstub(:config)
+  end
+
   def test_spawn_passes_tool_approval_options
     approval = { tool_approval: :approve }
     AIA::ToolApprover.stubs(:options).returns(approval)
     specialist = mock('specialist')
     specialist.stubs(:run).returns(OpenStruct.new(reply: "answer"))
     primary = build_primary
-    primary.expects(:spawn).with(name: "helper", system_prompt: "You are helper.", **approval).returns(specialist)
+    primary.expects(:spawn).with(name: "helper", system_prompt: "You are helper.",
+                                 config: responds_with(:tool_approval, :approve)).returns(specialist)
 
     handler = AIA::SpawnHandler.new(robot: primary, ui_presenter: @ui, tracker: @tracker)
     spec = { name: "helper", model: nil, provider: nil, system_prompt: nil }
@@ -49,6 +51,7 @@ class SpawnHandlerTest < Minitest::Test
     specialist.stubs(:run).returns(OpenStruct.new(reply: "Expert answer here"))
 
     primary = mock('primary')
+    primary.stubs(model: 'gpt-4o-mini', provider: nil)
     primary.stubs(:name).returns("Alice")
     primary.stubs(:respond_to?).with(:bus).returns(false)
     primary.stubs(:bus).returns(nil)
@@ -57,6 +60,7 @@ class SpawnHandlerTest < Minitest::Test
     primary.stubs(:network?).returns(false)
     primary.expects(:spawn).with(
       name: "security_expert",
+      config: instance_of(RobotLab::RunConfig),
       system_prompt: "You are a security_expert specialist. Answer precisely within your domain of expertise."
     ).returns(specialist)
 
@@ -78,6 +82,7 @@ class SpawnHandlerTest < Minitest::Test
       name: "researcher",
       system_prompt: "You are a careful researcher",
       model: "qwen3.6:latest",
+      config: responds_with(:max_tokens, nil),
       provider: "ollama"
     ).returns(specialist)
 
@@ -97,7 +102,8 @@ class SpawnHandlerTest < Minitest::Test
     primary = build_primary
     # No model in the spec → spawn called without model/provider so robot_lab
     # inherits the parent's. Default instruction when no system prompt given.
-    primary.expects(:spawn).with(name: "helper", system_prompt: "You are helper.").returns(specialist)
+    primary.expects(:spawn).with(name: "helper", system_prompt: "You are helper.",
+                                 config: responds_with(:max_tokens, 32_767)).returns(specialist)
 
     handler = AIA::SpawnHandler.new(robot: primary, ui_presenter: @ui, tracker: @tracker)
     spec = { name: "helper", model: nil, provider: nil, system_prompt: nil }
@@ -112,6 +118,7 @@ class SpawnHandlerTest < Minitest::Test
     specialist.stubs(:run).returns(OpenStruct.new(reply: "Database insight"))
 
     primary = mock('primary')
+    primary.stubs(model: 'gpt-4o-mini', provider: nil)
     primary.stubs(:name).returns("Alice")
     primary.stubs(:respond_to?).with(:bus).returns(true)
     primary.stubs(:bus).returns(mock('bus'))
@@ -126,6 +133,7 @@ class SpawnHandlerTest < Minitest::Test
 
     primary.expects(:spawn).with(
       name: "database_expert",
+      config: instance_of(RobotLab::RunConfig),
       system_prompt: "You are a database optimization specialist."
     ).returns(specialist)
 
@@ -143,6 +151,7 @@ class SpawnHandlerTest < Minitest::Test
     specialist.stubs(:run).returns(OpenStruct.new(reply: "Answer"))
 
     primary = mock('primary')
+    primary.stubs(model: 'gpt-4o-mini', provider: nil)
     primary.stubs(:name).returns("Alice")
     primary.stubs(:respond_to?).with(:bus).returns(true)
     primary.stubs(:bus).returns(mock('bus'))
@@ -165,6 +174,7 @@ class SpawnHandlerTest < Minitest::Test
     specialist.stubs(:run).returns(OpenStruct.new(reply: "Answer"))
 
     primary = mock('primary')
+    primary.stubs(model: 'gpt-4o-mini', provider: nil)
     primary.stubs(:name).returns("Alice")
     primary.stubs(:respond_to?).with(:bus).returns(true)
     primary.stubs(:bus).returns(mock('bus'))
@@ -201,6 +211,7 @@ class SpawnHandlerTest < Minitest::Test
     AIA.stubs(:task_coordinator).returns(coordinator)
 
     primary = mock('primary')
+    primary.stubs(model: 'gpt-4o-mini', provider: nil)
     primary.stubs(:name).returns("Alice")
     primary.stubs(:respond_to?).with(:bus).returns(true)
     primary.stubs(:bus).returns(mock('bus'))
@@ -225,6 +236,7 @@ class SpawnHandlerTest < Minitest::Test
     specialist.stubs(:run).returns(OpenStruct.new(reply: "Answer"))
 
     primary = mock('primary')
+    primary.stubs(model: 'gpt-4o-mini', provider: nil)
     primary.stubs(:name).returns("Alice")
     primary.stubs(:respond_to?).with(:bus).returns(true)
     primary.stubs(:bus).returns(mock('bus'))
@@ -249,6 +261,7 @@ class SpawnHandlerTest < Minitest::Test
     end
 
     primary = mock('primary')
+    primary.stubs(model: 'gpt-4o-mini', provider: nil)
     primary.stubs(:name).returns("Alice")
     primary.stubs(:respond_to?).with(:bus).returns(true)
     primary.stubs(:bus).returns(mock('bus'))
@@ -293,6 +306,7 @@ class SpawnHandlerTest < Minitest::Test
   # A primary robot mock that is its own chief and already on a bus.
   def build_primary
     primary = mock('primary')
+    primary.stubs(model: 'gpt-4o-mini', provider: nil)
     primary.stubs(:name).returns("Tobor")
     primary.stubs(:respond_to?).with(:bus).returns(true)
     primary.stubs(:bus).returns(mock('bus'))

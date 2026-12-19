@@ -81,17 +81,12 @@ module AIA
       end
     end
 
-    # Spawn a specialist from the chief with the chief's tools, the tool
-    # approval settings and the robot guards, evicting the oldest cached
-    # specialist when the cache is full.
+    # Give a new specialist the session settings for its own model.
     def spawn_specialist(primary, role, instruction, spawn_opts)
-      config = AIA.config
       evict_oldest! if @spawned.size >= MAX_CACHE_SIZE
       primary.spawn(
         name: role, system_prompt: instruction,
-        **chief_tool_opts(primary),
-        **ToolApprover.options(config),
-        **RobotFactory.infra_options(config), **spawn_opts
+        **RobotFactory.spawn_options(primary, **chief_tool_opts(primary), **spawn_opts)
       )
     end
 
