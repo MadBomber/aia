@@ -166,9 +166,7 @@ module AIA
         RobotSettings.run_config_params(config)
       end
 
-      # Build options that give a robot spawned from another (Robot#spawn:
-      # crew recruits, /spawn specialists) the same robot guards as the robots
-      # built through build_run_config. Empty when no guard is set.
+      # Guard-only options. Empty when no guard is set.
       #
       # @param config [AIA::Config]
       # @return [Hash] {config: RobotLab::RunConfig} or {}
@@ -290,6 +288,23 @@ module AIA
         opts[:provider] = resolve_provider(spec) if spec.provider
         opts = without_tools(spec, opts) unless provider_accepts_tools?(spec.provider)
         RobotLab.build(model: spec.name, **opts)
+      end
+
+      # Robot#spawn inherits the parent's model and provider together. An
+      # explicit model replaces both, even when its provider is nil.
+      #
+      # @param parent [RobotLab::Robot] the robot spawning the child
+      # @param opts [Hash] child model overrides, tools, MCP and skills
+      # @return [Hash] options for Robot#spawn
+      def spawn_options(parent, **opts)
+        spec = if opts[:model]
+                 ModelSpec.new(name: opts[:model], provider: opts[:provider])
+               else
+                 ModelSpec.new(name: parent.model, provider: parent.provider)
+               end
+        resolve_provider(spec) if spec.provider
+        opts[:config] = build_run_config(AIA.config, spec)
+        provider_accepts_tools?(spec.provider) ? opts : without_tools(spec, opts)
       end
 
       # Whether a provider can take RubyLLM tools. Agent-CLI providers

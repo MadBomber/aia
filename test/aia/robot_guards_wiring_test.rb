@@ -76,14 +76,25 @@ class RobotGuardsWiringTest < Minitest::Test
   end
 
   def test_crew_recruit
+    @config.llm.temperature = 0.3
+    @config.llm.top_p = 0.5
     chief = AIA::RobotBuilder.build(@config, namer: AIA::RobotNamer.new)
     crew  = AIA::RobotFactory.build_crew(chief)
     AIA.stubs(:client).returns(crew)
 
-    assert_guarded AIA::Crew.recruit(name: 'helper')
+    helper = AIA::Crew.recruit(name: 'helper')
+    assert_guarded helper
+    assert_equal 0.3, helper.chat.temperature
+    assert_equal 32_767, helper.chat.max_output_tokens
+    assert_equal 0.5, helper.chat.provider_options[:top_p]
+  ensure
+    AIA.unstub(:config)
   end
 
   def test_spawn_specialist
+    @config.llm.temperature = 0.4
+    @config.llm.max_tokens = 1234
+    @config.llm.frequency_penalty = 0.2
     chief = AIA::RobotBuilder.build(@config, namer: AIA::RobotNamer.new)
     crew  = AIA::RobotFactory.build_crew(chief)
     spawned = nil
@@ -93,6 +104,11 @@ class RobotGuardsWiringTest < Minitest::Test
     handler.handle(AIA::HandlerContext.new(prompt: 'q', specialist_type: 'expert'))
 
     assert_guarded spawned
+    assert_equal 0.4, spawned.chat.temperature
+    assert_equal 1234, spawned.chat.max_output_tokens
+    assert_equal 0.2, spawned.chat.provider_options[:frequency_penalty]
+  ensure
+    AIA.unstub(:config)
   end
 
   def test_verification_robots
