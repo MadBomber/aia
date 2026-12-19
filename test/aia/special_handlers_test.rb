@@ -575,14 +575,17 @@ class SpawnHandlerIntegrationTest < Minitest::Test
     @tracker = mock('tracker')
     @tracker.stubs(:record_turn)
 
-    @config = OpenStruct.new(
-      models: [OpenStruct.new(name: 'gpt-4o')]
-    )
+    @config = AIA::Config.new
+    @config.models = AIA::Config::TO_MODEL_SPECS.call(['gpt-4o'])
     AIA.stubs(:config).returns(@config)
     AIA.stubs(:task_coordinator).returns(nil)
   end
 
   # --- With explicit specialist type ---
+
+  def teardown
+    AIA.unstub(:config)
+  end
 
   def test_spawn_explicit_specialist
     primary = mock_robot('Primary')
@@ -776,6 +779,8 @@ class SpawnHandlerIntegrationTest < Minitest::Test
 
   def mock_robot(name)
     robot = mock(name)
+    robot.stubs(:model).returns('gpt-4o')
+    robot.stubs(:provider).returns(nil)
     robot.stubs(:name).returns(name)
     robot.stubs(:bus).returns(nil)
     robot.stubs(:respond_to?).returns(true)

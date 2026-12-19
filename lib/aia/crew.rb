@@ -160,10 +160,11 @@ module AIA
     # @param spec [Hash] the recruit spec
     # @return [Hash]
     def recruit_options(chief, spec)
-      config = AIA.config
-      { local_tools: DurableMemory.fresh(chief_local_tools(chief)),
-        **SkillsAuto.build_options(spec[:skills]), **chief_mcp(chief),
-        **ToolApprover.options(config), **RobotFactory.infra_options(config), **model_opts(spec) }
+      RobotFactory.spawn_options(
+        chief,
+        local_tools: DurableMemory.fresh(chief_local_tools(chief)),
+        **SkillsAuto.build_options(spec[:skills]), **chief_mcp(chief), **model_opts(spec)
+      )
     end
 
     def chief_local_tools(chief)

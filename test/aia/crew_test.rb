@@ -6,6 +6,9 @@ require_relative '../../lib/aia'
 class CrewTest < Minitest::Test
   def setup
     @chief = stub_robot('Tobor')
+    @chief.stubs(:model).returns('gpt-4o-mini')
+    @chief.stubs(:provider).returns(nil)
+    AIA.stubs(:config).returns(AIA::Config.new)
     # The chief exposes its tools/MCP so recruits can inherit them.
     @chief.stubs(:respond_to?).with(:local_tools).returns(true)
     @chief.stubs(:local_tools).returns([])
@@ -20,11 +23,40 @@ class CrewTest < Minitest::Test
     AIA::ToolApprover.stubs(:options).returns({}) # covered by test_recruit_passes_tool_approval_options
   end
 
+  def teardown
+    AIA.unstub(:config)
+  end
+
+  def test_recruit_on_a_provider_with_its_own_tools_drops_both_tool_sources
+    @chief.stubs(:local_tools).returns([:tool])
+    @chief.stubs(:mcp_config).returns([{ name: 'server' }])
+    AIA::ProviderRegistry.stubs(:providers).returns('agent' => stub(accepts_tools?: false))
+    AIA::RobotFactory.stubs(:ensure_provider_loaded)
+    AIA::RobotFactory.expects(:notice_tools_dropped).with('agent', ['tools', 'MCP servers'])
+    helper = stub_robot('helper')
+    expected = has_entries(local_tools: [], mcp: [], model: 'default', provider: 'agent')
+    @chief.expects(:spawn).with(expected).returns(helper)
+    @crew.expects(:add_robot).with(helper)
+
+    AIA::Crew.recruit(name: 'helper', model: 'default', provider: 'agent')
+  end
+
+  def test_explicit_cloud_model_clears_the_chiefs_local_provider
+    @chief.stubs(:provider).returns('ollama')
+    helper = stub_robot('helper')
+    expected = has_entries(model: 'gpt-4o-mini', provider: nil, config: responds_with(:max_tokens, 32_767))
+    @chief.expects(:spawn).with(expected).returns(helper)
+    @crew.expects(:add_robot).with(helper)
+
+    AIA::Crew.recruit(name: 'helper', model: 'gpt-4o-mini')
+  end
+
   def test_recruit_passes_tool_approval_options
     approval = { tool_approval: :deny, on_tool_approval: -> { true } }
     AIA::ToolApprover.stubs(:options).returns(approval)
     helper = stub_robot('helper')
-    @chief.expects(:spawn).with(name: 'helper', system_prompt: 'You are helper.', local_tools: [], **approval).returns(helper)
+    @chief.expects(:spawn).with(name: 'helper', system_prompt: 'You are helper.', local_tools: [],
+                                config: responds_with(:to_h, has_entries(approval))).returns(helper)
     @crew.expects(:add_robot).with(helper)
 
     AIA::Crew.recruit(name: 'helper')
@@ -34,7 +66,7 @@ class CrewTest < Minitest::Test
     joker = stub_robot('joker')
     @chief.expects(:spawn).with(
       name: 'joker', system_prompt: 'You are funny', local_tools: [],
-      model: 'qwen3.6:latest', provider: 'ollama'
+      model: 'qwen3.6:latest', provider: 'ollama', config: responds_with(:max_tokens, nil)
     ).returns(joker)
     @crew.expects(:add_robot).with(joker)
 
@@ -47,7 +79,8 @@ class CrewTest < Minitest::Test
 
   def test_recruit_inherits_model_and_defaults_prompt_when_absent
     helper = stub_robot('helper')
-    @chief.expects(:spawn).with(name: 'helper', system_prompt: 'You are helper.', local_tools: []).returns(helper)
+    @chief.expects(:spawn).with(name: 'helper', system_prompt: 'You are helper.', local_tools: [],
+                                config: instance_of(RobotLab::RunConfig)).returns(helper)
     @crew.expects(:add_robot).with(helper)
 
     AIA::Crew.recruit(name: 'helper')
@@ -61,7 +94,8 @@ class CrewTest < Minitest::Test
 
     recruit = stub_robot('helper')
     @chief.expects(:spawn)
-          .with(name: 'helper', system_prompt: 'You are helper.', local_tools: [tool], mcp: servers)
+          .with(name: 'helper', system_prompt: 'You are helper.', local_tools: [tool], mcp: servers,
+                config: instance_of(RobotLab::RunConfig))
           .returns(recruit)
     @crew.expects(:add_robot).with(recruit)
 
@@ -69,13 +103,13 @@ class CrewTest < Minitest::Test
   end
 
   def test_recruit_with_skills_uses_skill_content_as_system_prompt
-    AIA.stubs(:config).returns(Object.new)
     AIA::SkillUtils.stubs(:skills_base_dir).returns('/skills')
     AIA::SkillUtils.stubs(:find_skill_dir).with('security', '/skills').returns('/skills/security')
     AIA::SkillUtils.stubs(:load_skills_content).with(%w[security], '/skills').returns('Audit for vulns.')
 
     reviewer = stub_robot('reviewer')
-    @chief.expects(:spawn).with(name: 'reviewer', system_prompt: 'Audit for vulns.', local_tools: []).returns(reviewer)
+    @chief.expects(:spawn).with(name: 'reviewer', system_prompt: 'Audit for vulns.', local_tools: [],
+                                config: instance_of(RobotLab::RunConfig)).returns(reviewer)
     @crew.expects(:add_robot).with(reviewer)
 
     AIA::Crew.recruit(name: 'reviewer', skills: %w[security])
