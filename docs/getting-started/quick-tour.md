@@ -3,7 +3,7 @@
 A ten-minute walk through the things you'll do with AIA most often. Each stop links to the chapter that covers it in depth. You only need AIA installed and one API key (see [Installation](installation.md)).
 
 !!! tip "Follow along without clutter"
-    The examples pass `--no-output` so AIA doesn't also write each answer to `./temp.md`. If you've already set `output.file: ~` in your config file, you can leave it off.
+    The examples pass `--no-output` so AIA doesn't also write each answer to `./temp.md`. If you've already set `output.file: false` in your config file, you can leave it off.
 
 ## 1. Ask a question
 

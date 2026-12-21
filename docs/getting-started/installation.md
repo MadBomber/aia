@@ -92,11 +92,11 @@ prompts:
   dir: ~/.prompts
 
 output:
-  file: ~          # don't write responses to ./temp.md
+  file: false      # don't write responses to ./temp.md
 ```
 
-!!! tip "Why `output.file: ~`?"
-    By default AIA also writes every response to a file named `temp.md` in the current directory. Setting `output.file` to `~` (YAML for "nothing") turns that off. See [Output, History and Usage](../everyday/output-and-history.md).
+!!! tip "Why `output.file: false`?"
+    By default AIA also writes every response to a file named `temp.md` in the current directory. Setting `output.file` to `false` turns that off. A YAML null (`~`) leaves the default in place. See [Output, History and Usage](../everyday/output-and-history.md).
 
 You can capture the full set of settings AIA is using into a file to see what's available:
 
