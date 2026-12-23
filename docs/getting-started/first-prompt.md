@@ -33,7 +33,7 @@ Two things to notice:
 - **Extra arguments are context files.** Everything after the prompt ID must be an existing file. AIA appends each one to the prompt.
 
 !!! note "About `--no-output`"
-    Without it, AIA also writes the response to `./temp.md`. That's handy when you want to keep an answer, and noise when you don't. You can turn it off permanently with `output.file: ~` in your config file. See [Output, History and Usage](../everyday/output-and-history.md).
+    Without it, AIA also writes the response to `./temp.md`. That's handy when you want to keep an answer, and noise when you don't. You can turn it off by default with `output.file: false` in your config file. See [Output, History and Usage](../everyday/output-and-history.md).
 
 ## Step 2: Add a parameter
 

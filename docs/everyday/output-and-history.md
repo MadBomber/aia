@@ -27,13 +27,13 @@ AI: Section 4, the vendor migration...
 | The default `temp.md` | `-o` with no file name. Put it last or before another option: `aia -o summarize notes.txt` takes `summarize` as the output file name |
 | No output file at all | `--no-output` |
 | To add to the file instead of replacing it | `--append` (`-a`); `--no-append` to switch it back off |
-| No output file, ever | `output.file: ~` in your config file |
+| No output file by default | `output.file: false` in your config file |
 | To always append | `output.append: true` in your config file |
 
 ```yaml
 # ~/.config/aia/aia.yml
 output:
-  file: ~          # stop writing ./temp.md
+  file: false      # stop writing ./temp.md
 ```
 
 !!! tip "Keep a running journal"
