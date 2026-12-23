@@ -159,7 +159,7 @@ A setting asks for an optional robot_lab extension gem that is not installed (th
 
 robot_lab reads AgentSkills from `~/.prompts/skills` only, so with `skills.dir` pointing elsewhere AIA stays in `inline` mode. Move the skills there, or leave `skills.mode` at `inline`.
 
-### `ERROR: The shell 'tcsh' is not supported or the completion script is missing.`
+### `ERROR: The shell 'tcsh' is not supported (use bash, zsh or fish).`
 
 `--completion` supports `bash`, `zsh` and `fish`.
 

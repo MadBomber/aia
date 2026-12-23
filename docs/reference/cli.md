@@ -951,7 +951,7 @@ Print a tab-completion script for `bash`, `zsh` or `fish` and exit. Any other sh
 
 ```console
 $ aia --completion tcsh
-ERROR: The shell 'tcsh' is not supported or the completion script is missing.
+ERROR: The shell 'tcsh' is not supported (use bash, zsh or fish).
 ```
 
 ### `--json`
