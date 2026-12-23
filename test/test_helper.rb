@@ -17,12 +17,27 @@ ENV["TMPDIR"] = TEST_TMPDIR
 ENV["TMP"]    = TEST_TMPDIR
 ENV["TEMP"]   = TEST_TMPDIR
 
+# Keep the developer's own settings out of the suite: an exported AIA_*
+# variable or ~/.config/aia/aia.yml would otherwise override the defaults the
+# tests assert on. The config loader falls back to ~/.config when nothing
+# exists under XDG_CONFIG_HOME, so the stand-in file has to be there.
+TEST_XDG_CONFIG_HOME = File.join(TEST_TMPDIR, "xdg_config") unless defined?(TEST_XDG_CONFIG_HOME)
+FileUtils.mkdir_p(File.join(TEST_XDG_CONFIG_HOME, "aia"))
+File.write(File.join(TEST_XDG_CONFIG_HOME, "aia", "aia.yml"), "{}\n")
+ENV["XDG_CONFIG_HOME"] = TEST_XDG_CONFIG_HOME
+ENV.delete_if { |name, _| name.start_with?("AIA_") }
+
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 
 require "minitest/autorun"
 require "minitest/reporters"
 require "mocha/minitest"
 require "lumberjack"
+
+# Tests build robots on ruby_llm's claude_code provider, which must be told
+# whose login to use. They never call it.
+require "ruby_llm"
+RubyLLM.config.claude_code_home = Dir.home
 
 # rubocop:disable Style/FileOpen, Style/GlobalStdStream, Layout/LineLength
 $stdout = File.open("test_output.txt", "w").tap { |f| f.sync = true }
