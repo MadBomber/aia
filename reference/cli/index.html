@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -5772,7 +5772,7 @@
 </div>
 </div>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-64-1"><a id="__codelineno-64-1" name="__codelineno-64-1" href="#__codelineno-64-1"></a><span class="gp">$ </span>aia<span class="w"> </span>--completion<span class="w"> </span>tcsh
-</span><span id="__span-64-2"><a id="__codelineno-64-2" name="__codelineno-64-2" href="#__codelineno-64-2"></a><span class="go">ERROR: The shell 'tcsh' is not supported or the completion script is missing.</span>
+</span><span id="__span-64-2"><a id="__codelineno-64-2" name="__codelineno-64-2" href="#__codelineno-64-2"></a><span class="go">ERROR: The shell 'tcsh' is not supported (use bash, zsh or fish).</span>
 </span></code></pre></div>
 <h3 id="-json"><code>--json</code><a class="headerlink" href="#-json" title="Permanent link">&para;</a></h3>
 <p>Print the output of <code>--list-skills</code>, <code>--list-roles</code>, <code>--list-tools</code> or <code>--mcp-list</code> (including <code>--list-tools --mcp-list</code>) as one JSON document instead of text. The document is an object that starts with <code>schema_version</code> (<code>1</code>), <code>command</code> (for example <code>"list-skills"</code>) and <code>ok</code> (<code>true</code>); the fields that follow depend on the listing. Standard output carries only the document; progress messages and warnings go to stderr. If gathering the listing fails, AIA prints <code>{"schema_version": 1, "command": …, "ok": false, "error": "…"}</code> and exits with status 1.</p>
