@@ -2450,11 +2450,11 @@
 </span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span><span class="nt">dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">~/.prompts</span>
 </span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>
 </span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="nt">output</span><span class="p">:</span>
-</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">  </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">~</span><span class="w">          </span><span class="c1"># don't write responses to ./temp.md</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">  </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">      </span><span class="c1"># don't write responses to ./temp.md</span>
 </span></code></pre></div>
 <div class="admonition tip">
-<p class="admonition-title">Why <code>output.file: ~</code>?</p>
-<p>By default AIA also writes every response to a file named <code>temp.md</code> in the current directory. Setting <code>output.file</code> to <code>~</code> (YAML for "nothing") turns that off. See <a href="../../everyday/output-and-history/">Output, History and Usage</a>.</p>
+<p class="admonition-title">Why <code>output.file: false</code>?</p>
+<p>By default AIA also writes every response to a file named <code>temp.md</code> in the current directory. Setting <code>output.file</code> to <code>false</code> turns that off. A YAML null (<code>~</code>) leaves the default in place. See <a href="../../everyday/output-and-history/">Output, History and Usage</a>.</p>
 </div>
 <p>You can capture the full set of settings AIA is using into a file to see what's available:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>aia<span class="w"> </span>--dump<span class="w"> </span>my_settings.yml
