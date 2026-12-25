@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`/decompose` works when the model name includes a provider.** With a model such as `lms/openai/gpt-oss-20b`, aia looked the model up by its full prefixed name, logged `Unknown model`, and always answered "Prompt cannot be meaningfully decomposed".
+
 ## [2.6.4] - 2026-12-17
 
 Top-level `debug` and `verbose` in a prompt's front matter, a prompts directory that can change during a session, and `robot_lab` 0.6.3 as the minimum.
