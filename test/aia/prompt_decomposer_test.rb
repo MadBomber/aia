@@ -147,10 +147,34 @@ class PromptDecomposerTest < Minitest::Test
   # use ruby_llm 2.x's Model#supports?, or every model is treated as unsupported.
   def test_structured_output_reads_ruby_llm_capabilities
     decomposer = AIA::PromptDecomposer.new(mock('robot'))
-    AIA.stubs(:config).returns(OpenStruct.new(models: [OpenStruct.new(internal_id: 'claude-haiku-4-5')]))
+    AIA.stubs(:config).returns(OpenStruct.new(models: [AIA::ModelSpec.new(name: 'claude-haiku-4-5')]))
     assert decomposer.send(:structured_output?), 'claude-haiku-4-5 supports structured output'
 
-    AIA.stubs(:config).returns(OpenStruct.new(models: [OpenStruct.new(internal_id: 'no-such-model-xyz')]))
+    AIA.stubs(:config).returns(OpenStruct.new(models: [AIA::ModelSpec.new(name: 'no-such-model-xyz')]))
     refute decomposer.send(:structured_output?), 'an unknown model falls back to the JSON prompt path'
+  end
+
+  # internal_id keeps the provider prefix ("anthropic/claude-haiku-4-5"), which
+  # ruby_llm does not know as a model id; the spec's name and provider do.
+  def test_structured_output_with_a_provider_prefixed_model
+    AIA.stubs(:config).returns(OpenStruct.new(models: [prefixed_spec]))
+
+    assert AIA::PromptDecomposer.new(mock('robot')).send(:structured_output?)
+  end
+
+  def test_probe_robot_with_a_provider_prefixed_model
+    AIA.stubs(:config).returns(OpenStruct.new(models: [prefixed_spec]))
+    AIA::RobotFactory.stubs(:build_run_config).returns(:run_config)
+    RobotLab.expects(:build).with(
+      has_entries(name: 'decompose-probe', model: 'claude-haiku-4-5', provider: 'anthropic', config: :run_config)
+    ).returns(:probe)
+
+    assert_equal :probe, AIA::PromptDecomposer.new(mock('robot')).send(:build_probe_robot)
+  end
+
+  private
+
+  def prefixed_spec
+    AIA::ModelSpec.new(name: 'anthropic/claude-haiku-4-5', internal_id: 'anthropic/claude-haiku-4-5')
   end
 end
