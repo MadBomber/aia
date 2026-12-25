@@ -34,10 +34,9 @@ require "minitest/reporters"
 require "mocha/minitest"
 require "lumberjack"
 
-# Tests build robots on ruby_llm's claude_code provider, which must be told
-# whose login to use. They never call it.
+# Tests build robots on the claude_code provider. They never call it.
 require "ruby_llm"
-RubyLLM.config.claude_code_home = Dir.home
+require "ruby_llm/providers/claude_code"
 
 # rubocop:disable Style/FileOpen, Style/GlobalStdStream, Layout/LineLength
 $stdout = File.open("test_output.txt", "w").tap { |f| f.sync = true }
