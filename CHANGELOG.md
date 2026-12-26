@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`AIA_OUTPUT__FILE=false` turns the output file off.** The value was kept as the text `false`, so responses went to a file with that name in the current directory. `/config output.file false` had the same fault. `no`, `off` and `0` work too, as for on/off settings (#372).
+
 ## [2.6.4] - 2026-12-17
 
 Top-level `debug` and `verbose` in a prompt's front matter, a prompts directory that can change during a session, and `robot_lab` 0.6.3 as the minimum.
