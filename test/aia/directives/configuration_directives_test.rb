@@ -216,6 +216,17 @@ class ConfigurationDirectivesTest < Minitest::Test
     assert_equal 'none', real_config.robot.auto_compact
   end
 
+  def test_config_false_turns_the_output_file_off
+    real_config = AIA::Config.new
+    AIA.stubs(:config).returns(real_config)
+
+    capture_io { @instance.config(%w[output.file false]) }
+    assert_equal false, real_config.output.file
+
+    capture_io { @instance.config(%w[output out.md]) }
+    assert_equal 'out.md', real_config.output.file
+  end
+
   def test_config_flat_robot_key_is_typed
     real_config = AIA::Config.new
     AIA.stubs(:config).returns(real_config)
