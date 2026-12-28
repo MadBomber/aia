@@ -12,6 +12,9 @@
 module AIA
   # :reek:TooManyMethods -- class-level delegators mirror the instance API; each loading step is its own small, testable method
   class ToolLoader
+    # Abstract tool classes that never define #execute themselves.
+    ABSTRACT_TOOL_BASES = %w[RobotLab::Tool].freeze
+
     class << self
       # Returns the shared default instance, creating it on first call.
       def instance
@@ -164,7 +167,9 @@ module AIA
     def discover_tools
       return [] unless defined?(RubyLLM::Tool)
 
-      candidates = ObjectSpace.each_object(Class).select { |klass| klass < RubyLLM::Tool && !mcp_tool_class?(klass) }
+      candidates = ObjectSpace.each_object(Class).select do |klass|
+        klass < RubyLLM::Tool && !mcp_tool_class?(klass) && !ABSTRACT_TOOL_BASES.include?(klass.name)
+      end
       incomplete, complete = candidates.partition { |klass| !implements_execute?(klass) }
       warn_incomplete_tools(incomplete.map { |klass| klass.name || klass.inspect })
       complete.select { |klass| available_tool?(klass) }
