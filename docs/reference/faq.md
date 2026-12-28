@@ -205,7 +205,6 @@ Work through [Troubleshooting a setting](../configuration/precedence.md#troubles
 - A `config/aia.yml` in the current directory.
 - A YAML mistake in `~/.config/aia/aia.yml`: if the file can't be parsed aia ignores the whole file.
 - A `-c` file, which replaces your personal config entirely.
-- A key that has no effect in 2.0.0 — these are marked in [Configuration Keys](config-keys.md).
 
 `aia --dump /tmp/c.yml` shows the configuration aia ends up with.
 
