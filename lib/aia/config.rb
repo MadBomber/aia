@@ -98,7 +98,11 @@ module AIA
           end
         end
 
-        spec = spec.transform_keys(&:to_sym) if spec.respond_to?(:transform_keys)
+        unless spec.is_a?(Hash)
+          raise ConfigurationError, "Each entry in 'models' must be a string or a mapping, got #{spec.class}"
+        end
+
+        spec = spec.transform_keys(&:to_sym)
         name = spec[:name]
 
         model_counts[name] += 1
