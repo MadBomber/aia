@@ -1198,8 +1198,8 @@ EOF
 Assign different roles to different models using inline `model=role` syntax:
 
 ```bash
-# Different perspectives on the same design
-aia --model gpt-4o=architect,claude=security,gemini=performance design_doc.md
+# Save "Review the attached document." in ~/.prompts/review.md
+aia review --model gpt-4o=architect,claude-sonnet-4-6=security,gemini-2.5-pro=performance design_doc.md
 
 # Output shows each model with its role:
 # from: gpt-4o (architect)
@@ -1216,7 +1216,7 @@ aia --model gpt-4o=architect,claude=security,gemini=performance design_doc.md
 
 ```bash
 # Get optimistic, pessimistic, and realistic views
-aia --model gpt-4o=optimist,gpt-4o=pessimist,gpt-4o=realist business_plan.md
+aia review --model gpt-4o=optimist,gpt-4o=pessimist,gpt-4o=realist business_plan.md
 
 # Output shows instance numbers:
 # from: gpt-4o #1 (optimist)
@@ -1264,7 +1264,7 @@ mkdir -p ~/.prompts/roles/specialized
 echo "You are a senior software architect..." > ~/.prompts/roles/specialized/senior_architect.md
 
 # Use nested roles
-aia --model gpt-4o=specialized/senior_architect design.md
+aia review --model gpt-4o=specialized/senior_architect design.md
 ```
 
 **Using Config Files for Model Roles:**
@@ -1291,7 +1291,7 @@ models:
 Then simply run:
 
 ```bash
-aia design_doc.md  # Uses model configuration from config file
+aia review design_doc.md  # Uses model configuration from config file
 ```
 
 **Using Environment Variables:**
@@ -1303,7 +1303,7 @@ Set default model-role assignments via environment variable:
 export AIA_MODEL="gpt-4o=architect,claude=security,gemini=performance"
 
 # Or for a single command
-AIA_MODEL="gpt-4o=architect,claude=security" aia design.md
+AIA_MODEL="gpt-4o=architect,claude-sonnet-4-6=security" aia review design.md
 ```
 
 **Configuration Precedence:**
@@ -1685,15 +1685,13 @@ Usage:
 
 ### Tips from the Author
 
-#### The run Prompt
-```bash
-# ~/.prompts/run.md
-# Desc: A configuration only prompt file for use with executable prompts
-#       Put whatever you want here to setup the configuration desired.
-#       You could also add a system prompt to preface your intended prompt
-```
+#### Piping a Prompt
 
-Usage: `echo "What is the meaning of life?" | aia`
+If you omit the prompt ID, `aia` uses the text it reads from standard input as the prompt.
+
+    echo "What is the meaning of life?" | aia --no-output
+
+You can start the text with YAML front matter to select a model or set other options.
 
 #### The Ad Hoc One-shot Prompt
 ```bash
@@ -1714,7 +1712,7 @@ alias chat='aia --chat'
 ask() { echo "$1" | aia --no-output; }
 ```
 
-The `chat` alias and the `ask` function (shown above in HASH) are two powerful tools for interacting with the AI assistant. The `chat` alias allows you to engage in an interactive conversation with the AI assistant, while the `ask` function allows you to ask a question and receive a response. Later in this document the `run` prompt ID is discussed.  Besides using the run prompt ID here its also used in making executable prompt files.
+Use `chat` to start a conversation or `ask "What is a closure?"` for a single question.
 
 #### Prompt Directory Organization
 ```
