@@ -3272,7 +3272,7 @@
 
 
 <h1 id="directives-reference">Directives Reference<a class="headerlink" href="#directives-reference" title="Permanent link">&para;</a></h1>
-<p>This page lists every directive in AIA 2.0 in alphabetical order, with its aliases, arguments and an example. For an introduction, read <a href="../../prompts/directives/">Directives</a> first.</p>
+<p>This page lists every AIA directive in alphabetical order, with its aliases, arguments and an example. For an introduction, read <a href="../../prompts/directives/">Directives</a> first.</p>
 <h2 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -4071,7 +4071,7 @@
 <p><strong>Aliases:</strong> <code>/temp</code> · <strong>Use in:</strong> Chat · <strong>Chat output:</strong> Shown</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-73-1"><a id="__codelineno-73-1" name="__codelineno-73-1" href="#__codelineno-73-1"></a>/temperature VALUE
 </span></code></pre></div>
-<p>Sets the sampling temperature for the rest of the session. Lower values give more focused answers, and higher values give more varied ones. This is the same as <code>/config temperature VALUE</code>. In 2.0.0 the robot that is already running keeps its old temperature. The new value applies after you switch with <code>/model</code>, and to robots built later in the session.</p>
+<p>Sets the sampling temperature for the rest of the session. Lower values give more focused answers, and higher values give more varied ones. This is the same as <code>/config temperature VALUE</code>. The running robot and each crewmate use the new value on the next message. You can keep the current conversation.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-74-1"><a id="__codelineno-74-1" name="__codelineno-74-1" href="#__codelineno-74-1"></a>/temp 0.2
 </span></code></pre></div>
 <h2 id="tools">/tools<a class="headerlink" href="#tools" title="Permanent link">&para;</a></h2>
@@ -4085,7 +4085,7 @@
 <p><strong>Aliases:</strong> <code>/topp</code> · <strong>Use in:</strong> Chat · <strong>Chat output:</strong> Shown</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-77-1"><a id="__codelineno-77-1" name="__codelineno-77-1" href="#__codelineno-77-1"></a>/top_p VALUE
 </span></code></pre></div>
-<p>Sets top-p (nucleus) sampling for the rest of the session. This is the same as <code>/config top_p VALUE</code>. Like <code>/temperature</code>, it doesn't change the robot that is already running until you switch with <code>/model</code>. Some providers reject requests that set both temperature and top-p.</p>
+<p>Sets top-p (nucleus) sampling for the rest of the session. This is the same as <code>/config top_p VALUE</code>. The new value takes effect on the next message without a <code>/model</code> switch. Some providers reject requests that set both temperature and top-p.</p>
 <h2 id="verify">/verify<a class="headerlink" href="#verify" title="Permanent link">&para;</a></h2>
 <p><strong>Use in:</strong> Chat · <strong>Chat output:</strong> Next prompt</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-78-1"><a id="__codelineno-78-1" name="__codelineno-78-1" href="#__codelineno-78-1"></a>/verify [TEMPERATURE_DELTA]

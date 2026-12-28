@@ -2744,17 +2744,13 @@
 
 
 <h1 id="configuration-keys">Configuration Keys<a class="headerlink" href="#configuration-keys" title="Permanent link">&para;</a></h1>
-<p>Every setting aia understands, section by section, with its type, default, environment variable and command-line option. The defaults shown are the ones built into aia 2.0.0.</p>
+<p>Every setting aia understands, section by section, with its type, default, environment variable and command-line option. The table shows the built-in defaults.</p>
 <p>Settings are written in YAML in <code>~/.config/aia/aia.yml</code> (see <a href="../../configuration/config-file/">The Config File</a>). In this page a key is written as a dotted path: <code>llm.temperature</code> means</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">llm</span><span class="p">:</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">temperature</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.7</span>
 </span></code></pre></div>
 <p>The environment variable for a key is <code>AIA_</code> followed by the path in capitals, with <code>__</code> (two underscores) between levels: <code>llm.temperature</code> → <code>AIA_LLM__TEMPERATURE</code>. Read <a href="../../configuration/environment/">Environment Variables</a> before using them for true/false settings.</p>
 <p>To see the value of every key as aia will actually use it, run <code>aia --dump current.yml</code>.</p>
-<div class="admonition warning">
-<p class="admonition-title">Keys with no effect in 2.0.0</p>
-<p>A few keys are still part of the configuration schema but nothing in aia 2.0.0 reads them. They are marked <strong>No effect</strong> below. Setting them does no harm, but don't expect a change.</p>
-</div>
 <hr />
 <h2 id="llm-generation-parameters"><code>llm</code> — generation parameters<a class="headerlink" href="#llm-generation-parameters" title="Permanent link">&para;</a></h2>
 <table>
@@ -2893,7 +2889,7 @@
 <td><code>prompts.skills</code></td>
 <td>list</td>
 <td><code>[]</code></td>
-<td>—</td>
+<td><code>AIA_PROMPTS__SKILLS</code> (comma-separated)</td>
 <td><code>-s</code>, <code>--skill</code></td>
 <td>Skills to add to every prompt or chat session.</td>
 </tr>
@@ -3819,7 +3815,7 @@
 </table>
 <hr />
 <h2 id="front-matter-vs-config-keys">Front matter vs. config keys<a class="headerlink" href="#front-matter-vs-config-keys" title="Permanent link">&para;</a></h2>
-<p>A prompt's YAML front matter can change configuration for the run. The short forms <code>model</code>, <code>temperature</code>, <code>top_p</code>, <code>next</code>, <code>pipeline</code>, <code>shell</code> and <code>erb</code> sit at the top level; anything else goes under a <code>config:</code> section using the same section names as this page:</p>
+<p>A prompt's YAML front matter can change configuration for the run. The short forms <code>model</code>, <code>temperature</code>, <code>top_p</code>, <code>next</code>, <code>pipeline</code>, <code>shell</code>, <code>erb</code>, <code>debug</code> and <code>verbose</code> sit at the top level; anything else goes under a <code>config:</code> section using the same section names as this page:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nn">---</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">config</span><span class="p">:</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">output</span><span class="p">:</span>
