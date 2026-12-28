@@ -56,6 +56,29 @@ class ValueCasterTest < Minitest::Test
     assert_equal 'x', section[:name]
   end
 
+  def test_path_or_false_key_takes_false_words
+    assert_equal false, Caster.cast_key('output.file', 'false', 'temp.md')
+    assert_equal false, Caster.cast_key('output.file', ' Off ', 'temp.md')
+    assert_equal false, Caster.cast_key('output.file', false, 'temp.md')
+  end
+
+  def test_path_or_false_key_keeps_a_path
+    assert_equal 'out.md', Caster.cast_key('output.file', 'out.md', 'temp.md')
+    assert_equal './false', Caster.cast_key('output.file', './false', 'temp.md')
+    assert_equal 'true', Caster.cast_key('output.file', 'true', 'temp.md')
+    assert_nil Caster.cast_key('output.file', nil, 'temp.md')
+  end
+
+  def test_other_string_keys_keep_false_words
+    assert_equal 'false', Caster.cast_key('prompts.dir', 'false', '~/.prompts')
+  end
+
+  def test_cast_section_turns_the_output_file_off
+    section = { file: 'false', append: 'false' }
+    Caster.cast_section!(section, { file: 'temp.md', append: false }, 'output')
+    assert_equal({ file: false, append: false }, section)
+  end
+
   def test_cast_section_ignores_nil_section
     assert_nil Caster.cast_section!(nil, { a: 1 }, 'x')
   end

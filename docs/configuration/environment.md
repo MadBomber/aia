@@ -36,6 +36,7 @@ Environment variables override your config file and are overridden by command-li
     - **On/off settings** accept `true`, `yes`, `on`, `1` and `false`, `no`, `off`, `0` (any case): `AIA_FLAGS__TOKENS=false`.
     - **Numbers** are converted: `AIA_LLM__TEMPERATURE=0.2`, `AIA_LLM__MAX_TOKENS=800`.
     - **Lists** are split on commas: `AIA_TOOLS__ALLOWED=read,write`, `AIA_TOOLS__PATHS=~/tools/a.rb,~/tools/b.rb`, `AIA_REQUIRE_LIBS=shared_tools,json`.
+    - **The output file** is a path, or one of the same "off" words: `AIA_OUTPUT__FILE=false` writes no output file. For a file with such a name, give a path: `AIA_OUTPUT__FILE=./off`.
 
     A value that doesn't fit (for example `AIA_LLM__MAX_TOKENS=lots`) is kept as text, and the setting may then not work. Run `aia --dump check.yml` to see exactly what aia made of your variables.
 

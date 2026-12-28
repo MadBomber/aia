@@ -6,6 +6,7 @@
 # ValueCaster converts such a string to the type of the key's default in
 # defaults.yml: booleans, integers, floats and comma-separated lists. Keys
 # whose default is nil carry no type, so UNTYPED_DEFAULTS supplies one.
+# PATH_OR_FALSE lists the keys that take a path, or false to turn them off.
 # Values that are not strings, or that don't parse, are returned unchanged.
 
 module AIA
@@ -25,6 +26,10 @@ module AIA
       'robot.cost_budget'         => 0.0
     }.freeze
 
+    # Keys that take a path or false (dotted paths). Their default is a path,
+    # which says nothing about false.
+    PATH_OR_FALSE = %w[output.file].freeze
+
     module_function
 
     # @param value [Object] the incoming value
@@ -40,6 +45,23 @@ module AIA
       when Array       then value.split(',').map(&:strip).reject(&:empty?)
       else value
       end
+    end
+
+    # Convert +value+ to the type of the key at +path+ ("section.key").
+    #
+    # @param path [String] dotted path of the key
+    # @param value [Object] the incoming value
+    # @param schema_default [Object] the key's default in defaults.yml
+    # @return [Object] the converted value, or +value+ when it can't be converted
+    def cast_key(path, value, schema_default)
+      return path_or_false(value) if PATH_OR_FALSE.include?(path)
+
+      cast(value, default_for(path, schema_default))
+    end
+
+    # @return [Object] false for a false word, else +value+
+    def path_or_false(value)
+      value.is_a?(String) && to_boolean(value) == false ? false : value
     end
 
     # @return [Boolean, String] true/false for a recognized word, else +value+
@@ -73,7 +95,7 @@ module AIA
         if schema_default.is_a?(Hash) && !schema_default.empty?
           cast_section!(value, schema_default, path)
         else
-          section[key] = cast(value, default_for(path, schema_default))
+          section[key] = cast_key(path, value, schema_default)
         end
       end
     end
