@@ -85,9 +85,15 @@ class CrewNameCaseTest < Minitest::Test
   def test_reskill_ignores_case_and_keeps_the_name
     @joker.stubs(:model).returns('m')
     @joker.stubs(:provider).returns(nil)
-    @crew.expects(:remove_robot).with('Joker')
-    AIA::Crew.expects(:recruit).with(has_entries(name: 'Joker')).returns(@joker)
-    AIA::Crew.reskill('joker')
+    robots = { 'Tobor' => @chief, 'Joker' => @joker }
+    @crew.stubs(:robots).returns(robots)
+    replacement = robot('Joker')
+    AIA::Crew.stubs(:recruit_options).returns({})
+    AIA::LearningReplay.stubs(:load).with(replacement).returns(replacement)
+    AIA::Participants.stubs(:attach).with(replacement)
+    @chief.expects(:spawn).with(has_entries(name: 'Joker')).returns(replacement)
+    assert_same replacement, AIA::Crew.reskill('joker')
+    assert_same replacement, robots['Joker']
   end
 end
 
