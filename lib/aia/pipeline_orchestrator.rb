@@ -251,7 +251,7 @@ module AIA
     # Build prompt text from a prompt_id
     # :reek:TooManyStatements -- layered prompt assembly: parameters, role prefix, skills, stdin, context files, in a fixed order
     def build_prompt_text(prompt_id, config)
-      parsed = @prompt_handler.fetch_prompt(prompt_id)
+      parsed = with_prompt_errors(prompt_id) { @prompt_handler.fetch_prompt(prompt_id) }
       return nil unless parsed
 
       parameters = parsed.respond_to?(:parameters) ? parsed.parameters : nil
@@ -260,7 +260,7 @@ module AIA
         values.each { |k, v| parameters[k] = v }
       end
 
-      prompt_text = render_prompt(parsed)
+      prompt_text = with_prompt_errors(prompt_id) { render_prompt(parsed) }
 
       role = config.prompts.role
       if role && !role.empty?
@@ -287,6 +287,19 @@ module AIA
       end
 
       add_context_files(prompt_text, config)
+    end
+
+    # A syntax error in ERB is a ScriptError, outside StandardError.
+    def with_prompt_errors(prompt_id)
+      yield
+    rescue ConfigurationError => e
+      raise ConfigurationError, "Error in prompt '#{prompt_id}': #{e.message}"
+    rescue AIA::Error
+      raise
+    rescue ScriptError, StandardError => e
+      raise if AIA.debug?
+
+      raise PromptError, "Error in prompt '#{prompt_id}': #{e.class}: #{e.message.lines.first.to_s.strip}"
     end
 
     # Render +parsed+, asking for any required parameter that only an
