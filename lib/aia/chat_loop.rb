@@ -156,7 +156,7 @@ module AIA
         @ui_presenter.display_info("Unknown directive: #{name}  (use /help to see available directives)")
         nil
       end
-    rescue StandardError => e
+    rescue ScriptError, StandardError => e
       # A failing directive (e.g. /include of a missing file) must not end the session.
       @ui_presenter.display_info("Error: #{e.class}: #{e.message}")
       nil
@@ -165,7 +165,7 @@ module AIA
     def parse_prompt_string(raw)
       PromptHandler.sync_prompt_manager
       PM.parse_string(raw).to_s
-    rescue StandardError => e
+    rescue ScriptError, StandardError => e # ERB that does not compile raises SyntaxError
       @ui_presenter.display_info("Error: #{e.class}: #{e.message}")
       nil
     end

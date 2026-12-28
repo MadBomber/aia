@@ -110,6 +110,12 @@ class ExecutionDirectivesTest < Minitest::Test
     assert_match(/boom/, result)
   end
 
+  def test_ruby_returns_error_string_on_syntax_error_when_allowed
+    @mock_flags.allow_ruby_eval = true
+    result = @instance.ruby(['1 +'])
+    assert_match(/This ruby code failed: 1 \+/, result)
+  end
+
   # ---------------------------------------------------------------------------
   # Mode-setting directives — set AIA.turn_state flags
   # ---------------------------------------------------------------------------

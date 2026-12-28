@@ -24,7 +24,7 @@ module AIA
 
       begin
         String(eval(ruby_code))  # rubocop:disable Security/Eval
-      rescue StandardError => e
+      rescue ScriptError, StandardError => e
         <<~ERROR
           This ruby code failed: #{ruby_code}
           #{e.message}
