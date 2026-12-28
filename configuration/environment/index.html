@@ -2465,6 +2465,7 @@
 <li><strong>On/off settings</strong> accept <code>true</code>, <code>yes</code>, <code>on</code>, <code>1</code> and <code>false</code>, <code>no</code>, <code>off</code>, <code>0</code> (any case): <code>AIA_FLAGS__TOKENS=false</code>.</li>
 <li><strong>Numbers</strong> are converted: <code>AIA_LLM__TEMPERATURE=0.2</code>, <code>AIA_LLM__MAX_TOKENS=800</code>.</li>
 <li><strong>Lists</strong> are split on commas: <code>AIA_TOOLS__ALLOWED=read,write</code>, <code>AIA_TOOLS__PATHS=~/tools/a.rb,~/tools/b.rb</code>, <code>AIA_REQUIRE_LIBS=shared_tools,json</code>.</li>
+<li><strong>The output file</strong> is a path, or one of the same "off" words: <code>AIA_OUTPUT__FILE=false</code> writes no output file. For a file with such a name, give a path: <code>AIA_OUTPUT__FILE=./off</code>.</li>
 </ul>
 <p>A value that doesn't fit (for example <code>AIA_LLM__MAX_TOKENS=lots</code>) is kept as text, and the setting may then not work. Run <code>aia --dump check.yml</code> to see exactly what aia made of your variables.</p>
 </div>
