@@ -103,9 +103,11 @@ To choose the player yourself, set `audio.player` in your config file or `AIA_AU
 
 ```yaml
 audio:
-  speak_command: ~/bin/tts.sh
+  speak_command: /usr/local/bin/tts.sh
   player: mpv --no-video --really-quiet
 ```
+
+AIA runs `speak_command` directly. Use the full path to your script or a command on `PATH`. AIA leaves `~` and `$HOME` unchanged in the config file. On the command line, `--speak-command ~/bin/tts.sh` works when your shell expands `~` before calling AIA.
 
 ### Speaking a single line: `/say`
 
