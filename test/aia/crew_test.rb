@@ -124,20 +124,58 @@ class CrewTest < Minitest::Test
     assert_match(/Skill\(s\) not found: ghost/, error.message)
   end
 
-  def test_reskill_drops_then_recruits_preserving_model
+  def test_reskill_builds_then_replaces_the_member_preserving_model
     larry = stub_robot('larry')
     larry.stubs(:model).returns('qwen3.6:latest')
     larry.stubs(:provider).returns('ollama')
     @crew.stubs(:crew).returns([@chief, larry])
-    @crew.expects(:remove_robot).with('larry')
-
+    robots = { 'Tobor' => @chief, 'larry' => larry, 'other' => stub_robot('other') }
+    @crew.stubs(:robots).returns(robots)
     new_larry = stub_robot('larry')
-    AIA::Crew.expects(:recruit).with(
-      name: 'larry', model: 'qwen3.6:latest', provider: 'ollama',
-      skills: %w[testing], system_prompt: nil
-    ).returns(new_larry)
+    @chief.expects(:spawn).with(has_entries(name: 'larry', model: 'qwen3.6:latest',
+                                           provider: 'ollama', system_prompt: 'Test code.'))
+          .returns(new_larry)
+    @crew.expects(:remove_robot).never
+    @crew.expects(:add_robot).never
 
-    assert_equal new_larry, AIA::Crew.reskill('larry', skills: %w[testing])
+    assert_same new_larry, AIA::Crew.reskill('larry', system_prompt: 'Test code.')
+    assert_same new_larry, robots['larry']
+    assert_equal %w[Tobor larry other], robots.keys
+  end
+
+  def test_reskill_keeps_the_member_when_a_skill_is_unknown
+    helper = stub_robot('helper')
+    helper.stubs(:model).returns('gpt-4o-mini')
+    helper.stubs(:provider).returns(nil)
+    @crew.stubs(:crew).returns([@chief, helper])
+    robots = { 'Tobor' => @chief, 'helper' => helper }
+    @crew.stubs(:robots).returns(robots)
+    AIA::SkillUtils.stubs(:skills_base_dir).returns('/skills')
+    AIA::SkillUtils.stubs(:find_skill_dir).with('ghost', '/skills').returns(nil)
+    @crew.expects(:remove_robot).never
+    @crew.expects(:add_robot).never
+
+    error = assert_raises(AIA::CrewError) { AIA::Crew.reskill('helper', skills: %w[ghost]) }
+
+    assert_match(/Skill\(s\) not found: ghost/, error.message)
+    assert_same helper, robots['helper']
+  end
+
+  def test_reskill_keeps_the_member_when_spawning_fails
+    helper = stub_robot('helper')
+    helper.stubs(:model).returns('gpt-4o-mini')
+    helper.stubs(:provider).returns(nil)
+    @crew.stubs(:crew).returns([@chief, helper])
+    robots = { 'Tobor' => @chief, 'helper' => helper }
+    @crew.stubs(:robots).returns(robots)
+    @chief.expects(:spawn).raises(RuntimeError, 'model failed to load')
+    @crew.expects(:remove_robot).never
+    @crew.expects(:add_robot).never
+
+    error = assert_raises(RuntimeError) { AIA::Crew.reskill('helper') }
+
+    assert_equal 'model failed to load', error.message
+    assert_same helper, robots['helper']
   end
 
   def test_reskill_rejects_the_chief
