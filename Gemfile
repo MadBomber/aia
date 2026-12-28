@@ -35,6 +35,13 @@ group :development do
   gem 'robot_lab-audit', '~> 0.6'
   gem 'robot_lab-document_store', '~> 0.6'
   gem 'robot_lab-sandbox', '~> 0.6'
+
+  # robot_lab-document_store needs fastembed, which needs tokenizers. The
+  # released tokenizers (0.7.0) does not build on Ruby 4.1; upstream master
+  # does. Drop this once a tokenizers release supports Ruby 4.1.
+  if Gem::Version.new(RUBY_VERSION) >= Gem::Version.new('4.1')
+    gem 'tokenizers', github: 'MadBomber/robot_lab-tokenizer', branch: 'ruby-4.1'
+  end
 end
 
 gemspec
