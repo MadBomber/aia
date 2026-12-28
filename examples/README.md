@@ -233,9 +233,9 @@ Docs: [Chat Sessions](https://madbomber.github.io/aia/everyday/chat/), [Multiple
 
 ### 29 — Agent Harness
 
-`29_agent_harness.sh` — Demonstrates AIA as a full agent harness using a three-tier orchestration model. Tobor starts with an `orchestrator` role loaded via `--role orchestrator`, making it the primary coordinator. Part 1 shows Tobor describing its coordination strategy for a complex request. Part 2 uses `/spawn security-expert` to create a specialist lead agent on demand and route a task to it. Part 3 uses `/decompose` with a multi-dimension design review — Tobor and Zen run parallel workstreams as task runners, then Tobor synthesizes the result. Part 4 opens a free orchestration session where any combination of `/spawn`, `/decompose`, `/delegate`, `/debate`, and `@mention` routing can be tried.
+`29_agent_harness.sh` loads `aia_config_orchestrator.yml` and opens a chat with two models. The script sends `/orchestrate` the requirements in `requirements/sinatra_taskflow_app.md`. Tobor divides the app into layers. Each lead agent breaks its layer into tasks for specialists to implement. The script lists the generated files under `orchestrated_build_<timestamp>/` and shows the integration report and a sample Ruby file when available. It opens a final chat unless `BATCH_MODE=true`. Allow 10–20 minutes.
 
-The orchestrator role file lives at `examples/prompts_dir/roles/orchestrator.md` and can be customized to tune Tobor's coordination behavior.
+The instructions for this script live in the `system_prompt` setting of `aia_config_orchestrator.yml`. The separate `prompts_dir/roles/orchestrator.md` file is not used by this script.
 
 **Requires:** `expect` (pre-installed on macOS), `ANTHROPIC_API_KEY`.
 
@@ -282,23 +282,17 @@ Output logs are saved to `examples/output/run_YYYYMMDD_HHMMSS.log`. Compare runs
 diff output/run_PREV.log output/run_LATEST.log
 ```
 
-**What it runs:** Scripts 01-14, 16-19, and 21 (18 scripts total).
+**What it runs:** Scripts 01-14, 16-19, 21, 23-28 and 30 (26 scripts total). The runner sets `BATCH_MODE=true` for scripts 23-28 and 30 to skip the final chat. Scripts 23-28 still use `expect` for the scripted interactions.
 
 **What it skips:**
 
 | Script | Reason |
 |--------|--------|
-| `00_setup_aia.sh` | Run manually first (checks prerequisites and config) |
+| `00_setup_aia.sh` | Run manually first (checks `aia`, the API key, prompts directory and config) |
 | `15_parameters.sh` | Part 2 prompts interactively for a required parameter |
 | `20_mcp_servers.sh` | Requires Node.js/npx + MCP filesystem server |
-| `22_chat_mode.sh` | Interactive chat session (uses `expect`) |
-| `23_verify.sh` | Uses `expect` for interactive chat |
-| `24_decompose.sh` | Uses `expect` for interactive chat |
-| `25_spawn.sh` | Uses `expect` for interactive chat |
-| `26_debate.sh` | Uses `expect` for interactive chat |
-| `27_mention_routing.sh` | Uses `expect` for interactive chat |
-| `28_model_switching.sh` | Uses `expect` for interactive chat |
-| `29_agent_harness.sh` | Uses `expect` for interactive chat; Part 4 is fully interactive |
+| `22_chat_mode.sh` | Interactive chat session |
+| `29_agent_harness.sh` | Three-tier orchestration takes 10–20 minutes |
 
 The output includes a banner with version info, per-script pass/fail status, and a summary with counts.
 
