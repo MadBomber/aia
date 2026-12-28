@@ -1,6 +1,6 @@
 # Directives Reference
 
-This page lists every directive in AIA 2.0 in alphabetical order, with its aliases, arguments and an example. For an introduction, read [Directives](../prompts/directives.md) first.
+This page lists every AIA directive in alphabetical order, with its aliases, arguments and an example. For an introduction, read [Directives](../prompts/directives.md) first.
 
 ## Syntax
 
@@ -788,7 +788,7 @@ Shows TrakFlow tasks that are ready to work on, or a summary of the project.
 /temperature VALUE
 ```
 
-Sets the sampling temperature for the rest of the session. Lower values give more focused answers, and higher values give more varied ones. This is the same as `/config temperature VALUE`. In 2.0.0 the robot that is already running keeps its old temperature. The new value applies after you switch with `/model`, and to robots built later in the session.
+Sets the sampling temperature for the rest of the session. Lower values give more focused answers, and higher values give more varied ones. This is the same as `/config temperature VALUE`. The running robot and each crewmate use the new value on the next message. You can keep the current conversation.
 
 ```text
 /temp 0.2
@@ -816,7 +816,7 @@ Lists the tools the model can call, both local and MCP, with their descriptions.
 /top_p VALUE
 ```
 
-Sets top-p (nucleus) sampling for the rest of the session. This is the same as `/config top_p VALUE`. Like `/temperature`, it doesn't change the robot that is already running until you switch with `/model`. Some providers reject requests that set both temperature and top-p.
+Sets top-p (nucleus) sampling for the rest of the session. This is the same as `/config top_p VALUE`. The new value takes effect on the next message without a `/model` switch. Some providers reject requests that set both temperature and top-p.
 
 ## /verify
 

@@ -5,6 +5,8 @@
 ### Fixed
 
 - **`/decompose` works when the model name includes a provider.** With a model such as `lms/openai/gpt-oss-20b`, aia looked the model up by its full prefixed name, logged `Unknown model`, and always answered "Prompt cannot be meaningfully decomposed".
+- **`AIA_OUTPUT__FILE=false` turns the output file off.** The value was kept as the text `false`, so responses went to a file with that name in the current directory. `/config output.file false` had the same fault. `no`, `off` and `0` work too, as for on/off settings (#372).
+- **ERB or Ruby that does not compile no longer ends the chat.** A chat line such as `how do I use <% if x %> in erb?`, or `/ruby` with a syntax error, raised a `SyntaxError` that closed the session. The error is now shown and the chat goes on (#399).
 
 ## [2.6.4] - 2026-12-17
 

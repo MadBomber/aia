@@ -1,6 +1,6 @@
 # Configuration Keys
 
-Every setting aia understands, section by section, with its type, default, environment variable and command-line option. The defaults shown are the ones built into aia 2.0.0.
+Every setting aia understands, section by section, with its type, default, environment variable and command-line option. The table shows the built-in defaults.
 
 Settings are written in YAML in `~/.config/aia/aia.yml` (see [The Config File](../configuration/config-file.md)). In this page a key is written as a dotted path: `llm.temperature` means
 
@@ -12,9 +12,6 @@ llm:
 The environment variable for a key is `AIA_` followed by the path in capitals, with `__` (two underscores) between levels: `llm.temperature` → `AIA_LLM__TEMPERATURE`. Read [Environment Variables](../configuration/environment.md) before using them for true/false settings.
 
 To see the value of every key as aia will actually use it, run `aia --dump current.yml`.
-
-!!! warning "Keys with no effect in 2.0.0"
-    A few keys are still part of the configuration schema but nothing in aia 2.0.0 reads them. They are marked **No effect** below. Setting them does no harm, but don't expect a change.
 
 ---
 
@@ -57,7 +54,7 @@ models:
 | `prompts.extname` | string | `.md` | `AIA_PROMPTS__EXTNAME` | — | File extension of prompt files. |
 | `prompts.role` | string | unset | `AIA_PROMPTS__ROLE` | `-r`, `--role` | Role to apply. A role ID or a path to a file. |
 | `prompts.roles_prefix` | string | `roles` | `AIA_PROMPTS__ROLES_PREFIX` | `--roles-prefix` | Subdirectory of `prompts.dir` holding role files. |
-| `prompts.skills` | list | `[]` | — | `-s`, `--skill` | Skills to add to every prompt or chat session. |
+| `prompts.skills` | list | `[]` | `AIA_PROMPTS__SKILLS` (comma-separated) | `-s`, `--skill` | Skills to add to every prompt or chat session. |
 | `prompts.system_prompt` | string | unset | `AIA_PROMPTS__SYSTEM_PROMPT` | `--system-prompt` | System prompt text, used in chat and one-shot runs. Literal text, not a prompt ID. |
 
 ## `skills`
@@ -317,7 +314,7 @@ The context files for the run. aia fills it from the file names on the command l
 
 ## Front matter vs. config keys
 
-A prompt's YAML front matter can change configuration for the run. The short forms `model`, `temperature`, `top_p`, `next`, `pipeline`, `shell` and `erb` sit at the top level; anything else goes under a `config:` section using the same section names as this page:
+A prompt's YAML front matter can change configuration for the run. The short forms `model`, `temperature`, `top_p`, `next`, `pipeline`, `shell`, `erb`, `debug` and `verbose` sit at the top level; anything else goes under a `config:` section using the same section names as this page:
 
 
 ```yaml

@@ -9,7 +9,7 @@
 # differences (missing sections, crashes, changed command output).
 #
 # What it skips:
-#   - 00_setup_aia.sh     — run manually first (pulls models, writes config)
+#   - 00_setup_aia.sh     — run manually first (checks prerequisites and config)
 #   - 15_parameters.sh    — Part 2 prompts interactively for a required param
 #   - 20_mcp_servers.sh   — requires Node.js/npx + MCP filesystem server
 #   - 22_chat_mode.sh     — interactive chat (Parts 1-4 use expect; Part 5
@@ -64,7 +64,7 @@ Comparing runs:
   diff output/run_PREV.log output/run_LATEST.log
 
 Skipped scripts (require manual or interactive setup):
-  00_setup_aia.sh    — run manually first (pulls models, writes config)
+  00_setup_aia.sh    — run manually first (checks prerequisites and config)
   15_parameters.sh   — Part 2 prompts interactively for a required param
   20_mcp_servers.sh  — requires Node.js/npx + MCP filesystem server
   22_chat_mode.sh    — interactive chat session
@@ -99,7 +99,7 @@ esac
 
 if [[ ! -f "aia_config.yml" ]]; then
   echo "ERROR: aia_config.yml not found."
-  echo "       Run 00_setup_aia.sh first."
+  echo "       Restore examples/aia_config.yml from the repository, then run 00_setup_aia.sh."
   exit 1
 fi
 

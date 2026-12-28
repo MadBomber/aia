@@ -79,6 +79,38 @@ class PromptLoadingTest < Minitest::Test
     assert_equal %w[second third], @config.pipeline
   end
 
+  {
+    'bad_yaml'    => ["---\ntemperature: [0.2\n---\nGo.", Psych::SyntaxError],
+    'bad_header'  => ["---\n- a\n---\nGo.", PM::MetadataError],
+    'bad_shell'   => ["---\nshell: true\n---\nToday is $(exit 3)", PM::ShellCommandError],
+    'bad_include' => ['<%= include "nope.md" %>', Errno::ENOENT],
+    'bad_erb'     => ['<% if x %>', SyntaxError],
+    'bad_math'    => ['<%= 1/0 %>', ZeroDivisionError]
+  }.each do |id, (source, cause)|
+    define_method("test_pipeline_reports_#{id}_on_one_line") do
+      error = assert_raises(AIA::PromptError) { run_prompt(id, source) }
+
+      assert_instance_of cause, error.cause
+      assert_equal 1, error.message.lines.size
+      assert_includes error.message, "prompt '#{id}'"
+      assert_includes error.message, error.cause.message.lines.first.strip
+    end
+  end
+
+  def test_pipeline_names_the_prompt_with_an_invalid_model
+    error = assert_raises(AIA::ConfigurationError) do
+      run_prompt('bad_model', "---\nconfig:\n  models: 42\n---\nGo.")
+    end
+
+    assert_includes error.message, "prompt 'bad_model'"
+    assert_includes error.message, "'models'"
+    assert_includes error.message, "Integer"
+  end
+
+  def test_debug_keeps_the_original_render_error
+    assert_raises(ZeroDivisionError) { run_prompt('bad_math', '<%= 1/0 %>', debug: true) }
+  end
+
   def test_pipeline_list
     assert_equal %w[a b], AIA::PromptHandler.pipeline_list('a, b')
     assert_equal %w[a b c], AIA::PromptHandler.pipeline_list(['a', 'b,c'])
@@ -90,6 +122,19 @@ class PromptLoadingTest < Minitest::Test
     assert_equal '/p/a/b.md', AIA::SkillUtils.prompt_file_path('a/b', dir: '/p', extname: '.md')
     assert_equal File.expand_path('~/x.md'), AIA::SkillUtils.prompt_file_path('~/x', dir: '/p', extname: '.md')
     assert_equal '/abs/y.txt', AIA::SkillUtils.prompt_file_path('/abs/y.txt', dir: '/p', extname: '.md')
+  end
+
+  private
+
+  def run_prompt(id, source, debug: false)
+    write_prompt(id, source)
+    @config.pipeline = [id]
+    AIA.stubs(:debug?).returns(debug)
+    AIA::LLMErrorCollector.stubs(:install!)
+    AIA::PipelineOrchestrator.new(
+      robot: nil, prompt_handler: @handler, input_collector: nil,
+      ui_presenter: nil, session_tracker: nil
+    ).process(@config)
   end
 end
 

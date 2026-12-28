@@ -270,6 +270,16 @@ class ToolLoaderTest < Minitest::Test
     GC.start
   end
 
+  def test_discover_tools_ignores_the_robot_lab_tool_base_class
+    base = RobotLab::Tool
+
+    tools = nil
+    _out, err = capture_io { tools = AIA::ToolLoader.discover_tools }
+
+    refute_includes tools, base
+    refute_match(/RobotLab::Tool/, err)
+  end
+
   def test_discover_tools_is_silent_about_unavailable_tools_without_debug
     Class.new(RubyLLM::Tool) do
       def self.name = 'quiet_unavailable_tool'

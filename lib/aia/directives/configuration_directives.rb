@@ -278,13 +278,12 @@ module AIA
     end
 
     # Convert a typed /config value to the type of the key's default
-    # (numbers, booleans, lists). Unknown keys keep the string.
+    # (numbers, booleans, lists, a path or false). Unknown keys keep the string.
     def typed_config_value(config_item, raw)
       path = config_key_path(config_item)
       return raw unless path
 
-      schema_default = AIA::Config.schema.dig(*path)
-      AIA::ValueCaster.cast(raw, AIA::ValueCaster.default_for(path.join('.'), schema_default))
+      AIA::ValueCaster.cast_key(path.join('.'), raw, AIA::Config.schema.dig(*path))
     end
 
     # True when the key's default is a number, so a value that didn't cast

@@ -113,6 +113,28 @@ class ChatLoopREPLTest < Minitest::Test
     @chat_loop.start
   end
 
+  def test_directive_script_error_keeps_the_session_going
+    @ui.stubs(:ask_question).returns("/include broken.md", "/clear", "")
+    @directive_processor.stubs(:directive?).returns(true)
+    @directive_processor.stubs(:process).with("/include broken.md", nil).raises(SyntaxError, "unexpected end")
+    @directive_processor.expects(:process).with("/clear", nil).returns(nil)
+    @directive_processor.stubs(:state_setting?).with("/clear").returns(true)
+    @ui.expects(:display_info).with("Error: SyntaxError: unexpected end").once
+    @streaming_runner.expects(:run).never
+
+    @chat_loop.start
+  end
+
+  def test_uncompilable_erb_reports_error_and_keeps_the_session_going
+    AIA::PromptHandler.stubs(:sync_prompt_manager)
+    @ui.stubs(:ask_question).returns("how do I use <% if x %> in erb?", "/bogus", "")
+    @ui.expects(:display_info).with(regexp_matches(/\AError: SyntaxError: /)).once
+    @ui.expects(:display_info).with(regexp_matches(/Unknown directive/)).once
+    @streaming_runner.expects(:run).never
+
+    @chat_loop.start
+  end
+
   def test_known_directive_nil_output_does_not_send_to_robot
     @ui.stubs(:ask_question).returns("/clear", "")
     @directive_processor.stubs(:directive?).with("/clear").returns(true)
