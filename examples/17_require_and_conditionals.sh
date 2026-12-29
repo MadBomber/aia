@@ -55,8 +55,10 @@ echo
 echo "The 'audience' parameter defaults to 'developer'."
 echo "The ERB if/elsif/else block selects the matching section."
 echo
-echo "Running with default (developer):"
-echo "  aia -c ${CONFIG} --no-output conditional"
+echo "AIA asks for the value and shows the default in parentheses."
+echo "Press Enter to accept 'developer', or type 'manager' or 'child'."
+echo
+echo "Running: aia -c ${CONFIG} --no-output conditional"
 echo
 
 aia -c "${CONFIG}" --no-output conditional

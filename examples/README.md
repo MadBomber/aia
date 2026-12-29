@@ -131,7 +131,7 @@ Docs: [Output & History](https://madbomber.github.io/aia/everyday/output-and-his
 
 ### 15 — Parameters
 
-`15_parameters.sh` — Demonstrates prompt parameters defined in YAML front matter. Parameters create reusable templates with `<%= name %>` placeholders filled at runtime. Part 1 uses a prompt where all parameters have defaults (runs automatically). Part 2 has a required parameter (null default) that AIA prompts the user to enter interactively.
+`15_parameters.sh` — Demonstrates prompt parameters defined in YAML front matter. Parameters create reusable templates with `<%= name %>` placeholders filled at runtime. Part 1 uses a prompt where all parameters have defaults; AIA still asks for each one, and Enter accepts the default. Part 2 has a required parameter (null default) that AIA prompts the user to enter interactively.
 
 Docs: [Prompt Files](https://madbomber.github.io/aia/prompts/prompt-files/), [Parameters](https://madbomber.github.io/aia/prompts/parameters/)
 
@@ -282,14 +282,15 @@ Output logs are saved to `examples/output/run_YYYYMMDD_HHMMSS.log`. Compare runs
 diff output/run_PREV.log output/run_LATEST.log
 ```
 
-**What it runs:** Scripts 01-14, 16-19, 21, 23-28 and 30 (26 scripts total). The runner sets `BATCH_MODE=true` for scripts 23-28 and 30 to skip the final chat. Scripts 23-28 still use `expect` for the scripted interactions.
+**What it runs:** Scripts 01-14, 16, 18, 19, 21, 23-28 and 30 (25 scripts total). The runner sets `BATCH_MODE=true` for scripts 23-28 and 30 to skip the final chat. Scripts 23-28 still use `expect` for the scripted interactions.
 
 **What it skips:**
 
 | Script | Reason |
 |--------|--------|
 | `00_setup_aia.sh` | Run manually first (checks `aia`, the API key, prompts directory and config) |
-| `15_parameters.sh` | Part 2 prompts interactively for a required parameter |
+| `15_parameters.sh` | Asks for parameter values |
+| `17_require_and_conditionals.sh` | Part 2 asks for a parameter value |
 | `20_mcp_servers.sh` | Requires Node.js/npx + MCP filesystem server |
 | `22_chat_mode.sh` | Interactive chat session |
 | `29_agent_harness.sh` | Three-tier orchestration takes 10–20 minutes |

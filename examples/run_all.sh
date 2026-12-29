@@ -10,7 +10,8 @@
 #
 # What it skips:
 #   - 00_setup_aia.sh     — run manually first (checks prerequisites and config)
-#   - 15_parameters.sh    — Part 2 prompts interactively for a required param
+#   - 15_parameters.sh    — asks for parameter values
+#   - 17_require_and_conditionals.sh — Part 2 asks for a parameter value
 #   - 20_mcp_servers.sh   — requires Node.js/npx + MCP filesystem server
 #   - 22_chat_mode.sh     — interactive chat (Parts 1-4 use expect; Part 5
 #                           opens a live session)
@@ -65,7 +66,8 @@ Comparing runs:
 
 Skipped scripts (require manual or interactive setup):
   00_setup_aia.sh    — run manually first (checks prerequisites and config)
-  15_parameters.sh   — Part 2 prompts interactively for a required param
+  15_parameters.sh   — asks for parameter values
+  17_require_and_conditionals.sh — Part 2 asks for a parameter value
   20_mcp_servers.sh  — requires Node.js/npx + MCP filesystem server
   22_chat_mode.sh    — interactive chat session
   29_agent_harness.sh — 3-tier orchestration (10-20 min runtime)
@@ -127,9 +129,9 @@ SCRIPTS=(
   12_token_usage.sh
   13_cost_tracking.sh
   14_output_file.sh
-  # 15_parameters.sh — skipped: Part 2 blocks on interactive input
+  # 15_parameters.sh — skipped: asks for parameter values
   16_directives.sh
-  17_require_and_conditionals.sh
+  # 17_require_and_conditionals.sh — skipped: Part 2 asks for a parameter value
   18_tools.sh
   19_local_tools.sh
   # 20_mcp_servers.sh — skipped: requires npx + MCP server
@@ -147,6 +149,7 @@ SCRIPTS=(
 
 SKIPPED=(
   "15_parameters.sh  (interactive parameter input)"
+  "17_require_and_conditionals.sh (interactive parameter input)"
   "20_mcp_servers.sh (requires Node.js/npx + MCP server)"
   "22_chat_mode.sh   (interactive chat session)"
   "29_agent_harness.sh (3-tier orchestration, 10-20 min runtime)"
