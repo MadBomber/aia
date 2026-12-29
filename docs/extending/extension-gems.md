@@ -129,7 +129,7 @@ gem install robot_lab-durable
 aia --chat --durable-memory
 ```
 
-`memory.durable: true` loads the gem at startup. The robots that take part in the conversation (the chief, the robots of a multi-model session, recruits) get two tools, `recall_knowledge` and `record_knowledge`, and the gem's hook, which connects each robot to its long-term memory for each run. The robots decide when to record and when to recall. Throwaway robots (`/spawn`, `/verify`, the other special modes, the `/compact` summarizer) and the consensus synthesizer get neither.
+`memory.durable: true` loads the gem at startup. The robots that take part in the conversation (the chief, the robots of a multi-model session, recruits) get two tools, `robot_lab--recall_knowledge` and `robot_lab--record_knowledge`, and the gem's hook, which connects each robot to its long-term memory for each run. The robots decide when to record and when to recall. Throwaway robots (`/spawn`, `/verify`, the other special modes, the `/compact` summarizer) and the consensus synthesizer get neither.
 
 It works alongside [saved learnings](../reference/config-keys.md#learnings), not instead of them: `/learn`, `/learnings` and `/forget` keep using the learnings file. The gem cannot list everything it holds or remove one entry, which `/learnings` and `/forget` need.
 
