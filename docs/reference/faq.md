@@ -75,9 +75,9 @@ aia looked for `~/.prompts/my_prompt.md` and for a file called `my_prompt`, and 
 
 One of the prompts in a pipeline (`-p`, `-n`, or `next:`/`pipeline:` in front matter) doesn't exist. aia checks them all before running anything and ends with `One or more prompt IDs do not exist.`
 
-### `Unknown argument(s): _B` / `Did you mean: -B?`
+### `Unknown argument(s): _o` / `Did you mean: -o?`
 
-An option was typed with an underscore instead of a dash. Use `-B`.
+Use a dash before the option name. For example, `-o` writes the response to a file. The last line of this error always uses `-B` as an example, even though aia has no `-B` option. Check `aia --help` for valid options.
 
 ### `ERROR: invalid option: --terse`
 
@@ -89,11 +89,11 @@ An option got a value of the wrong kind: `-t`, `--top-p` and the penalties need 
 
 ### `Role file not found: …/roles/reviewer.md`
 
-You used `-m MODEL=ROLE` and the role file doesn't exist. The message lists the roles that do exist. `aia --list-roles` shows what is available. See [Roles & Skills](../everyday/roles-and-skills.md).
+A role named with `-r ROLE` or `-m MODEL=ROLE` is missing. aia lists the available roles and exits before running the prompt. Use `aia --list-roles` to check the name, or pass a file path with `-r ./reviewer.md`. See [Roles & Skills](../everyday/roles-and-skills.md).
 
 ### `Warning: Invalid role ID or file not found: roles/reviewer`
 
-The role given with `-r` isn't in your roles directory. Run `aia --list-roles`, or give a path to the role file: `-r ./reviewer.md`.
+With `--fuzzy`, a missing `-r` role triggers this warning and opens the role picker. Without `--fuzzy`, aia stops at startup with `Role file not found` instead.
 
 ### `ERROR: Config file not found: …`
 
