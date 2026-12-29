@@ -69,6 +69,7 @@ class CrewNameCaseTest < Minitest::Test
   end
 
   def test_drop_ignores_case
+    @crew.stubs(:robots).returns('Tobor' => @chief, 'Joker' => @joker)
     @crew.expects(:remove_robot).with('Joker').returns(@joker)
     AIA::Crew.drop('joker')
   end

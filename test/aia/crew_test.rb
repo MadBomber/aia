@@ -207,9 +207,30 @@ class CrewTest < Minitest::Test
     assert_match(/not a crew/, error.message)
   end
 
+  def test_reskill_rejects_a_roster_robot
+    robots = add_roster_robot('Virtuoso')
+    @chief.expects(:spawn).never
+
+    error = assert_raises(AIA::CrewError) { AIA::Crew.reskill('Virtuoso') }
+
+    assert_match(/part of the model roster/, error.message)
+    assert_equal %w[gpt-4o-mini claude-opus-4-7], robots.keys
+  end
+
+  def test_drop_rejects_a_roster_robot
+    add_roster_robot('Virtuoso')
+    @crew.expects(:remove_robot).never
+
+    error = assert_raises(AIA::CrewError) { AIA::Crew.drop('virtuoso') }
+
+    assert_match(/'Virtuoso' is part of the model roster/, error.message)
+  end
+
   def test_drop_removes_member
-    @crew.stubs(:crew).returns([@chief, stub_robot('joker')])
-    @crew.expects(:remove_robot).with('joker').returns(stub_robot('joker'))
+    joker = stub_robot('joker')
+    @crew.stubs(:crew).returns([@chief, joker])
+    @crew.stubs(:robots).returns('Tobor' => @chief, 'joker' => joker)
+    @crew.expects(:remove_robot).with('joker').returns(joker)
 
     AIA::Crew.drop('joker')
   end
@@ -225,6 +246,15 @@ class CrewTest < Minitest::Test
   end
 
   private
+
+  # Robots from `-m a,b` are registered by model ID instead of name.
+  def add_roster_robot(name)
+    robot = stub_robot(name)
+    robots = { 'gpt-4o-mini' => @chief, 'claude-opus-4-7' => robot }
+    @crew.stubs(:crew).returns(robots.values)
+    @crew.stubs(:robots).returns(robots)
+    robots
+  end
 
   def stub_robot(name)
     robot = mock(name)
