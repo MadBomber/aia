@@ -147,10 +147,23 @@ class PromptDecomposerTest < Minitest::Test
   # use ruby_llm 2.x's Model#supports?, or every model is treated as unsupported.
   def test_structured_output_reads_ruby_llm_capabilities
     decomposer = AIA::PromptDecomposer.new(mock('robot'))
-    AIA.stubs(:config).returns(OpenStruct.new(models: [OpenStruct.new(internal_id: 'claude-haiku-4-5')]))
+    AIA.stubs(:config).returns(OpenStruct.new(models: [OpenStruct.new(name: 'claude-haiku-4-5')]))
     assert decomposer.send(:structured_output?), 'claude-haiku-4-5 supports structured output'
 
-    AIA.stubs(:config).returns(OpenStruct.new(models: [OpenStruct.new(internal_id: 'no-such-model-xyz')]))
+    AIA.stubs(:config).returns(OpenStruct.new(models: [OpenStruct.new(name: 'no-such-model-xyz')]))
     refute decomposer.send(:structured_output?), 'an unknown model falls back to the JSON prompt path'
+  end
+
+  def test_provider_model_uses_the_bare_name_and_provider
+    config = AIA::Config.new
+    config.models = AIA::Config::TO_MODEL_SPECS.call(['openai/gpt-4o-mini'])
+    AIA.stubs(:config).returns(config)
+    decomposer = AIA::PromptDecomposer.new(nil)
+
+    probe = decomposer.send(:build_probe_robot)
+
+    assert_equal 'gpt-4o-mini', probe.model
+    assert_equal 'openai', probe.provider.to_s
+    assert decomposer.send(:structured_output?)
   end
 end

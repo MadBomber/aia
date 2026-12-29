@@ -122,7 +122,8 @@ module AIA
     private
 
     def structured_output?
-      RubyLLM.models.find(AIA.config.models.first.internal_id).supports?(:structured_output)
+      spec = AIA.config.models.first
+      RubyLLM.models.find(spec.name, provider: spec.provider).supports?(:structured_output)
     rescue StandardError
       false
     end
@@ -138,9 +139,9 @@ module AIA
     def build_probe_robot
       config     = AIA.config
       run_config = RobotFactory.build_run_config(config)
-      RobotLab.build(
+      RobotFactory.build_robot(
+        config.models.first,
         name:          PROBE_NAME,
-        model:         config.models.first.internal_id,
         system_prompt: nil,
         config:        run_config
       )
