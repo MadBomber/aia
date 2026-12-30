@@ -358,7 +358,10 @@ module AIA
           elapsed:       robot_result.respond_to?(:duration) ? robot_result.duration : nil
         }
       end
-      @ui.display_multi_model_metrics(metrics_list) unless metrics_list.empty?
+      return if metrics_list.empty?
+      return @ui.display_token_metrics(metrics_list.first) if metrics_list.one?
+
+      @ui.display_multi_model_metrics(metrics_list)
     end
 
     # Write content to the output file if configured
