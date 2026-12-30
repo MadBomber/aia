@@ -103,7 +103,7 @@ Docs: [Executable Prompts](https://madbomber.github.io/aia/prompts/executable-pr
 
 ### 11 — Multiple Models
 
-`11_multi_model.sh` — Sends the same prompt to two models simultaneously using `-m model1,model2`. Part 1 shows **comparison mode** (default) where both responses are displayed side by side. Part 2 shows **cooperative mode** (`--consensus`) where the first model synthesizes a unified answer from both responses.
+`11_multi_model.sh` sends the same prompt to two models using `-m model1,model2`. In **comparison mode** (default), AIA prints the responses one after the other under each robot's name. In **cooperative mode** (`--consensus`), the first model synthesizes a unified answer from both responses.
 
 **Requires:** `ANTHROPIC_API_KEY` (uses `claude-sonnet-4-6` and `claude-haiku-4-5`).
 
@@ -131,13 +131,13 @@ Docs: [Output & History](https://madbomber.github.io/aia/everyday/output-and-his
 
 ### 15 — Parameters
 
-`15_parameters.sh` — Demonstrates prompt parameters defined in YAML front matter. Parameters create reusable templates with `<%= name %>` placeholders filled at runtime. Part 1 uses a prompt where all parameters have defaults (runs automatically). Part 2 has a required parameter (null default) that AIA prompts the user to enter interactively.
+`15_parameters.sh` — Demonstrates prompt parameters defined in YAML front matter. Parameters create reusable templates with `<%= name %>` placeholders filled at runtime. Part 1 uses a prompt where all parameters have defaults; AIA still asks for each one, and Enter accepts the default. Part 2 has a required parameter (null default) that AIA prompts the user to enter interactively.
 
 Docs: [Prompt Files](https://madbomber.github.io/aia/prompts/prompt-files/), [Parameters](https://madbomber.github.io/aia/prompts/parameters/)
 
 ### 16 — Directives
 
-`16_directives.sh` — Lists all available directives and demonstrates two features. Part 1 uses the `include` directive, which inserts and renders another prompt file at render time via `<%= include 'path/to/file' %>`. Part 2 shows how to create a custom directive: a Ruby class inheriting from `AIA::Directive` with `desc`-annotated methods. The custom `timestamp` directive is loaded via `--tools` and used in a prompt with `<%= timestamp %>`.
+`16_directives.sh` lists the main directives. Run `/help` in chat for the full list. Part 1 uses `<%= include 'path/to/file' %>` to insert and render another prompt file. Part 2 defines a custom `timestamp` directive in a Ruby class that inherits from `AIA::Directive` and annotates the method with `desc`. Load the directive with `--tools` and call it in a prompt with `<%= timestamp %>`.
 
 Docs: [Directives Reference](https://madbomber.github.io/aia/reference/directives/), [Directives](https://madbomber.github.io/aia/prompts/directives/)
 
@@ -245,7 +245,7 @@ Docs: [Chat Sessions](https://madbomber.github.io/aia/everyday/chat/), [Roles & 
 
 `30_shared_tools_and_mcp.sh` — Loads the whole `shared_tools` gem: its `RubyLLM::Tool` classes and its `RubyLLM::MCP` server classes. The config file `aia_config_shared_tools.yml` sets `require_libs: [shared_tools, shared_tools/mcp]` and lists the server classes by name under `mcp_servers:` (`SharedTools::MCP::Memory`, `SharedTools::MCP::GitHub`, ...). AIA loads the libraries first, then connects each named server. A server whose API key is missing is skipped with a note.
 
-- **Part 1** shows what loads: `--mcp-list`, then the tool counts from `--list-tools --mcp-list`. With keys for GitHub and Tavily that is about 75 local tools plus 109 MCP tools, more than the 128 an LLM provider accepts in one request.
+- **Part 1** shows what loads: `--mcp-list`, then the tool counts from `--list-tools --mcp-list`. With keys for GitHub and Tavily that is more than 70 local tools plus 109 MCP tools, more than the 128 an LLM provider accepts in one request.
 - **Part 2** runs four read-only prompts with `--no-mcp` against the local tools: system and time (`current_date_time`, `system_info`, `dns`, `calculator`, `cron`), git (`git_status`, `git_log`, `git_branch`), code and data (`tree`, `glob`, `parse_ruby`, `yaml_query`, `json_query`, `diff`, `search_codebase`), and web (`gem`, `web_fetch`, `http_request`).
 - **Part 3** runs two prompts with `--allowed-tools current_date_time`, which keeps one local tool so every MCP tool fits: GitHub, Tavily and Playwright research, then sequential thinking, knowledge-graph memory and a bar chart.
 - **Part 4** opens a chat with everything loaded. AIA's TF-IDF tool filter sends the 30 tools that best match each message; add `--verbose` to see which.
@@ -282,14 +282,15 @@ Output logs are saved to `examples/output/run_YYYYMMDD_HHMMSS.log`. Compare runs
 diff output/run_PREV.log output/run_LATEST.log
 ```
 
-**What it runs:** Scripts 01-14, 16-19, 21, 23-28 and 30 (26 scripts total). The runner sets `BATCH_MODE=true` for scripts 23-28 and 30 to skip the final chat. Scripts 23-28 still use `expect` for the scripted interactions.
+**What it runs:** Scripts 01-14, 16, 18, 19, 21, 23-28 and 30 (25 scripts total). The runner sets `BATCH_MODE=true` for scripts 23-28 and 30 to skip the final chat. Scripts 23-28 still use `expect` for the scripted interactions.
 
 **What it skips:**
 
 | Script | Reason |
 |--------|--------|
 | `00_setup_aia.sh` | Run manually first (checks `aia`, the API key, prompts directory and config) |
-| `15_parameters.sh` | Part 2 prompts interactively for a required parameter |
+| `15_parameters.sh` | Asks for parameter values |
+| `17_require_and_conditionals.sh` | Part 2 asks for a parameter value |
 | `20_mcp_servers.sh` | Requires Node.js/npx + MCP filesystem server |
 | `22_chat_mode.sh` | Interactive chat session |
 | `29_agent_harness.sh` | Three-tier orchestration takes 10–20 minutes |

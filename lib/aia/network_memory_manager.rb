@@ -8,6 +8,14 @@
 module AIA
   class NetworkMemoryManager
     class << self
+      def write_as(memory, writer, key, value)
+        previous_writer = memory.current_writer
+        memory.current_writer = writer
+        memory.set(key, value)
+      ensure
+        memory.current_writer = previous_writer
+      end
+
       # Initialize shared memory for a network with session context.
       #
       # @param network [RobotLab::Network]

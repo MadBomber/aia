@@ -44,9 +44,11 @@ class ExecutionDirectivesTest < Minitest::Test
   end
 
   def test_drop_recruit_drops_via_crew
-    AIA::Crew.expects(:drop).with('joker')
+    robot = mock('robot')
+    robot.stubs(:name).returns('Joker')
+    AIA::Crew.expects(:drop).with('joker').returns(robot)
 
-    assert_match(/Dropped 'joker'/, @instance.drop_recruit(['joker']))
+    assert_match(/Dropped 'Joker'/, @instance.drop_recruit(['joker']))
   end
 
   def test_drop_recruit_reports_crew_error

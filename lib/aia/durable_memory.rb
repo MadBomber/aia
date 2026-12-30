@@ -22,8 +22,8 @@
 # robot_lab-durable 0.6.1's RecordKnowledge calls its own robot's #learn, so
 # aia gives each robot its own instance and binds it to that robot.
 #
-# With memory.durable set and the gem missing, aia says so in one line and
-# goes on without durable memory.
+# When the gem or its database is unavailable at startup, aia warns once
+# and continues without activating durable memory.
 
 require_relative 'extensions'
 require_relative 'extension_settings'
@@ -46,6 +46,7 @@ module AIA
       def reset!
         @api        = nil
         @api_reader = method(:gem_api)
+        @unavailable_tools = []
       end
 
       # The loaded gem's classes.
@@ -55,20 +56,28 @@ module AIA
         Api.new(hook: RobotLab::Durable::Hook, recall_tool: RobotLab::RecallKnowledge, record_tool: RobotLab::RecordKnowledge)
       end
 
-      # Turn durable memory on when memory.durable is true and the gem loads.
+      # Turn durable memory on when memory.durable is true and HTM is ready.
       #
       # @param config [AIA::Config]
       # @return [Api, nil] the gem's hook and tools, or nil when it is off
       def start(config)
         return nil unless ExtensionSettings.durable?(config)
-        return nil unless Extensions.require!(:durable, setting: 'memory.durable', outcome: OUTCOME)
+        return @api if active?
+
+        api = load_api
+        return nil unless api
 
         Extensions.activate(:durable)
-        @api = api_reader.call
+        @api = api
       end
 
       def active?
         !@api.nil?
+      end
+
+      # The gem remains loaded even when its backend check failed.
+      def unavailable_tool?(tool_class)
+        @unavailable_tools.include?(tool_class)
       end
 
       # New instances of the gem's tools, for one robot ([] when off).
@@ -76,6 +85,11 @@ module AIA
       # @return [Array<RobotLab::Tool>]
       def tools
         active? ? @api.tool_classes.map(&:new) : []
+      end
+
+      # Whether +tool+ is one of the gem's tool classes (false when off).
+      def tool_class?(tool)
+        active? && @api.tool_classes.include?(tool)
       end
 
       # +tools+ with the gem's tools replaced by new instances, for a robot
@@ -105,6 +119,25 @@ module AIA
       end
 
       private
+
+      def load_api
+        return nil unless Extensions.require!(:durable, setting: 'memory.durable', outcome: OUTCOME)
+
+        api = api_reader.call
+        check_backend!
+        @unavailable_tools = []
+        api
+      rescue StandardError => error
+        @unavailable_tools = api.tool_classes if api
+        reason = error.message.lines.first.to_s.strip
+        Extensions.notifier.call("memory.durable could not start (#{reason}). #{OUTCOME}")
+        nil
+      end
+
+      def check_backend!
+        # HTM.new registers a robot. Read its table without creating a record.
+        HTM.db[:robots].select(:id).first
+      end
 
       def durable_tool?(tool)
         @api.tool_classes.any? { tool.is_a?(it) }

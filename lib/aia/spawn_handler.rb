@@ -19,15 +19,16 @@ module AIA
       @ui_presenter = ui_presenter
       @tracker      = tracker
       @spawned      = {}
-      @taught       = {} # role => the learnings its specialist was given
     end
 
-    attr_writer :robot
+    def robot=(new_robot)
+      cleanup! unless @robot.equal?(new_robot)
+      @robot = new_robot
+    end
 
     # Release all cached specialist robots.
     def cleanup!
       @spawned.clear
-      @taught.clear
     end
 
     # Spawn a specialist robot to handle a prompt.
@@ -69,21 +70,24 @@ module AIA
 
     private
 
-    # The cached specialist for +role+, or a new one when there is none or
-    # the chief's learnings changed since it was spawned (/learn, /forget):
-    # a specialist holds the learnings its chief held when it was made.
+    # Reuse a role's specialist while its instructions, model options and
+    # the chief's learnings still match what it was built with.
     def specialist_for(primary, role, instruction, spawn_opts)
       lessons = primary.is_a?(RobotLab::Robot) ? primary.learnings.dup : []
-      @spawned.delete(role) unless @taught[role] == lessons
-      @spawned[role] ||= spawn_specialist(primary, role, instruction, spawn_opts).tap do |specialist|
-        LearningReplay.teach([specialist], lessons)
-        @taught[role] = lessons
-      end
+      settings = [instruction, spawn_opts, lessons]
+      specialist, previous_settings = @spawned[role]
+      return specialist if previous_settings == settings
+
+      specialist = spawn_specialist(primary, role, instruction, spawn_opts)
+      LearningReplay.teach([specialist], lessons)
+      @spawned.delete(role)
+      @spawned.shift if @spawned.size >= MAX_CACHE_SIZE
+      @spawned[role] = [specialist, settings]
+      specialist
     end
 
     # Give a new specialist the session settings for its own model.
     def spawn_specialist(primary, role, instruction, spawn_opts)
-      evict_oldest! if @spawned.size >= MAX_CACHE_SIZE
       primary.spawn(
         name: role, system_prompt: instruction,
         **RobotFactory.spawn_options(primary, **chief_tool_opts(primary), **spawn_opts)
@@ -114,12 +118,6 @@ module AIA
       tools = Crew.chief_local_tools(primary)
       opts  = tools.empty? ? {} : { local_tools: tools }
       opts.merge(Crew.chief_mcp(primary))
-    end
-
-    def evict_oldest!
-      role = @spawned.keys.first
-      @spawned.delete(role)
-      @taught.delete(role)
     end
 
     def detect_specialist(primary, prompt)

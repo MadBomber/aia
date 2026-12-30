@@ -276,7 +276,7 @@ module AIA
     end
 
     # Extract per-robot metrics from a network SimpleFlow::Result
-    # and display the multi-model cost table.
+    # and display the corresponding token usage table.
     #
     # Token counts come from each RobotResult; the model id from its raw
     # RubyLLM::Message (see Utility.token_usage).
@@ -317,12 +317,11 @@ module AIA
       end
 
       return if metrics_list.empty?
+      return @ui_presenter.display_token_metrics(metrics_list.first) if metrics_list.one?
 
       # Compute TF-IDF similarity against the first model's response
-      if metrics_list.size > 1
-        scores = SimilarityScorer.score(response_texts)
-        metrics_list.each_with_index { |m, i| m[:similarity] = scores[i] }
-      end
+      scores = SimilarityScorer.score(response_texts)
+      metrics_list.each_with_index { |m, i| m[:similarity] = scores[i] }
 
       @ui_presenter.display_multi_model_metrics(metrics_list)
     end

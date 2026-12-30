@@ -90,10 +90,12 @@ module AIA
       # @param path [String]
       # @return [Integer, String]
       def index_file(path)
+        replacing = @sources.key?(path)
         source = DocumentSources.read(path)
         source.is_a?(String) ? source : add(source)
       rescue StandardError => e
-        "could not be embedded (#{e.class}: #{e.message})"
+        lost = ' (previous passages removed)' if replacing && !@sources.key?(path)
+        "could not be embedded (#{e.class}: #{e.message})#{lost}"
       end
 
       # The passages most like +query+, best first.
@@ -152,10 +154,14 @@ module AIA
       # Store +source+'s passages, replacing any it had; the passage count.
       def add(source)
         path = source.path
+        keys = []
         forget(path)
-        keys = source.passages.each_with_index.map { |text, i| store_passage("#{path}##{i + 1}", text) }
+        source.passages.each_with_index { |text, i| keys << store_passage("#{path}##{i + 1}", text) }
         @sources[path] = keys
         keys.size
+      rescue StandardError
+        keys.each { store.delete(it) }
+        raise
       end
 
       # Take +path+'s passages out of the store.

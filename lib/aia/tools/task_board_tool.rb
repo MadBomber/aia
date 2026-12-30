@@ -2,7 +2,7 @@
 
 # lib/aia/tools/task_board_tool.rb
 #
-# RubyLLM::Tool that lets robots manage a shared TrakFlow task board.
+# RobotLab::Tool that lets robots manage a shared TrakFlow task board.
 # Robots can create tasks for each other, check what's ready, claim
 # work, and report completion — all through standard tool-use protocol.
 
@@ -10,7 +10,7 @@ require "json"
 
 module AIA
   # :reek:DataClump -- each execute_<action> dispatch target receives the same LLM tool-call context
-  class TaskBoardTool < RubyLLM::Tool
+  class TaskBoardTool < RobotLab::Tool
     description "Manage a shared task board. Create tasks for other robots, " \
                 "check what's ready, claim tasks, and report completion."
 
@@ -41,7 +41,7 @@ module AIA
       coordinator = AIA.task_coordinator
       return "Task board unavailable (TrakFlow not initialized)" unless coordinator&.available?
 
-      robot_name = params[:_robot_name] || "unknown"
+      robot_name = robot&.name || "unknown"
 
       case action
       when "create"  then execute_create(coordinator, robot_name, params)
@@ -86,26 +86,26 @@ module AIA
     end
 
     def execute_claim(coordinator, robot_name, params)
-      coordinator.claim_task(params[:task_id], robot_name)
-      "Claimed task #{params[:task_id]}"
+      id = params[:task_id]
+      coordinator.claim_task(id, robot_name) ? "Claimed task #{id}" : "No task with id #{id}"
     end
 
     def execute_complete(coordinator, robot_name, params)
-      coordinator.complete_task(
+      task = coordinator.complete_task(
         params[:task_id],
         result:     params[:result] || "Done",
         robot_name: robot_name
       )
-      "Completed task #{params[:task_id]}"
+      task ? "Completed task #{params[:task_id]}" : "No task with id #{params[:task_id]}"
     end
 
     def execute_block(coordinator, robot_name, params)
-      coordinator.block_task(
+      task = coordinator.block_task(
         params[:task_id],
         reason:     params[:result] || "Blocked",
         robot_name: robot_name
       )
-      "Blocked task #{params[:task_id]}"
+      task ? "Blocked task #{params[:task_id]}" : "No task with id #{params[:task_id]}"
     end
 
     def parse_csv(value)

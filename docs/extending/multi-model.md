@@ -1,6 +1,6 @@
 # Multiple Models and Consensus
 
-AIA can send one prompt to several models at once. You can read their answers side by side, or have one model merge them into a single consensus answer. In a chat you can also switch models without losing the conversation.
+AIA can send one prompt to several models at once. You can read their answers in sequence or have one model merge them into a single consensus answer. In a chat you can also switch models without losing the conversation.
 
 ## Asking several models at once
 
@@ -86,6 +86,8 @@ Each message you type goes to every model, and their answers show up together, o
 ```
 
 `/robots` lists the models in the session and their names. [Crews](crews.md) covers `@mentions` and adding more members.
+
+Use `--tokens` or `--cost` to see the [Sim column](../everyday/output-and-history.md#similarity-in-multi-model-chat) when the table includes multiple answers.
 
 For a more structured exchange, use `/debate` (the models answer each other over several rounds) or `/verify` (two independent answers plus a reconciliation). Both are described in [Advanced Modes](advanced-modes.md).
 

@@ -10,6 +10,7 @@ class TaskBoardToolTest < Minitest::Test
     @coordinator = mock('coordinator')
     @coordinator.stubs(:available?).returns(true)
     AIA.stubs(:task_coordinator).returns(@coordinator)
+    @robot = OpenStruct.new(name: "Foreman")
   end
 
   def test_returns_unavailable_when_no_coordinator
@@ -27,16 +28,15 @@ class TaskBoardToolTest < Minitest::Test
       assignee: "bob",
       labels: ["urgent"],
       blocked_by: [],
-      creator: "alice"
+      creator: "Foreman"
     ).returns(task)
 
-    tool = AIA::TaskBoardTool.new
+    tool = AIA::TaskBoardTool.new(robot: @robot)
     result = tool.execute(
       action: "create",
       title: "New task",
       assignee: "bob",
-      labels: "urgent",
-      _robot_name: "alice"
+      labels: "urgent"
     )
 
     assert_includes result, "tf-abc1"
@@ -45,26 +45,24 @@ class TaskBoardToolTest < Minitest::Test
 
   def test_plan_action
     plan_result = { plan: OpenStruct.new(id: "tf-p1"), steps: [1, 2, 3] }
-    @coordinator.expects(:create_plan).returns(plan_result)
+    @coordinator.expects(:create_plan).with("My plan", has_entries(creator: "Foreman")).returns(plan_result)
 
-    tool = AIA::TaskBoardTool.new
+    tool = AIA::TaskBoardTool.new(robot: @robot)
     result = tool.execute(
       action: "plan",
       title: "My plan",
-      steps: '[{"title": "Step 1", "assignee": "alice"}]',
-      _robot_name: "alice"
+      steps: '[{"title": "Step 1", "assignee": "alice"}]'
     )
 
     assert_includes result, "3 steps"
   end
 
   def test_plan_action_with_invalid_json
-    tool = AIA::TaskBoardTool.new
+    tool = AIA::TaskBoardTool.new(robot: @robot)
     result = tool.execute(
       action: "plan",
       title: "Bad plan",
-      steps: "not valid json",
-      _robot_name: "alice"
+      steps: "not valid json"
     )
 
     assert_includes result, "Invalid steps JSON"
@@ -95,11 +93,11 @@ class TaskBoardToolTest < Minitest::Test
   end
 
   def test_claim_action
-    @coordinator.expects(:claim_task).with("tf-c1", "alice")
+    @coordinator.expects(:claim_task).with("tf-c1", "Foreman").returns(true)
 
-    tool = AIA::TaskBoardTool.new
+    tool = AIA::TaskBoardTool.new(robot: @robot)
     result = tool.execute(
-      action: "claim", task_id: "tf-c1", _robot_name: "alice"
+      action: "claim", task_id: "tf-c1"
     )
 
     assert_includes result, "Claimed"
@@ -107,13 +105,13 @@ class TaskBoardToolTest < Minitest::Test
 
   def test_complete_action
     @coordinator.expects(:complete_task).with(
-      "tf-d1", result: "All done", robot_name: "alice"
-    )
+      "tf-d1", result: "All done", robot_name: "Foreman"
+    ).returns(true)
 
-    tool = AIA::TaskBoardTool.new
+    tool = AIA::TaskBoardTool.new(robot: @robot)
     result = tool.execute(
       action: "complete", task_id: "tf-d1",
-      result: "All done", _robot_name: "alice"
+      result: "All done"
     )
 
     assert_includes result, "Completed"
@@ -121,16 +119,25 @@ class TaskBoardToolTest < Minitest::Test
 
   def test_block_action
     @coordinator.expects(:block_task).with(
-      "tf-b1", reason: "API down", robot_name: "alice"
-    )
+      "tf-b1", reason: "API down", robot_name: "Foreman"
+    ).returns(true)
 
-    tool = AIA::TaskBoardTool.new
+    tool = AIA::TaskBoardTool.new(robot: @robot)
     result = tool.execute(
       action: "block", task_id: "tf-b1",
-      result: "API down", _robot_name: "alice"
+      result: "API down"
     )
 
     assert_includes result, "Blocked"
+  end
+
+  def test_changes_to_missing_tasks_report_the_id
+    tool = AIA::TaskBoardTool.new(robot: @robot)
+    %w[claim complete block].each do |action|
+      @coordinator.expects("#{action}_task".to_sym).returns(nil)
+
+      assert_equal "No task with id missing", tool.execute(action: action, task_id: "missing")
+    end
   end
 
   def test_status_action

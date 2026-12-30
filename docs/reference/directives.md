@@ -261,7 +261,7 @@ Compare the open GitHub issues with the TODOs in the local repository.
 - An option name, such as `temperature`, `max_tokens`, `debug`, `verbose`, `consensus` or `tokens`
 - A dotted path, such as `llm.max_tokens` or `output.file`
 
-The change lasts for the rest of the session only. Model settings such as `temperature`, `top_p` and `llm.*` apply from your next message: AIA retunes the running robot, and every crewmate, without losing the conversation. See [Configuration Precedence](../configuration/precedence.md#when-layers-6-and-7-take-effect). AIA warns `Unknown config option 'x'` if it doesn't recognize the key.
+The change lasts for the rest of the session only. Model settings such as `temperature`, `top_p` and `llm.*` apply from your next message: AIA retunes the running robot, and every crewmate, without losing the conversation. See [Configuration Precedence](../configuration/precedence.md#when-layers-6-and-7-take-effect). If you try to set an unknown key such as `x`, AIA prints `Warning: Unknown config option 'x'`.
 
 ```text
 /config llm
@@ -270,7 +270,10 @@ The change lasts for the rest of the session only. Model settings such as `tempe
 ```
 
 !!! note "Value types"
-    AIA converts the value to the setting's type: numbers for `temperature` or `llm.max_tokens`, true/false for on/off settings (`true`, `yes`, `on`, `1` / `false`, `no`, `off`, `0`), and comma-separated lists for list settings. A value that doesn't fit is stored as you typed it.
+    - `temperature` takes a number and `llm.max_tokens` takes an integer. If AIA cannot convert the value, it warns you and keeps the previous setting.
+    - For `debug` and `verbose`, `true`, `t`, `yes`, `y`, `on`, `1`, `yea`, `yeah`, `yep` and `yup` turn the flag on, regardless of case. **Anything else turns it off**, including a typo.
+    - For `tokens`, `true`, `yes`, `on` and `1` turn it on. `false`, `no`, `off` and `0` turn it off. These words are case-insensitive. Other values remain strings, so even a typo like `flase` enables token reporting.
+    - For list settings, separate items with commas.
 
 ## /cost
 

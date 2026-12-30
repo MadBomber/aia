@@ -9,6 +9,8 @@
 # have independent caches. Class-level convenience methods delegate to a
 # resettable default instance (reset via ToolLoader.reset_instance! or AIA.reset!).
 
+require_relative 'durable_memory'
+
 module AIA
   # :reek:TooManyMethods -- class-level delegators mirror the instance API; each loading step is its own small, testable method
   class ToolLoader
@@ -143,10 +145,12 @@ module AIA
     end
 
     # Filter tools based on allowed/rejected lists (see .name_passes?),
-    # then keep the first tool of each name.
+    # then keep the first tool of each name. Durable memory's tool classes are
+    # left out: Participants adds them, one instance per robot.
     # :reek:DuplicateMethodCall -- tool_name(t) is applied per element in two separate passes; no shared scope to hoist into
     def filtered_tools(config)
-      tools = (config.loaded_tools || []).select { self.class.name_passes?(ToolIntrospection.tool_name(it), config) }
+      tools = (config.loaded_tools || []).reject { DurableMemory.tool_class?(it) }
+      tools = tools.select { self.class.name_passes?(ToolIntrospection.tool_name(it), config) }
 
       seen = {}
       tools.select do |t|
@@ -170,6 +174,7 @@ module AIA
       candidates = ObjectSpace.each_object(Class).select do |klass|
         klass < RubyLLM::Tool && !mcp_tool_class?(klass) && !ABSTRACT_TOOL_BASES.include?(klass.name)
       end
+      candidates.reject! { |klass| DurableMemory.unavailable_tool?(klass) }
       incomplete, complete = candidates.partition { |klass| !implements_execute?(klass) }
       warn_incomplete_tools(incomplete.map { |klass| klass.name || klass.inspect })
       complete.select { |klass| available_tool?(klass) }

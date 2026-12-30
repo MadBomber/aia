@@ -56,6 +56,26 @@ class RobotSyncTest < Minitest::Test
     @sync.call(@robot)
   end
 
+  def test_retune_clears_temperature_and_max_tokens_on_every_crew_member
+    @config.llm.max_tokens = 1000
+    crew = OpenStruct.new(crew: [@robot, mock('second robot')])
+    sync = AIA::RobotSync.new(@config, crew, factory: @factory)
+    crew.crew.each do |robot|
+      chat = mock('chat')
+      robot.stubs(:chat).returns(chat)
+      robot.expects(:update).with(provider_options: {}).once
+      chat.expects(:with_temperature).with(nil).once
+      chat.expects(:with_max_output_tokens).with(nil).once
+    end
+
+    @config.llm.temperature = nil
+    @config.llm.max_tokens = nil
+
+    assert_same crew, sync.call(crew)
+    assert_same crew, sync.call(crew)
+    assert_empty @factory.rebuilds
+  end
+
   def test_model_change_rebuilds_with_history_mode
     @config.models = AIA::Config::TO_MODEL_SPECS.call(['claude-haiku-4-5'])
     new_client = @sync.call(@robot)

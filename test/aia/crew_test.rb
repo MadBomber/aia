@@ -124,20 +124,58 @@ class CrewTest < Minitest::Test
     assert_match(/Skill\(s\) not found: ghost/, error.message)
   end
 
-  def test_reskill_drops_then_recruits_preserving_model
+  def test_reskill_builds_then_replaces_the_member_preserving_model
     larry = stub_robot('larry')
     larry.stubs(:model).returns('qwen3.6:latest')
     larry.stubs(:provider).returns('ollama')
     @crew.stubs(:crew).returns([@chief, larry])
-    @crew.expects(:remove_robot).with('larry')
-
+    robots = { 'Tobor' => @chief, 'larry' => larry, 'other' => stub_robot('other') }
+    @crew.stubs(:robots).returns(robots)
     new_larry = stub_robot('larry')
-    AIA::Crew.expects(:recruit).with(
-      name: 'larry', model: 'qwen3.6:latest', provider: 'ollama',
-      skills: %w[testing], system_prompt: nil
-    ).returns(new_larry)
+    @chief.expects(:spawn).with(has_entries(name: 'larry', model: 'qwen3.6:latest',
+                                           provider: 'ollama', system_prompt: 'Test code.'))
+          .returns(new_larry)
+    @crew.expects(:remove_robot).never
+    @crew.expects(:add_robot).never
 
-    assert_equal new_larry, AIA::Crew.reskill('larry', skills: %w[testing])
+    assert_same new_larry, AIA::Crew.reskill('larry', system_prompt: 'Test code.')
+    assert_same new_larry, robots['larry']
+    assert_equal %w[Tobor larry other], robots.keys
+  end
+
+  def test_reskill_keeps_the_member_when_a_skill_is_unknown
+    helper = stub_robot('helper')
+    helper.stubs(:model).returns('gpt-4o-mini')
+    helper.stubs(:provider).returns(nil)
+    @crew.stubs(:crew).returns([@chief, helper])
+    robots = { 'Tobor' => @chief, 'helper' => helper }
+    @crew.stubs(:robots).returns(robots)
+    AIA::SkillUtils.stubs(:skills_base_dir).returns('/skills')
+    AIA::SkillUtils.stubs(:find_skill_dir).with('ghost', '/skills').returns(nil)
+    @crew.expects(:remove_robot).never
+    @crew.expects(:add_robot).never
+
+    error = assert_raises(AIA::CrewError) { AIA::Crew.reskill('helper', skills: %w[ghost]) }
+
+    assert_match(/Skill\(s\) not found: ghost/, error.message)
+    assert_same helper, robots['helper']
+  end
+
+  def test_reskill_keeps_the_member_when_spawning_fails
+    helper = stub_robot('helper')
+    helper.stubs(:model).returns('gpt-4o-mini')
+    helper.stubs(:provider).returns(nil)
+    @crew.stubs(:crew).returns([@chief, helper])
+    robots = { 'Tobor' => @chief, 'helper' => helper }
+    @crew.stubs(:robots).returns(robots)
+    @chief.expects(:spawn).raises(RuntimeError, 'model failed to load')
+    @crew.expects(:remove_robot).never
+    @crew.expects(:add_robot).never
+
+    error = assert_raises(RuntimeError) { AIA::Crew.reskill('helper') }
+
+    assert_equal 'model failed to load', error.message
+    assert_same helper, robots['helper']
   end
 
   def test_reskill_rejects_the_chief
@@ -162,6 +200,20 @@ class CrewTest < Minitest::Test
     assert_match(/reserved/, error.message)
   end
 
+  def test_recruit_accepts_hyphenated_name
+    helper = stub_robot('code-reviewer')
+    @chief.expects(:spawn).with(name: 'code-reviewer', system_prompt: 'You are code-reviewer.', local_tools: [],
+                                config: instance_of(RobotLab::RunConfig)).returns(helper)
+    @crew.expects(:add_robot).with(helper)
+
+    assert_equal helper, AIA::Crew.recruit(name: 'code-reviewer')
+  end
+
+  def test_recruit_rejects_name_that_cannot_be_mentioned
+    error = assert_raises(AIA::CrewError) { AIA::Crew.recruit(name: 'code.reviewer') }
+    assert_match(/letters, digits, '_' and '-'/, error.message)
+  end
+
   def test_recruit_requires_a_crew
     AIA.stubs(:client).returns(Object.new) # no #add_robot
 
@@ -169,9 +221,30 @@ class CrewTest < Minitest::Test
     assert_match(/not a crew/, error.message)
   end
 
+  def test_reskill_rejects_a_roster_robot
+    robots = add_roster_robot('Virtuoso')
+    @chief.expects(:spawn).never
+
+    error = assert_raises(AIA::CrewError) { AIA::Crew.reskill('Virtuoso') }
+
+    assert_match(/part of the model roster/, error.message)
+    assert_equal %w[gpt-4o-mini claude-opus-4-7], robots.keys
+  end
+
+  def test_drop_rejects_a_roster_robot
+    add_roster_robot('Virtuoso')
+    @crew.expects(:remove_robot).never
+
+    error = assert_raises(AIA::CrewError) { AIA::Crew.drop('virtuoso') }
+
+    assert_match(/'Virtuoso' is part of the model roster/, error.message)
+  end
+
   def test_drop_removes_member
-    @crew.stubs(:crew).returns([@chief, stub_robot('joker')])
-    @crew.expects(:remove_robot).with('joker').returns(stub_robot('joker'))
+    joker = stub_robot('joker')
+    @crew.stubs(:crew).returns([@chief, joker])
+    @crew.stubs(:robots).returns('Tobor' => @chief, 'joker' => joker)
+    @crew.expects(:remove_robot).with('joker').returns(joker)
 
     AIA::Crew.drop('joker')
   end
@@ -187,6 +260,15 @@ class CrewTest < Minitest::Test
   end
 
   private
+
+  # Robots from `-m a,b` are registered by model ID instead of name.
+  def add_roster_robot(name)
+    robot = stub_robot(name)
+    robots = { 'gpt-4o-mini' => @chief, 'claude-opus-4-7' => robot }
+    @crew.stubs(:crew).returns(robots.values)
+    @crew.stubs(:robots).returns(robots)
+    robots
+  end
 
   def stub_robot(name)
     robot = mock(name)

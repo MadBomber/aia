@@ -89,6 +89,12 @@ That compact table is what you see after each chat turn. When you run a prompt w
 
 Input tokens include everything sent: the role, the prompt, skills, piped text, context files and, in chat, the conversation so far. If a request is bigger than you expected, this is where you'll see it.
 
+### Similarity in multi-model chat
+
+When AIA reports token usage for two or more answers in a chat turn, the table includes a **Sim** column. The first answer is the reference and its row shows `ref`. Other rows show how much their wording overlaps with the reference, as a percentage. The `TOTAL` row leaves the cell empty.
+
+AIA computes cosine similarity on TF-IDF vectors of the answers. Two answers can agree and still score low if they use different words.
+
 ## Cost: `--cost`
 
 `--cost` does everything `--tokens` does and adds what the answer cost, plus what 1,000 answers like it would cost:

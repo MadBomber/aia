@@ -129,7 +129,7 @@ Specialist 'tax_attorney' responding...
 - With a type, the specialist is told it's a `<type>` specialist.
 - The full form chooses the name, the model and the instructions. Use `-` or `inherit` as the model to keep the chief's model. The model can be on a different provider from the chief, for example a hosted expert in a local-model chat. `skill:<id>` adds a skill's text to the specialist's instructions, as it does for recruits.
 
-AIA keeps up to five specialists per session and reuses one when you ask for the same role again. Specialists get the chief's tools and MCP servers, under the same tool-approval setting.
+AIA caches up to five specialists and reuses a role's specialist while its model, provider, instructions, and the chief's learnings stay the same. Rebuilding the crew starts a fresh cache. Specialists get the chief's tools and MCP servers under the same tool-approval setting.
 
 ## `/delegate`: plan and hand off
 

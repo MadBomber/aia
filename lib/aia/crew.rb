@@ -21,23 +21,18 @@ module AIA
     # @return [RobotLab::Robot] the recruited robot
     # @raise [AIA::CrewError]
     def recruit(spec, crew = require_crew)
-      chief = crew.chief
-      name  = spec[:name].to_s
-      if name.casecmp?(MentionRouter::BROADCAST_TOKEN)
-        raise CrewError, "'#{name}' is reserved (@crew broadcasts to every member)."
-      end
+      name = spec[:name].to_s
+      validate_recruit_name!(name)
       raise CrewError, "A crewmate named '#{name}' already exists." if member?(crew, name)
 
-      robot = chief.spawn(name: name, system_prompt: compose_system_prompt(spec), **recruit_options(chief, spec))
-      Participants.attach(LearningReplay.load(robot))
+      robot = build_recruit(crew.chief, spec.merge(name: name))
       crew.add_robot(robot)
       robot
     end
 
-    # Reset an existing crewmate to a clean slate and re-skill it. The member is
-    # dropped and re-recruited from the chief on the same model/provider, with a
-    # fresh conversation and the given skills/system prompt as its new role. The
-    # chief cannot be reskilled.
+    # Replace a crewmate with a fresh conversation on the same model/provider
+    # and the given skills/system prompt. Keep the original until its
+    # replacement is ready. The chief cannot be reskilled.
     #
     # @param name [String]
     # @param skills [Array<String>, nil] skill ids to assign as the new role
@@ -53,12 +48,45 @@ module AIA
       old_name = old.name
       raise CrewError, "Cannot reskill the chief '#{old_name}'." if chief?(crew, old_name)
 
-      crew.remove_robot(old_name)
-      recruit(
-        name: old_name, model: old.model, provider: old.provider,
+      ensure_recruit(crew, old)
+      robots = crew.robots
+      replacement = build_recruit(
+        crew.chief, name: old_name, model: old.model, provider: old.provider,
         skills: skills, system_prompt: system_prompt
       )
+      unless robots[old_name].equal?(old)
+        raise CrewError, "The crewmate '#{old_name}' changed while its replacement was being built."
+      end
+
+      # Overwrite the existing registry entry without removing it first.
+      robots[old_name] = replacement
     end
+
+    def validate_recruit_name!(name)
+      raise CrewError, "Robot names may contain letters, digits, '_' and '-' only." unless name.match?(
+        /\A#{MentionRouter::MENTION_NAME}\z/
+      )
+      return unless name.casecmp?(MentionRouter::BROADCAST_TOKEN)
+
+      raise CrewError, "'#{name}' is reserved (@crew broadcasts to every member)."
+    end
+    private_class_method :validate_recruit_name!
+
+    def build_recruit(chief, spec)
+      robot = chief.spawn(name: spec[:name], system_prompt: compose_system_prompt(spec), **recruit_options(chief, spec))
+      Participants.attach(LearningReplay.load(robot))
+      robot
+    end
+    private_class_method :build_recruit
+
+    # Roster robots are registered by model ID instead of name, and the
+    # pipeline would still run them after a removal.
+    def ensure_recruit(crew, member)
+      return if crew.robots[member.name].equal?(member)
+
+      raise CrewError, "'#{member.name}' is part of the model roster; use /model to change the models."
+    end
+    private_class_method :ensure_recruit
 
     # Drop a crewmate by name. The chief (the session's lead robot) cannot be
     # dropped.
@@ -75,6 +103,7 @@ module AIA
       member_name = member.name
       raise CrewError, "Cannot drop the chief '#{member_name}'." if chief?(crew, member_name)
 
+      ensure_recruit(crew, member)
       crew.remove_robot(member_name)
     end
 

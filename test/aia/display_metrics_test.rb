@@ -5,7 +5,7 @@
 require_relative '../test_helper'
 
 # Tests for the display_metrics and display_network_metrics methods
-# in ChatLoop and MentionRouter. These verify that token usage, cost,
+# in ChatLoop and PipelineOrchestrator. These verify that token usage, cost,
 # and elapsed time are extracted and shown for both single-robot and
 # multi-model network results.
 #
@@ -135,9 +135,7 @@ class DisplayMetricsTest < Minitest::Test
       :ok, context: { run_params: { message: 'test' }, spark: robot_a }
     )
 
-    @ui.expects(:display_multi_model_metrics).with do |list|
-      list.size == 1 && list[0][:display_name] == 'Spark'
-    end
+    @ui.expects(:display_token_metrics).with(has_entries(display_name: 'Spark'))
 
     loop_instance = build_chat_loop
     loop_instance.send(:display_metrics, flow_result)
@@ -151,6 +149,7 @@ class DisplayMetricsTest < Minitest::Test
     )
 
     @ui.expects(:display_multi_model_metrics).never
+    @ui.expects(:display_token_metrics).never
 
     loop_instance = build_chat_loop
     loop_instance.send(:display_metrics, flow_result)
@@ -163,9 +162,7 @@ class DisplayMetricsTest < Minitest::Test
       :ok, context: { spark: robot_a }
     )
 
-    @ui.expects(:display_multi_model_metrics).with do |list|
-      list.size == 1 && list[0][:elapsed].nil?
-    end
+    @ui.expects(:display_token_metrics).with(has_entries(elapsed: nil))
 
     loop_instance = build_chat_loop
     loop_instance.send(:display_metrics, flow_result)
@@ -201,12 +198,27 @@ class DisplayMetricsTest < Minitest::Test
       :ok, context: { spark: robot_a }
     )
 
-    @ui.expects(:display_multi_model_metrics).with do |list|
-      list.size == 1 && !list[0].key?(:similarity)
+    @ui.expects(:display_token_metrics).with do |metrics|
+      !metrics.key?(:similarity)
     end
 
     loop_instance = build_chat_loop
     loop_instance.send(:display_metrics, flow_result)
+  end
+
+  def test_pipeline_displays_single_model_table_for_one_network_result
+    robot = robot_result(input_tokens: 11, output_tokens: 7, model_id: 'gpt-4o-mini', robot_name: 'Spark', duration: 1.5)
+    flow_result = SimpleFlow::Result.new(:ok, context: { run_params: {}, spark: robot })
+    orchestrator = AIA::PipelineOrchestrator.new(
+      robot: nil, prompt_handler: nil, input_collector: nil, ui_presenter: @ui, session_tracker: nil
+    )
+
+    @ui.expects(:display_token_metrics).with(
+      has_entries(model_id: 'gpt-4o-mini', input_tokens: 11, output_tokens: 7, elapsed: 1.5)
+    )
+    @ui.expects(:display_multi_model_metrics).never
+
+    orchestrator.send(:display_metrics, flow_result, @config)
   end
 
   private

@@ -607,7 +607,7 @@ aia --chat --audit-db ~/.config/aia/audit.db
 
 ### `--[no-]durable-memory`
 
-Give the robots of the conversation `robot_lab-durable`'s long-term memory (its `recall_knowledge` and `record_knowledge` tools). Takes no value.
+Give the robots of the conversation `robot_lab-durable`'s long-term memory (its `robot_lab--recall_knowledge` and `robot_lab--record_knowledge` tools). Takes no value.
 
 | Default | Config key | Env |
 |---|---|---|

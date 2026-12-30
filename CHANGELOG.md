@@ -5,8 +5,10 @@
 ### Fixed
 
 - **`/decompose` works when the model name includes a provider.** With a model such as `lms/openai/gpt-oss-20b`, aia looked the model up by its full prefixed name, logged `Unknown model`, and always answered "Prompt cannot be meaningfully decomposed".
+- **@mentions match hyphenated robot names.** Recruits such as `code-reviewer` could be added with `/add_recruit` but only the segment before the first hyphen was recognized (`@code`). Mention parsing, addressing prefixes, `/learn @name` and `/search @name` now allow hyphen-separated names; names with other characters are refused at recruit time (#280).
 - **`AIA_OUTPUT__FILE=false` turns the output file off.** The value was kept as the text `false`, so responses went to a file with that name in the current directory. `/config output.file false` had the same fault. `no`, `off` and `0` work too, as for on/off settings (#372).
 - **ERB or Ruby that does not compile no longer ends the chat.** A chat line such as `how do I use <% if x %> in erb?`, or `/ruby` with a syntax error, raised a `SyntaxError` that closed the session. The error is now shown and the chat goes on (#399).
+- **`memory.durable` no longer gives a robot its tools twice.** The tool classes of `robot_lab-durable` were also picked up as ordinary loaded tools, so a run failed with `more than one tool named ...` (#394).
 
 ## [2.6.4] - 2026-12-17
 

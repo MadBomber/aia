@@ -104,6 +104,9 @@ AIA understands these keys at the top level of the front matter:
 | `next` | Prompt ID to run after this one | `next: explain_joke` |
 | `pipeline` | List of prompt IDs to run after this one | `pipeline: [evaluate, pick_best]` |
 | `mode` | Runs this prompt in a special mode (`debate`, `verify`, `decompose`, `delegate`, `spawn`, `orchestrate` or `concurrent`), as the chat directive of that name would. See [Advanced Modes](../extending/advanced-modes.md). | `mode: debate` |
+| `model` | Model name or YAML list of models to use from this prompt onward | `model: claude-sonnet-4-6` |
+| `temperature` | Sampling temperature from this prompt onward | `temperature: 0.2` |
+| `top_p` | Nucleus-sampling value from this prompt onward | `top_p: 0.9` |
 | `shell` | `false` turns off shell expansion for this file | `shell: false` |
 | `erb` | `false` turns off ERB rendering for this file | `erb: false` |
 | `debug` | `true` or `false`: sets `flags.debug`, the setting `--debug` and `--no-debug` control | `debug: true` |

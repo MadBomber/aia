@@ -57,7 +57,7 @@ ollama models:
 
 Some providers ship as separate gems named `ruby_llm-providers-<name>`. Install the gem and use its prefix: AIA loads it the first time it sees that prefix. You can also load one explicitly with `--require` (`--rq`). `--list-providers` lists every installed provider gem.
 
-This works when aia itself runs under Bundler too, from a checkout's `bin/aia` or as a gem in an application's Gemfile. A provider gem that is installed but not in that Gemfile is found on the RubyGems search path and loaded, as long as the bundle already satisfies the gem's own dependencies. If it does not, aia says which requirement is unmet and asks you to add the gem to the Gemfile.
+This also works when AIA runs under Bundler, from a checkout's `bin/aia` or as a gem in an application's Gemfile. AIA can load a provider gem from the RubyGems search path if the bundle already satisfies its dependencies. If a dependency is missing or incompatible, AIA skips the provider and prints `<gem> is installed but needs <requirement>, which this bundle does not provide`. Add the provider gem to the Gemfile and run `bundle install`.
 
 ### Custom endpoints
 
@@ -90,20 +90,14 @@ export LMS_API_BASE=http://localhost:1234/v1
 
 1. Install [LM Studio](https://lmstudio.ai), download a model, and start its local server (it listens on `http://localhost:1234/v1` by default).
 
-2. Install the LM Studio provider gem:
-
-    ```bash
-    gem install ruby_llm-providers-lms
-    ```
-
-3. Use the `lms/` prefix with the model ID that LM Studio shows:
+2. Use the `lms/` prefix with the model ID that LM Studio shows:
 
     ```bash
     aia -m lms/qwen/qwen3-coder-30b my_prompt
     aia --provider lms --list-models
     ```
 
-The LM Studio provider talks to `http://localhost:1234/v1` unless you set `LMS_API_BASE`. It needs no API key.
+The LM Studio provider (`ruby_llm-providers-lms`) is installed with AIA. `aia --list-providers` shows it as `lms (local)`. It connects to `http://localhost:1234/v1` by default. Set `LMS_API_BASE` to use another address. It needs no API key.
 
 ## Mixing local and cloud models
 
