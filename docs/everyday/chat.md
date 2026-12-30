@@ -318,7 +318,7 @@ A learning is a short note you teach a robot during a chat, such as "the staging
 
 ```text
 /learn The staging database is read-only; ask before suggesting migrations.
-Learned by Tobor: "The staging database is read-only; ask before sugg..."
+Learned by Tobor: "The staging database is read-only; ask before suggesting ..."
 
 /learn @critic Point out missing tests first.
 /learn @crew Answer in metric units.
