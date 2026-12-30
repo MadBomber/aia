@@ -29,10 +29,6 @@ module AIA
         remaining_args = config.remaining_args&.dup || []
         config.remaining_args = nil
 
-        # Process STDIN content if available
-        stdin_content = process_stdin_content
-        config.stdin_content = stdin_content if stdin_content && !stdin_content.strip.empty?
-
         # Tool files may define AIA::Directive subclasses used by PromptManager.
         require_tool_files(config)
 
@@ -40,8 +36,13 @@ module AIA
         process_prompt_id_from_args(config, remaining_args)
         validate_and_set_context_files(config, remaining_args)
         handle_executable_prompt(config)
-        handle_stdin_as_prompt(config)
+
+        # Print-and-exit options must work even when a stdin pipe stays open.
         return :early_exit if handle_early_exits(config) == :early_exit
+
+        stdin_content = process_stdin_content
+        config.stdin_content = stdin_content if stdin_content && !stdin_content.strip.empty?
+        handle_stdin_as_prompt(config)
         SessionOptions.prepare!(config)
         adopt_pipeline_head(config)
         process_role_configuration(config)

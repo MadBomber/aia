@@ -33,6 +33,54 @@ module ValidatorTestHelpers
   end
 end
 
+class ValidatorTailorStdinTest < Minitest::Test
+  def test_list_roles_returns_while_stdin_pipe_is_open
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, 'roles'))
+      File.write(File.join(dir, 'roles', 'reviewer.md'), "Review changes.\n")
+      config = AIA::Config.setup(list_roles: true, prompts_dir: dir)
+      AIA.stubs(:config).returns(config)
+
+      with_stdin_pipe do |_writer|
+        out, = capture_io do
+          assert_equal :early_exit, Timeout.timeout(1) { AIA::ConfigValidator.tailor(config) }
+        end
+        assert_includes out, '## reviewer'
+      end
+    end
+  ensure
+    AIA.unstub(:config)
+  end
+
+  def test_piped_text_is_still_used_as_the_prompt
+    config = AIA::Config.setup
+    AIA.stubs(:config).returns(config)
+
+    with_stdin_pipe do |writer|
+      writer.write("Review changes.\n")
+      writer.close
+
+      assert_same config, AIA::ConfigValidator.tailor(config)
+      assert_equal '__EXECUTABLE_PROMPT__', config.prompt_id
+      assert_equal "Review changes.\n", config.executable_prompt_content
+    end
+  ensure
+    AIA.unstub(:config)
+  end
+
+  private
+
+  def with_stdin_pipe
+    original_stdin = $stdin
+    IO.pipe do |reader, writer|
+      $stdin = reader
+      yield writer
+    end
+  ensure
+    $stdin = original_stdin
+  end
+end
+
 class ValidatorProcessPromptIdTest < Minitest::Test
   def test_extracts_prompt_id_when_prompt_file_exists
     Dir.mktmpdir do |dir|
