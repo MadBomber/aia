@@ -63,6 +63,12 @@ class DurableMemoryTest < Minitest::Test
     assert AIA::DurableMemory.start(@config)
   end
 
+  def discover_durable_tools!
+    @config.loaded_tools = DurableFixtures::API.tool_classes
+    AIA::ToolLoader.stubs(:cached_tools).returns(@config.loaded_tools)
+    AIA::ToolLoader.unstub(:filtered_tools)
+  end
+
   def tool_classes(robot) = robot.local_tools.map(&:class)
 
   def test_off_by_default_changes_nothing
@@ -127,6 +133,25 @@ class DurableMemoryTest < Minitest::Test
     assert_equal [DurableFixtures::Hook], chief.hooks.registrations.map(&:handler_class)
     assert(chief.local_tools.all? { it.robot.equal?(chief) })
     assert_equal [:durable], AIA::Extensions.active
+  end
+
+  def test_discovered_tool_classes_are_not_added_a_second_time
+    turn_on!
+    discover_durable_tools!
+
+    chief = AIA::RobotFactory.build(@config).chief
+
+    assert_equal [DurableFixtures::RecallKnowledge, DurableFixtures::RecordKnowledge], tool_classes(chief)
+    assert(chief.local_tools.all? { it.robot.equal?(chief) })
+  end
+
+  def test_throwaway_robots_do_not_get_discovered_tool_classes
+    turn_on!
+    discover_durable_tools!
+
+    verifiers = AIA::VerificationNetwork.build(@config).robots.values
+
+    assert_empty verifiers.flat_map(&:local_tools)
   end
 
   def test_every_robot_of_a_roster_gets_its_own_tools

@@ -145,10 +145,12 @@ module AIA
     end
 
     # Filter tools based on allowed/rejected lists (see .name_passes?),
-    # then keep the first tool of each name.
+    # then keep the first tool of each name. Durable memory's tool classes are
+    # left out: Participants adds them, one instance per robot.
     # :reek:DuplicateMethodCall -- tool_name(t) is applied per element in two separate passes; no shared scope to hoist into
     def filtered_tools(config)
-      tools = (config.loaded_tools || []).select { self.class.name_passes?(ToolIntrospection.tool_name(it), config) }
+      tools = (config.loaded_tools || []).reject { DurableMemory.tool_class?(it) }
+      tools = tools.select { self.class.name_passes?(ToolIntrospection.tool_name(it), config) }
 
       seen = {}
       tools.select do |t|

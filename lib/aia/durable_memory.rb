@@ -87,6 +87,11 @@ module AIA
         active? ? @api.tool_classes.map(&:new) : []
       end
 
+      # Whether +tool+ is one of the gem's tool classes (false when off).
+      def tool_class?(tool)
+        active? && @api.tool_classes.include?(tool)
+      end
+
       # +tools+ with the gem's tools replaced by new instances, for a robot
       # built from another robot's tools (a recruit gets the chief's).
       #
