@@ -27,7 +27,7 @@ module AIA
 
     def execute(request:, **_params)
       foreman = self.class.foreman
-      result = foreman.run(request)
+      result = foreman.run(request, mcp: :none, tools: :inherit)
       result.respond_to?(:reply) ? result.reply : result.to_s
     rescue StandardError => e
       "Foreman error: #{e.message}"
