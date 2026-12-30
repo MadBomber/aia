@@ -63,9 +63,6 @@ module AIA
           .select { |e| e[:score] >= @threshold }
           .sort_by { |e| -e[:score] }
           .first(@max_tools)
-      rescue StandardError => e
-        $stderr.puts "ToolFilter::TFIDF error: #{e.message}"
-        []
       end
 
       private
