@@ -93,15 +93,10 @@ module AIA
     def ask_question
       puts USER_PROMPT
       $stdout.flush  # Ensure the prompt is displayed immediately
-      begin
-        input = Reline.readline('', true)
-        return nil if input.nil? # Handle Ctrl+D
-        save_chat_history unless input.strip.empty?
-        input
-      rescue Interrupt
-        puts "\nChat session interrupted."
-        'exit'
-      end
+      input = Reline.readline('', true)
+      return nil if input.nil? # Handle Ctrl+D
+      save_chat_history unless input.strip.empty?
+      input
     end
 
     # Load persistent chat history into Reline

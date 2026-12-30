@@ -220,13 +220,9 @@ class UIPresenterTest < Minitest::Test
     assert_nil result
   end
 
-  def test_ask_question_with_interrupt
-    # Stub Reline.readline to simulate Interrupt exception
+  def test_ask_question_propagates_interrupt_to_the_chat_loop
     Reline.stubs(:readline).raises(Interrupt)
-    result = @presenter.ask_question
-    assert_equal 'exit', result
-    output = @captured_output.string
-    assert_includes output, "Chat session interrupted."
+    assert_raises(Interrupt) { @presenter.ask_question }
   end
 
   def test_with_spinner
