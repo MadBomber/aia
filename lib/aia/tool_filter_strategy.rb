@@ -42,7 +42,7 @@ module AIA
     # Resolve the tool list for this turn based on the active strategy.
     #
     # @param prompt [String] the user's processed prompt
-    # @return [Array<String>, nil] tool names to allow, or nil for all tools
+    # @return [Array<String>, nil] tool names to allow, or nil to inherit the configured tools
     def resolve(prompt)
       active = available_filters
 
@@ -84,10 +84,11 @@ module AIA
       # Return the matched names. An EMPTY array is meaningful: the filter ran
       # and judged no tool relevant to this prompt, so the caller should send NO
       # tools (not the full set). Only a missing filter (see #resolve's no-filter
-      # path) or a filter error (the rescue below) yields nil = "use all tools".
+      # path) or a filter error (the rescue below) yields nil to inherit the
+      # configured tools.
       scored.map { |e| e[:name] }
     rescue => e
-      AIA.logger.debug "ToolFilterStrategy: #{meta_for(key)[:label]} filter failed: #{e.message}" if AIA.debug?
+      AIA.debug_warn("Tool filter (#{meta_for(key)[:label]}) failed: #{e.message}. Using configured tools.", exc: e)
       nil
     end
 

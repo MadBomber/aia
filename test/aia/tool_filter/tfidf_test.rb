@@ -157,13 +157,15 @@ class ToolFilterTFIDFTest < Minitest::Test
     assert_equal scores, scores.sort.reverse, "Scores should be in descending order"
   end
 
-  def test_error_in_filter_returns_empty_array_without_raising
-    # The vectorizer is fitted in do_prep (cached). Per-turn, only transform is
-    # called. Stub transform to raise and verify the rescue path returns [].
+  def test_scoring_failure_falls_back_to_configured_tools
     filter = build_filter
-    filter.instance_variable_get(:@tfidf).stubs(:transform).raises(StandardError, "transform error")
-    result = filter.filter_with_scores("some prompt")
-    assert_equal [], result
+    filter.instance_variable_get(:@tfidf).expects(:transform).raises(StandardError, "transform error")
+    strategy = AIA::ToolFilterStrategy.new(filters: { tfidf: filter })
+    AIA.stubs(:debug?).returns(false)
+
+    _, err = capture_io { assert_nil strategy.resolve("some prompt") }
+
+    assert_match(/TF-IDF.*transform error.*Using configured tools/, err)
   end
 
   def test_tfidf_vectorizer_is_cached_after_prep
