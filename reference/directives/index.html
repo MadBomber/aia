@@ -3770,14 +3770,19 @@
 <li>An option name, such as <code>temperature</code>, <code>max_tokens</code>, <code>debug</code>, <code>verbose</code>, <code>consensus</code> or <code>tokens</code></li>
 <li>A dotted path, such as <code>llm.max_tokens</code> or <code>output.file</code></li>
 </ul>
-<p>The change lasts for the rest of the session only. Model settings such as <code>temperature</code>, <code>top_p</code> and <code>llm.*</code> apply from your next message: AIA retunes the running robot, and every crewmate, without losing the conversation. See <a href="../../configuration/precedence/#when-layers-6-and-7-take-effect">Configuration Precedence</a>. AIA warns <code>Unknown config option 'x'</code> if it doesn't recognize the key.</p>
+<p>The change lasts for the rest of the session only. Model settings such as <code>temperature</code>, <code>top_p</code> and <code>llm.*</code> apply from your next message: AIA retunes the running robot, and every crewmate, without losing the conversation. See <a href="../../configuration/precedence/#when-layers-6-and-7-take-effect">Configuration Precedence</a>. If you try to set an unknown key such as <code>x</code>, AIA prints <code>Warning: Unknown config option 'x'</code>.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>/config llm
 </span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>/config debug true
 </span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>/config llm.max_tokens 4000
 </span></code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">Value types</p>
-<p>AIA converts the value to the setting's type: numbers for <code>temperature</code> or <code>llm.max_tokens</code>, true/false for on/off settings (<code>true</code>, <code>yes</code>, <code>on</code>, <code>1</code> / <code>false</code>, <code>no</code>, <code>off</code>, <code>0</code>), and comma-separated lists for list settings. A value that doesn't fit is stored as you typed it.</p>
+<ul>
+<li><code>temperature</code> takes a number and <code>llm.max_tokens</code> takes an integer. If AIA cannot convert the value, it warns you and keeps the previous setting.</li>
+<li>For <code>debug</code> and <code>verbose</code>, <code>true</code>, <code>t</code>, <code>yes</code>, <code>y</code>, <code>on</code>, <code>1</code>, <code>yea</code>, <code>yeah</code>, <code>yep</code> and <code>yup</code> turn the flag on, regardless of case. <strong>Anything else turns it off</strong>, including a typo.</li>
+<li>For <code>tokens</code>, <code>true</code>, <code>yes</code>, <code>on</code> and <code>1</code> turn it on. <code>false</code>, <code>no</code>, <code>off</code> and <code>0</code> turn it off. These words are case-insensitive. Other values remain strings, so even a typo like <code>flase</code> enables token reporting.</li>
+<li>For list settings, separate items with commas.</li>
+</ul>
 </div>
 <h2 id="cost">/cost<a class="headerlink" href="#cost" title="Permanent link">&para;</a></h2>
 <p><strong>Use in:</strong> Chat · <strong>Chat output:</strong> Shown</p>

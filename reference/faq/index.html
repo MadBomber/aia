@@ -2013,10 +2013,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unknown-arguments-_b-did-you-mean-b" class="md-nav__link">
+  <a href="#unknown-arguments-_o-did-you-mean-o" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unknown argument(s): _B / Did you mean: -B?
+        Unknown argument(s): _o / Did you mean: -o?
       
     </span>
   </a>
@@ -2898,10 +2898,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unknown-arguments-_b-did-you-mean-b" class="md-nav__link">
+  <a href="#unknown-arguments-_o-did-you-mean-o" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unknown argument(s): _B / Did you mean: -B?
+        Unknown argument(s): _o / Did you mean: -o?
       
     </span>
   </a>
@@ -3573,16 +3573,16 @@
 </ul>
 <h3 id="error-prompt-id-draftt-does-not-exist-at-usersyoupromptsdrafttmd"><code>Error: Prompt ID 'draftt' does not exist at /Users/you/.prompts/draftt.md</code><a class="headerlink" href="#error-prompt-id-draftt-does-not-exist-at-usersyoupromptsdrafttmd" title="Permanent link">&para;</a></h3>
 <p>One of the prompts in a pipeline (<code>-p</code>, <code>-n</code>, or <code>next:</code>/<code>pipeline:</code> in front matter) doesn't exist. aia checks them all before running anything and ends with <code>One or more prompt IDs do not exist.</code></p>
-<h3 id="unknown-arguments-_b-did-you-mean-b"><code>Unknown argument(s): _B</code> / <code>Did you mean: -B?</code><a class="headerlink" href="#unknown-arguments-_b-did-you-mean-b" title="Permanent link">&para;</a></h3>
-<p>An option was typed with an underscore instead of a dash. Use <code>-B</code>.</p>
+<h3 id="unknown-arguments-_o-did-you-mean-o"><code>Unknown argument(s): _o</code> / <code>Did you mean: -o?</code><a class="headerlink" href="#unknown-arguments-_o-did-you-mean-o" title="Permanent link">&para;</a></h3>
+<p>Use a dash before the option name. For example, <code>-o</code> writes the response to a file. The last line of this error always uses <code>-B</code> as an example, even though aia has no <code>-B</code> option. Check <code>aia --help</code> for valid options.</p>
 <h3 id="error-invalid-option-terse"><code>ERROR: invalid option: --terse</code><a class="headerlink" href="#error-invalid-option-terse" title="Permanent link">&para;</a></h3>
 <p>The option doesn't exist. <code>--terse</code>, <code>--regex</code> and <code>--skills-prefix</code> were removed in 2.0; see <a href="../../appendix/upgrading-2.0/">Upgrading to 2.0</a>. Otherwise check spelling against <code>aia --help</code>.</p>
 <h3 id="error-invalid-argument-t-hot"><code>ERROR: invalid argument: -t hot</code><a class="headerlink" href="#error-invalid-argument-t-hot" title="Permanent link">&para;</a></h3>
 <p>An option got a value of the wrong kind: <code>-t</code>, <code>--top-p</code> and the penalties need a number, <code>--max-tokens</code> and <code>--refresh</code> a whole number, and <code>--tool-approval</code> one of <code>ask</code>, <code>approve</code>, <code>deny</code>. The message names the option and the value it rejected.</p>
 <h3 id="role-file-not-found-rolesreviewermd"><code>Role file not found: …/roles/reviewer.md</code><a class="headerlink" href="#role-file-not-found-rolesreviewermd" title="Permanent link">&para;</a></h3>
-<p>You used <code>-m MODEL=ROLE</code> and the role file doesn't exist. The message lists the roles that do exist. <code>aia --list-roles</code> shows what is available. See <a href="../../everyday/roles-and-skills/">Roles &amp; Skills</a>.</p>
+<p>A role named with <code>-r ROLE</code> or <code>-m MODEL=ROLE</code> is missing. aia lists the available roles and exits before running the prompt. Use <code>aia --list-roles</code> to check the name, or pass a file path with <code>-r ./reviewer.md</code>. See <a href="../../everyday/roles-and-skills/">Roles &amp; Skills</a>.</p>
 <h3 id="warning-invalid-role-id-or-file-not-found-rolesreviewer"><code>Warning: Invalid role ID or file not found: roles/reviewer</code><a class="headerlink" href="#warning-invalid-role-id-or-file-not-found-rolesreviewer" title="Permanent link">&para;</a></h3>
-<p>The role given with <code>-r</code> isn't in your roles directory. Run <code>aia --list-roles</code>, or give a path to the role file: <code>-r ./reviewer.md</code>.</p>
+<p>With <code>--fuzzy</code>, a missing <code>-r</code> role triggers this warning and opens the role picker. Without <code>--fuzzy</code>, aia stops at startup with <code>Role file not found</code> instead.</p>
 <h3 id="error-config-file-not-found"><code>ERROR: Config file not found: …</code><a class="headerlink" href="#error-config-file-not-found" title="Permanent link">&para;</a></h3>
 <p>The file given to <code>-c</code> doesn't exist. Check the path; <code>~</code> is expanded for you.</p>
 <h3 id="error-invalid-log-level-loud-must-be-one-of-debug-info-warn-error-fatal"><code>ERROR: Invalid log level 'loud'. Must be one of: debug, info, warn, error, fatal</code><a class="headerlink" href="#error-invalid-log-level-loud-must-be-one-of-debug-info-warn-error-fatal" title="Permanent link">&para;</a></h3>
