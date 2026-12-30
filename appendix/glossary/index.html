@@ -2247,7 +2247,7 @@
 <dt><strong>Tool</strong></dt>
 <dd>A function the model can call to act or look something up — read a file, search the web, query a database. Tools come from Ruby files (<code>--tools</code>), gems (<code>--require</code>) or MCP servers. See <a href="../../extending/tools/">Tools</a>.</dd>
 <dt><strong>Tool approval</strong></dt>
-<dd>The check aia applies before running tools from an MCP server marked <code>requires_approval:</code>. Controlled by <code>--tool-approval</code>. See <a href="../../configuration/security/#tool-approval">Security</a>.</dd>
+<dd>The check aia applies before running a tool call that requires approval: a tool from an MCP server marked <code>requires_approval:</code>, or a tool that declares it itself (RubyLLM's <code>requires_approval</code>, which aia also sets on skill scripts). Controlled by <code>--tool-approval</code> (<code>tools.approval</code>). See <a href="../../configuration/security/#tool-approval">Security</a>.</dd>
 <dt><strong>Tool filter</strong></dt>
 <dd>Automatic narrowing of the tools offered to the model on each turn to those relevant to your prompt. On by default; <code>--no-auto-tool-filter</code> turns it off.</dd>
 <dt><strong>TrakFlow</strong></dt>

@@ -1660,6 +1660,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#aia_mcp_servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AIA_MCP_SERVERS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aia_model" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2219,6 +2230,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#aia_mcp_servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AIA_MCP_SERVERS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aia_model" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2449,7 +2471,7 @@
 </tr>
 </tbody>
 </table>
-<p><a href="../../reference/config-keys/">Configuration Keys</a> lists the variable for every key.</p>
+<p><a href="../../reference/config-keys/">Configuration Keys</a> lists the supported variables.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># for one command</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nv">AIA_OUTPUT__FILE</span><span class="o">=</span>dates.md<span class="w"> </span>aia<span class="w"> </span>extract_dates<span class="w"> </span>contract.txt
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -2470,17 +2492,22 @@
 <p>A value that doesn't fit (for example <code>AIA_LLM__MAX_TOKENS=lots</code>) is kept as text, and the setting may then not work. Run <code>aia --dump check.yml</code> to see exactly what aia made of your variables.</p>
 </div>
 <h2 id="variables-with-special-handling">Variables with special handling<a class="headerlink" href="#variables-with-special-handling" title="Permanent link">&para;</a></h2>
+<h3 id="aia_mcp_servers"><code>AIA_MCP_SERVERS</code><a class="headerlink" href="#aia_mcp_servers" title="Permanent link">&para;</a></h3>
+<p>Set <code>mcp_servers</code> to a JSON array of server objects or quoted Ruby class names. Use the same fields as <a href="../../extending/mcp/">MCP server configuration</a>. The array replaces the server list from your usual config files. <code>[]</code> clears the list. <code>-c FILE</code> selects its own server list, and <code>--mcp FILE</code> adds servers to the resulting list.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_MCP_SERVERS</span><span class="o">=</span><span class="s1">'[{"name":"catalog","command":"catalog-mcp"}]'</span>
+</span></code></pre></div>
+<p>AIA exits with a configuration error if the variable contains malformed JSON, a non-array value, or an array entry other than an object or class name.</p>
 <h3 id="aia_model"><code>AIA_MODEL</code><a class="headerlink" href="#aia_model" title="Permanent link">&para;</a></h3>
 <p>The model or models to use, in the same form as <code>-m</code>:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_MODEL</span><span class="o">=</span>claude-haiku-4-5
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_MODEL</span><span class="o">=</span><span class="s2">"gpt-4o,claude-sonnet-4-6"</span><span class="w">       </span><span class="c1"># run both</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_MODEL</span><span class="o">=</span><span class="s2">"gpt-4o=architect,gpt-4o=critic"</span><span class="w"> </span><span class="c1"># same model, two roles</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_MODEL</span><span class="o">=</span>ollama/llama3.2<span class="w">                  </span><span class="c1"># provider prefix</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_MODEL</span><span class="o">=</span>claude-haiku-4-5
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_MODEL</span><span class="o">=</span><span class="s2">"gpt-4o,claude-sonnet-4-6"</span><span class="w">       </span><span class="c1"># run both</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_MODEL</span><span class="o">=</span><span class="s2">"gpt-4o=architect,gpt-4o=critic"</span><span class="w"> </span><span class="c1"># same model, two roles</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_MODEL</span><span class="o">=</span>ollama/llama3.2<span class="w">                  </span><span class="c1"># provider prefix</span>
 </span></code></pre></div>
 <p><code>-m</code> on the command line wins over <code>AIA_MODEL</code>. <code>AIA_MODEL</code> also wins over the <code>models:</code> in a file given with <code>-c</code>.</p>
 <h3 id="aia_plugins_dir"><code>AIA_PLUGINS_DIR</code><a class="headerlink" href="#aia_plugins_dir" title="Permanent link">&para;</a></h3>
 <p>The plugins directory (config key <code>paths.plugins_dir</code>). Note the name: it is <code>AIA_PLUGINS_DIR</code>, not <code>AIA_PATHS__PLUGINS_DIR</code>. <code>--plugins-dir</code> wins over it. Like <code>AIA_MODEL</code>, it still applies when you use <code>-c</code>. See <a href="../../prompts/plugins/">Plugins</a>.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_PLUGINS_DIR</span><span class="o">=</span>~/.config/aia/plugins
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIA_PLUGINS_DIR</span><span class="o">=</span>~/.config/aia/plugins
 </span></code></pre></div>
 <h3 id="aia_prompts__dir-and-aia_prompts__roles_prefix"><code>AIA_PROMPTS__DIR</code> and <code>AIA_PROMPTS__ROLES_PREFIX</code><a class="headerlink" href="#aia_prompts__dir-and-aia_prompts__roles_prefix" title="Permanent link">&para;</a></h3>
 <p>These set <code>prompts.dir</code> and <code>prompts.roles_prefix</code> like any other variable. <code>AIA_PROMPTS__DIR</code> matters in one more place: the shell completion scripts from <code>aia --completion</code> read it directly, because they run in your shell and can't read the config file. They fall back to <code>~/.prompts</code> when it is unset. If you keep prompts somewhere other than <code>~/.prompts</code> and want completion, export <code>AIA_PROMPTS__DIR</code> rather than setting <code>prompts.dir</code> only in the config file.</p>
@@ -2544,13 +2571,13 @@
 </table>
 <p>The default model, <code>gpt-4o-mini</code>, needs <code>OPENAI_API_KEY</code>. Local providers such as Ollama and LM Studio need no key.</p>
 <p><code>aia --list-providers</code> marks each provider that has a key with <code>(has API key)</code>; for that check aia looks for <code>&lt;PROVIDER&gt;_API_KEY</code> (for example <code>COHERE_API_KEY</code>).</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ANTHROPIC_API_KEY</span><span class="o">=</span>sk-ant-...
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>aia<span class="w"> </span>-m<span class="w"> </span>claude-haiku-4-5<span class="w"> </span>my_prompt
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ANTHROPIC_API_KEY</span><span class="o">=</span>sk-ant-...
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>aia<span class="w"> </span>-m<span class="w"> </span>claude-haiku-4-5<span class="w"> </span>my_prompt
 </span></code></pre></div>
 <h2 id="provider-endpoints-provider_api_base">Provider endpoints: <code>&lt;PROVIDER&gt;_API_BASE</code><a class="headerlink" href="#provider-endpoints-provider_api_base" title="Permanent link">&para;</a></h2>
 <p>For any provider that has a configurable endpoint, <code>&lt;PROVIDER&gt;_API_BASE</code> points it somewhere else — a local server on a different port, a proxy, a self-hosted gateway. <code>&lt;PROVIDER&gt;</code> is the provider's slug from <code>aia --list-providers</code>, in capitals.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">OLLAMA_API_BASE</span><span class="o">=</span>http://gpu-box.local:11434/v1
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">OPENAI_API_BASE</span><span class="o">=</span>https://llm-proxy.example.com/v1
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">OLLAMA_API_BASE</span><span class="o">=</span>http://gpu-box.local:11434/v1
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">OPENAI_API_BASE</span><span class="o">=</span>https://llm-proxy.example.com/v1
 </span></code></pre></div>
 <p>See <a href="../../extending/local-models/">Local Models</a>.</p>
 <h2 id="other-variables-aia-reads">Other variables aia reads<a class="headerlink" href="#other-variables-aia-reads" title="Permanent link">&para;</a></h2>

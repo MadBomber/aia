@@ -2357,19 +2357,19 @@
 </thead>
 <tbody>
 <tr>
-<td><code>current_date_time_tool</code></td>
+<td><code>current_date_time</code></td>
 <td>Current date, time and time zone</td>
 </tr>
 <tr>
-<td><code>system_info_tool</code></td>
+<td><code>system_info</code></td>
 <td>OS, CPU, memory and disk details</td>
 </tr>
 <tr>
-<td><code>dns_tool</code></td>
+<td><code>dns</code></td>
 <td>DNS lookups</td>
 </tr>
 <tr>
-<td><code>cron_tool</code></td>
+<td><code>cron</code></td>
 <td>Parse and explain cron expressions</td>
 </tr>
 <tr>
@@ -2377,23 +2377,20 @@
 <td>Arithmetic</td>
 </tr>
 <tr>
-<td><code>weather_tool</code></td>
-<td>Weather lookups</td>
-</tr>
-<tr>
-<td><code>disk_tool</code></td>
+<td><code>disk</code>, <code>disk_file_read</code>, <code>disk_file_write</code>, ...</td>
 <td>File and directory operations</td>
 </tr>
 <tr>
-<td><code>clipboard_tool</code></td>
+<td><code>clipboard</code></td>
 <td>Read or write the system clipboard</td>
 </tr>
 <tr>
-<td><code>doc_tool</code>, <code>database_tool</code>, <code>browser_tool</code>, <code>computer_tool</code>, ...</td>
+<td><code>doc</code>, <code>database</code>, <code>computer</code>, <code>eval</code>, <code>eval_ruby</code>, <code>eval_shell</code>, ...</td>
 <td>More specialised tools</td>
 </tr>
 </tbody>
 </table>
+<p>Run <code>aia --rq shared_tools --list-tools</code> for the full list and the exact names.</p>
 <p>To load several gems, separate them with commas (<code>--rq shared_tools,my_tools</code>) or repeat the option. To load gems every time, put them in your config file:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># ~/.config/aia/aia.yml</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">require_libs</span><span class="p">:</span>
@@ -2401,7 +2398,7 @@
 </span></code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Some tools act on your machine</p>
-<p>Tools such as <code>disk_tool</code>, <code>computer_tool</code> and <code>eval_tool</code> can change files or run code. Load only the tools you trust, and use <code>--allowed-tools</code> to keep the list short. See <a href="../../configuration/security/">Security</a>.</p>
+<p>Tools such as <code>disk</code>, <code>computer</code> and <code>eval</code> can change files or run code. Load only the tools you trust, and use <code>--allowed-tools</code> to keep the list short. See <a href="../../configuration/security/">Security</a>.</p>
 </div>
 <h2 id="loading-your-own-tool-files">Loading your own tool files<a class="headerlink" href="#loading-your-own-tool-files" title="Permanent link">&para;</a></h2>
 <p>Use <code>--tools</code> to load <code>.rb</code> files directly. You can pass a single file, a directory (AIA loads every <code>*.rb</code> file in it), or a comma-separated list of either:</p>
@@ -2473,15 +2470,15 @@
 <p>Large tool collections can confuse a model, and some models stop calling tools at all when they get dozens of them. Narrow the set down:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># Only these tools</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>aia<span class="w"> </span>--rq<span class="w"> </span>shared_tools<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span>--allowed-tools<span class="w"> </span>current_date_time_tool,system_info_tool,dns_tool<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span>--allowed-tools<span class="w"> </span>current_date_time,system_info,dns<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span>my_prompt
 </span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>
 </span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="c1"># Everything except these</span>
-</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>aia<span class="w"> </span>--rq<span class="w"> </span>shared_tools<span class="w"> </span>--rejected-tools<span class="w"> </span>computer_tool,eval_tool<span class="w"> </span>--chat
+</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>aia<span class="w"> </span>--rq<span class="w"> </span>shared_tools<span class="w"> </span>--rejected-tools<span class="w"> </span>computer,eval<span class="w"> </span>--chat
 </span></code></pre></div>
 <p>The short forms are <code>--at</code> and <code>--rt</code>. A few details:</p>
 <ul>
-<li>Matching is a <strong>case-insensitive substring</strong> match on the tool name, so <code>--allowed-tools date</code> keeps <code>current_date_time_tool</code>.</li>
+<li>Matching is a <strong>case-insensitive substring</strong> match on the tool name, so <code>--allowed-tools date</code> keeps <code>current_date_time</code>. An entry that matches nothing is ignored without a message, so check the result with <code>--list-tools</code>.</li>
 <li>Both options take comma-separated lists and can be repeated.</li>
 <li>If you use both, <code>--allowed-tools</code> is applied first and <code>--rejected-tools</code> then removes from what's left.</li>
 <li>The crew-management tools are filtered like any other tool. <code>--allowed-tools</code> drops them unless one of your terms matches their names (for example <code>recruit</code> or <code>reskill</code>), and then the chief can't <a href="../crews/#letting-the-chief-recruit">recruit crewmates</a> on its own.</li>
@@ -2493,7 +2490,7 @@
 <li>When <strong>no</strong> tool matches a turn, the model gets <strong>no</strong> tools for that turn. This keeps a large tool set from going over a provider's limit on tools per request. If the model ignores a tool you expected it to use, name the tool or describe what it does in your message.</li>
 <li>To see which tools were chosen for each turn, run with <code>--verbose</code> or <code>--debug</code>:</li>
 </ul>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>Filtered tools (2): current_date_time_tool, dns_tool
+<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>Filtered tools (2): current_date_time, dns
 </span></code></pre></div>
 <ul>
 <li>Turn it off to always send every allowed tool:</li>
