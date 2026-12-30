@@ -45,7 +45,7 @@ module AIA
     #
     # @return [Array(RobotLab::Robot, Array<String>)]
     def target(args, robots, chief)
-      mention = args.first.to_s[/\A@(\w+)\z/, 1]
+      mention = args.first.to_s[/\A@(#{MentionRouter::MENTION_NAME})\z/, 1]
       robot   = mention && robots.values.find { it.name.casecmp?(mention) }
       robot ? [robot, args.drop(1)] : [chief, args]
     end

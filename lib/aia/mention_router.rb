@@ -15,9 +15,13 @@ module AIA
     # Reserved @mention that broadcasts the message to every crew member.
     BROADCAST_TOKEN = 'crew'
 
+    # Letters, digits, underscores and hyphen-separated segments (code-reviewer).
+    # Kept as a string so other patterns and Crew.recruit can share it.
+    MENTION_NAME = '\w+(?:-\w+)*'
+
     # An @name at the start of a word. The look-behind leaves e-mail
     # addresses (bob@example.com) and dotted names alone.
-    MENTION = /(?<![\w.@])@(\w+)/
+    MENTION = /(?<![\w.@])@(#{MENTION_NAME})/
 
     def initialize(ui_presenter:, tracker:, streaming_runner:)
       @ui_presenter = ui_presenter
@@ -65,12 +69,12 @@ module AIA
     # message body — "hello @hemie have you met @joker" — are preserved as
     # content and reach the routed robots intact.
     def strip_addressing_prefix(prompt)
-      prompt.sub(/\A(?:\s*@\w+)+\s*/i, '').strip
+      prompt.sub(/\A(?:\s*@#{MENTION_NAME})+\s*/i, '').strip
     end
 
     # True when the message opens with an @address.
     def addressed?(prompt)
-      prompt.match?(/\A\s*@\w/)
+      prompt.match?(/\A\s*@#{MENTION_NAME}/i)
     end
 
     # True when every @mention is part of the leading address — i.e. nothing but
