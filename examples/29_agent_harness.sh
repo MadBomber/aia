@@ -83,13 +83,17 @@ echo "      Each layer spawns 2-4 specialists. Allow 10-20 minutes"
 echo "      depending on Anthropic API response times."
 echo
 
-REQUIREMENTS_CONTENT=$(cat "${REQUIREMENTS}")
-
-expect <<EXPECT_SCRIPT
+ORCH_CONFIG="${ORCH_CONFIG}" ORCH_MODELS="${MODEL_A},${MODEL_B}" \
+  ORCH_REQUIREMENTS="${REQUIREMENTS}" expect <<'EXPECT_SCRIPT'
 set timeout 1800
 log_user 1
 
-spawn aia -c aia_config_orchestrator.yml -m claude-sonnet-4-6,claude-haiku-4-5 --chat
+set requirements_file [open $env(ORCH_REQUIREMENTS) r]
+fconfigure $requirements_file -encoding utf-8
+set requirements_content [read $requirements_file]
+close $requirements_file
+
+spawn aia -c $env(ORCH_CONFIG) -m $env(ORCH_MODELS) --chat
 
 expect {
   "#=> " {}
@@ -103,8 +107,11 @@ expect {
   timeout { puts "\n*** Timed out waiting for directive confirmation ***"; exit 1 }
 }
 
-send {${REQUIREMENTS_CONTENT}}
-send "\r"
+# Bracketed paste keeps embedded newlines inside the Reline prompt.
+send -- "\033\[200~"
+send -- $requirements_content
+send -- "\033\[201~"
+send -- "\r"
 
 expect {
   "#=> " {}
@@ -124,7 +131,12 @@ echo
 echo "--- Generated application files ---"
 echo
 
-BUILD_DIR=$(ls -dt orchestrated_build_* 2>/dev/null | head -1)
+BUILD_DIR=""
+for dir in orchestrated_build_*/; do
+    if [[ -d "${dir}" && ( -z "${BUILD_DIR}" || "${dir}" -nt "${BUILD_DIR}" ) ]]; then
+        BUILD_DIR="${dir%/}"
+    fi
+done
 
 if [[ -z "${BUILD_DIR}" ]]; then
     echo "No build directory found. The orchestration may not have completed."
@@ -132,7 +144,7 @@ else
     echo "Build directory: ${BUILD_DIR}"
     echo
     echo "Files produced by the agent team:"
-    find "${BUILD_DIR}" -type f | sort | grep -v INTEGRATION_REPORT.md | while read -r f; do
+    find "${BUILD_DIR}" -type f ! -path "${BUILD_DIR}/INTEGRATION_REPORT.md" | sort | while IFS= read -r f; do
         rel="${f#${BUILD_DIR}/}"
         lines=$(wc -l < "${f}" 2>/dev/null | tr -d ' ' || echo "?")
         printf "  %-50s  (%s lines)\n" "${rel}" "${lines}"
@@ -147,7 +159,7 @@ else
     fi
 
     # Show a sample generated file (first non-report Ruby file found)
-    SAMPLE=$(find "${BUILD_DIR}" -type f -name "*.rb" | sort | head -1)
+    SAMPLE=$(find "${BUILD_DIR}" -type f -name "*.rb" | sort | sed -n '1p')
     if [[ -n "${SAMPLE}" ]]; then
         echo "--- Sample artifact: ${SAMPLE#${BUILD_DIR}/} ---"
         echo
