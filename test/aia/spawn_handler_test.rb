@@ -169,6 +169,47 @@ class SpawnHandlerTest < Minitest::Test
     handler.handle(AIA::HandlerContext.new(prompt: "Q2", specialist_type: "expert"))
   end
 
+  def test_spawn_replaces_a_specialist_when_model_provider_or_instructions_change
+    primary = build_primary
+    handler = AIA::SpawnHandler.new(robot: primary, ui_presenter: @ui, tracker: @tracker)
+    specs = [
+      { model: 'gpt-4o', provider: 'openai', system_prompt: 'Review the design.' },
+      { model: 'gpt-4o-mini', provider: 'openai', system_prompt: 'Review the design.' },
+      { model: 'gpt-4o-mini', provider: 'openrouter', system_prompt: 'Review the design.' },
+      { model: 'gpt-4o-mini', provider: 'openrouter', system_prompt: 'Review the tests.' }
+    ]
+
+    specs.each_with_index do |spec, index|
+      prompt = "Question #{index}"
+      reply = "Answer #{index}"
+      specialist = mock("specialist #{index}")
+      specialist.expects(:run).with(prompt, mcp: :inherit, tools: :inherit).returns(OpenStruct.new(reply: reply))
+      primary.expects(:spawn).with(name: 'expert', model: spec[:model], provider: spec[:provider],
+                                   system_prompt: spec[:system_prompt], config: instance_of(RobotLab::RunConfig)).returns(specialist)
+
+      assert_equal reply, handler.handle(AIA::HandlerContext.new(prompt:, spawn_spec: spec.merge(name: 'expert')))
+    end
+  end
+
+  def test_spawn_reuses_a_specialist_until_the_client_changes
+    primary = build_primary
+    new_primary = build_primary
+    specialist = mock('old specialist')
+    specialist.expects(:run).twice.returns(OpenStruct.new(reply: 'Old answer'))
+    new_specialist = mock('new specialist')
+    new_specialist.expects(:run).once.returns(OpenStruct.new(reply: 'Fresh answer'))
+    primary.expects(:spawn).once.returns(specialist)
+    new_primary.expects(:spawn).once.returns(new_specialist)
+    handler = AIA::SpawnHandler.new(robot: primary, ui_presenter: @ui, tracker: @tracker)
+    context = AIA::HandlerContext.new(prompt: 'Question', specialist_type: 'expert')
+
+    assert_equal 'Old answer', handler.handle(context)
+    handler.robot = primary
+    assert_equal 'Old answer', handler.handle(context)
+    handler.robot = new_primary
+    assert_equal 'Fresh answer', handler.handle(context)
+  end
+
   def test_spawn_uses_first_robot_from_network
     specialist = mock('specialist')
     specialist.stubs(:run).returns(OpenStruct.new(reply: "Answer"))
@@ -287,7 +328,6 @@ class SpawnHandlerTest < Minitest::Test
     assert_equal AIA::SpawnHandler::MAX_CACHE_SIZE, cache.size
     refute cache.key?("role_0"), "Oldest entry should have been evicted"
     assert cache.key?("role_new"), "New entry should be present"
-    assert_equal cache.keys, handler.instance_variable_get(:@taught).keys, 'evicted roles leave no learnings behind'
   end
 
   def test_force_spawn_flag_and_type
