@@ -44,7 +44,7 @@ echo "==="
 cat prompts_dir/use_tools.md
 echo "==="
 echo
-echo "shared_tools ships with 80+ tools. Passing all of them in one API"
+echo "shared_tools ships with more than 70 tools. Passing all of them in one API"
 echo "call can cause the model to skip tool use. We use --allowed-tools"
 echo "to expose only the three tools this prompt actually needs."
 echo

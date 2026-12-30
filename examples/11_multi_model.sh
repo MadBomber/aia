@@ -4,8 +4,8 @@
 # Demonstrates using multiple models in a single prompt.
 #
 # Comparison mode (default):
-#   Each model answers independently and both responses are shown
-#   side by side, prefixed with "from: model_name".
+#   Each model answers on its own. AIA prints the responses one after
+#   the other, with the robot's name and elapsed time when available.
 #
 # Cooperative (consensus) mode:
 #   Each model answers independently, then the first model
@@ -42,7 +42,7 @@ echo
 
 echo "--- Part 1: Comparison mode (default) ---"
 echo
-echo "Each model answers independently. Both responses are shown."
+echo "Each model answers on its own. AIA prints the responses one after the other."
 echo
 echo "Running: aia -c ${CONFIG} --no-output -m ${MODEL_A},${MODEL_B} explain_recursion"
 echo

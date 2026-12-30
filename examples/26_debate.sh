@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# examples/26_debate_fixed.sh
-#
-# Fixed version of the debate demonstration script
+# examples/26_debate.sh
 #
 # Demonstrates /debate mode: DebateHandler.
 #
@@ -11,6 +9,9 @@
 # to also detect convergence when responses become too similar.
 #
 # Requires a 2-model network (-m MODEL_A,MODEL_B).
+# Prerequisites: Run 00_setup_aia.sh first (ANTHROPIC_API_KEY must be set).
+# Requires: expect (brew install expect)
+# Usage: cd examples && bash 26_debate.sh
 
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
