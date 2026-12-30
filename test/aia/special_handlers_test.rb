@@ -132,6 +132,7 @@ class DebateHandlerIntegrationTest < Minitest::Test
     alice = mock_robot('Alice')
     bob   = mock_robot('Bob')
     memory = mock('memory')
+    memory.stubs(:current_writer).returns(nil)
     memory.stubs(:current_writer=)
     memory.stubs(:set)
 
@@ -435,9 +436,10 @@ class DelegateHandlerIntegrationTest < Minitest::Test
   def test_writes_results_to_shared_memory
     lead   = mock_robot('Lead')
     worker = mock_robot('Worker')
-    memory = mock('memory')
-    memory.stubs(:current_writer=)
-    memory.stubs(:set)
+    memory = RobotLab::Memory.new(backend: :hash, enable_cache: false)
+    memory.current_writer = 'scheduler'
+    changes = []
+    memory.subscribe(:delegate_step_0, :after_delegate) { |change| changes << change.writer }
 
     network = mock_network([lead, worker])
     # Override mock_network's respond_to?(:memory) => false
@@ -451,12 +453,17 @@ class DelegateHandlerIntegrationTest < Minitest::Test
 
     coordinator = mock_coordinator_with_plan(1)
 
-    memory.expects(:set).with(:delegate_step_0, has_entries(robot: 'Worker', task: 'Task A')).once
-
     handler = AIA::DelegateHandler.new(
       robot: network, ui_presenter: @ui, tracker: @tracker, task_coordinator: coordinator
     )
-    handler.handle(AIA::HandlerContext.new(prompt: "task"))
+    Sync do
+      handler.handle(AIA::HandlerContext.new(prompt: "task"))
+      memory.set(:after_delegate, true)
+    end
+
+    assert_equal({ robot: 'Worker', task: 'Task A', content: 'Done' }, memory.get(:delegate_step_0))
+    assert_equal ['Worker', 'scheduler'], changes
+    assert_equal 'scheduler', memory.current_writer
   end
 
   def test_step_context_includes_prior_results
