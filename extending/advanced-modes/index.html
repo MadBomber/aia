@@ -2534,7 +2534,7 @@
 <li>With a type, the specialist is told it's a <code>&lt;type&gt;</code> specialist.</li>
 <li>The full form chooses the name, the model and the instructions. Use <code>-</code> or <code>inherit</code> as the model to keep the chief's model. The model can be on a different provider from the chief, for example a hosted expert in a local-model chat. <code>skill:&lt;id&gt;</code> adds a skill's text to the specialist's instructions, as it does for recruits.</li>
 </ul>
-<p>AIA keeps up to five specialists per session and reuses one when you ask for the same role again. Specialists get the chief's tools and MCP servers, under the same tool-approval setting.</p>
+<p>AIA caches up to five specialists and reuses a role's specialist while its model, provider, instructions, and the chief's learnings stay the same. Rebuilding the crew starts a fresh cache. Specialists get the chief's tools and MCP servers under the same tool-approval setting.</p>
 <h2 id="delegate-plan-and-hand-off"><code>/delegate</code>: plan and hand off<a class="headerlink" href="#delegate-plan-and-hand-off" title="Permanent link">&para;</a></h2>
 <p>The chief splits your request into steps and assigns each step to a crew member, choosing by their models. The members then work through the steps <strong>in order</strong>, and each step can see the results of the earlier ones.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>&gt; /add_recruit writer

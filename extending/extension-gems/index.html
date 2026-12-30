@@ -2395,7 +2395,7 @@
 </span></code></pre></div>
 <p><code>memory.durable: true</code> loads the gem at startup. The robots that take part in the conversation (the chief, the robots of a multi-model session, recruits) get two tools, <code>recall_knowledge</code> and <code>record_knowledge</code>, and the gem's hook, which connects each robot to its long-term memory for each run. The robots decide when to record and when to recall. Throwaway robots (<code>/spawn</code>, <code>/verify</code>, the other special modes, the <code>/compact</code> summarizer) and the consensus synthesizer get neither.</p>
 <p>It works alongside <a href="../../reference/config-keys/#learnings">saved learnings</a>, not instead of them: <code>/learn</code>, <code>/learnings</code> and <code>/forget</code> keep using the learnings file. The gem cannot list everything it holds or remove one entry, which <code>/learnings</code> and <code>/forget</code> need.</p>
-<p>Configure HTM and its database as robot_lab-durable's README describes. If the gem cannot load (it is not installed, or HTM cannot), AIA prints one line and carries on without it.</p>
+<p>Configure HTM and its database as robot_lab-durable's README describes. If the gem cannot load or AIA cannot read the HTM database at startup, AIA prints one warning and skips the durable memory integration.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../hooks/">Hooks</a>, for your own handlers around every robot</li>
