@@ -8,7 +8,7 @@
 # The config file aia_config_shared_tools.yml does all of the wiring:
 #
 #   require_libs:
-#     - shared_tools          # 80+ RubyLLM::Tool classes
+#     - shared_tools          # More than 70 RubyLLM::Tool classes
 #     - shared_tools/mcp      # 10 RubyLLM::MCP server classes
 #   mcp_servers:
 #     - SharedTools::MCP::Memory

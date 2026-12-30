@@ -37,6 +37,19 @@ current list. The main ones:
     /clear       - Clear the conversation context
     /review      - Show the conversation context (alias: /context)
     /checkpoints - List checkpoints
+    /compact     - Shrink the conversation by dropping or condensing older turns
+    /search      - Search the conversation for matching messages
+
+  Sessions and learnings:
+    /session     - Show the saved session or save this conversation under a new name
+    /new         - Start a fresh saved session
+    /learn       - Teach a robot something to keep in mind
+    /learnings   - List what the robots have learned
+    /forget      - Remove a learning from the robots and saved learnings
+
+  Documents (requires robot_lab-document_store):
+    /index       - Add files to the document index or list indexed files
+    /recall      - Find matching passages in the document index
 
   Execution:
     /ruby     - Run Ruby code (needs --allow-ruby-eval)

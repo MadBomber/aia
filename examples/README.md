@@ -103,7 +103,7 @@ Docs: [Executable Prompts](https://madbomber.github.io/aia/prompts/executable-pr
 
 ### 11 — Multiple Models
 
-`11_multi_model.sh` — Sends the same prompt to two models simultaneously using `-m model1,model2`. Part 1 shows **comparison mode** (default) where both responses are displayed side by side. Part 2 shows **cooperative mode** (`--consensus`) where the first model synthesizes a unified answer from both responses.
+`11_multi_model.sh` sends the same prompt to two models using `-m model1,model2`. In **comparison mode** (default), AIA prints the responses one after the other under each robot's name. In **cooperative mode** (`--consensus`), the first model synthesizes a unified answer from both responses.
 
 **Requires:** `ANTHROPIC_API_KEY` (uses `claude-sonnet-4-6` and `claude-haiku-4-5`).
 
@@ -137,7 +137,7 @@ Docs: [Prompt Files](https://madbomber.github.io/aia/prompts/prompt-files/), [Pa
 
 ### 16 — Directives
 
-`16_directives.sh` — Lists all available directives and demonstrates two features. Part 1 uses the `include` directive, which inserts and renders another prompt file at render time via `<%= include 'path/to/file' %>`. Part 2 shows how to create a custom directive: a Ruby class inheriting from `AIA::Directive` with `desc`-annotated methods. The custom `timestamp` directive is loaded via `--tools` and used in a prompt with `<%= timestamp %>`.
+`16_directives.sh` lists the main directives. Run `/help` in chat for the full list. Part 1 uses `<%= include 'path/to/file' %>` to insert and render another prompt file. Part 2 defines a custom `timestamp` directive in a Ruby class that inherits from `AIA::Directive` and annotates the method with `desc`. Load the directive with `--tools` and call it in a prompt with `<%= timestamp %>`.
 
 Docs: [Directives Reference](https://madbomber.github.io/aia/reference/directives/), [Directives](https://madbomber.github.io/aia/prompts/directives/)
 
@@ -245,7 +245,7 @@ Docs: [Chat Sessions](https://madbomber.github.io/aia/everyday/chat/), [Roles & 
 
 `30_shared_tools_and_mcp.sh` — Loads the whole `shared_tools` gem: its `RubyLLM::Tool` classes and its `RubyLLM::MCP` server classes. The config file `aia_config_shared_tools.yml` sets `require_libs: [shared_tools, shared_tools/mcp]` and lists the server classes by name under `mcp_servers:` (`SharedTools::MCP::Memory`, `SharedTools::MCP::GitHub`, ...). AIA loads the libraries first, then connects each named server. A server whose API key is missing is skipped with a note.
 
-- **Part 1** shows what loads: `--mcp-list`, then the tool counts from `--list-tools --mcp-list`. With keys for GitHub and Tavily that is about 75 local tools plus 109 MCP tools, more than the 128 an LLM provider accepts in one request.
+- **Part 1** shows what loads: `--mcp-list`, then the tool counts from `--list-tools --mcp-list`. With keys for GitHub and Tavily that is more than 70 local tools plus 109 MCP tools, more than the 128 an LLM provider accepts in one request.
 - **Part 2** runs four read-only prompts with `--no-mcp` against the local tools: system and time (`current_date_time`, `system_info`, `dns`, `calculator`, `cron`), git (`git_status`, `git_log`, `git_branch`), code and data (`tree`, `glob`, `parse_ruby`, `yaml_query`, `json_query`, `diff`, `search_codebase`), and web (`gem`, `web_fetch`, `http_request`).
 - **Part 3** runs two prompts with `--allowed-tools current_date_time`, which keeps one local tool so every MCP tool fits: GitHub, Tavily and Playwright research, then sequential thinking, knowledge-graph memory and a bar chart.
 - **Part 4** opens a chat with everything loaded. AIA's TF-IDF tool filter sends the 30 tools that best match each message; add `--verbose` to see which.

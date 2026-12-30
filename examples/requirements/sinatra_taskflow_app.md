@@ -9,7 +9,7 @@ Ruby process with no external service dependencies beyond SQLite.
 
 ## Technology Stack
 
-- Ruby 3.x
+- Ruby 4.x
 - Sinatra 4.x (classic style, single `app.rb` entry point)
 - SQLite via the Sequel ORM (migrations in `db/migrations/`)
 - ERB templates in `views/` (layouts, partials)
