@@ -50,10 +50,8 @@ module AIA
       old_name = old.name
       raise CrewError, "Cannot reskill the chief '#{old_name}'." if chief?(crew, old_name)
 
+      ensure_recruit(crew, old)
       robots = crew.robots
-      # Roster members may be registered by model ID instead of name.
-      raise CrewError, "A crewmate named '#{old_name}' already exists." unless robots[old_name].equal?(old)
-
       replacement = build_recruit(
         crew.chief, name: old_name, model: old.model, provider: old.provider,
         skills: skills, system_prompt: system_prompt
@@ -73,6 +71,15 @@ module AIA
     end
     private_class_method :build_recruit
 
+    # Roster robots are registered by model ID instead of name, and the
+    # pipeline would still run them after a removal.
+    def ensure_recruit(crew, member)
+      return if crew.robots[member.name].equal?(member)
+
+      raise CrewError, "'#{member.name}' is part of the model roster; use /model to change the models."
+    end
+    private_class_method :ensure_recruit
+
     # Drop a crewmate by name. The chief (the session's lead robot) cannot be
     # dropped.
     #
@@ -88,6 +95,7 @@ module AIA
       member_name = member.name
       raise CrewError, "Cannot drop the chief '#{member_name}'." if chief?(crew, member_name)
 
+      ensure_recruit(crew, member)
       crew.remove_robot(member_name)
     end
 

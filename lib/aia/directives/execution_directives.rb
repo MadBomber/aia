@@ -120,8 +120,8 @@ module AIA
     def drop_recruit(args, context_manager = nil)
       return "Usage: /drop_recruit <name>" if args.empty?
 
-      AIA::Crew.drop(args.first)
-      "Dropped '#{args.first}' from the crew."
+      robot = AIA::Crew.drop(args.first)
+      "Dropped '#{robot.name}' from the crew."
     rescue AIA::CrewError => e
       "Drop failed: #{e.message}"
     end
