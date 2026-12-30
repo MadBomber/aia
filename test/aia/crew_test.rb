@@ -200,6 +200,20 @@ class CrewTest < Minitest::Test
     assert_match(/reserved/, error.message)
   end
 
+  def test_recruit_accepts_hyphenated_name
+    helper = stub_robot('code-reviewer')
+    @chief.expects(:spawn).with(name: 'code-reviewer', system_prompt: 'You are code-reviewer.', local_tools: [],
+                                config: instance_of(RobotLab::RunConfig)).returns(helper)
+    @crew.expects(:add_robot).with(helper)
+
+    assert_equal helper, AIA::Crew.recruit(name: 'code-reviewer')
+  end
+
+  def test_recruit_rejects_name_that_cannot_be_mentioned
+    error = assert_raises(AIA::CrewError) { AIA::Crew.recruit(name: 'code.reviewer') }
+    assert_match(/letters, digits, '_' and '-'/, error.message)
+  end
+
   def test_recruit_requires_a_crew
     AIA.stubs(:client).returns(Object.new) # no #add_robot
 

@@ -22,9 +22,7 @@ module AIA
     # @raise [AIA::CrewError]
     def recruit(spec, crew = require_crew)
       name = spec[:name].to_s
-      if name.casecmp?(MentionRouter::BROADCAST_TOKEN)
-        raise CrewError, "'#{name}' is reserved (@crew broadcasts to every member)."
-      end
+      validate_recruit_name!(name)
       raise CrewError, "A crewmate named '#{name}' already exists." if member?(crew, name)
 
       robot = build_recruit(crew.chief, spec.merge(name: name))
@@ -65,6 +63,16 @@ module AIA
       # Overwrite the existing registry entry without removing it first.
       robots[old_name] = replacement
     end
+
+    def validate_recruit_name!(name)
+      raise CrewError, "Robot names may contain letters, digits, '_' and '-' only." unless name.match?(
+        /\A#{MentionRouter::MENTION_NAME}\z/
+      )
+      return unless name.casecmp?(MentionRouter::BROADCAST_TOKEN)
+
+      raise CrewError, "'#{name}' is reserved (@crew broadcasts to every member)."
+    end
+    private_class_method :validate_recruit_name!
 
     def build_recruit(chief, spec)
       robot = chief.spawn(name: spec[:name], system_prompt: compose_system_prompt(spec), **recruit_options(chief, spec))

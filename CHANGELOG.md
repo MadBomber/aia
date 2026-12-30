@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **@mentions match hyphenated robot names.** Recruits such as `code-reviewer` could be added with `/add_recruit` but only the segment before the first hyphen was recognized (`@code`). Mention parsing and addressing prefixes now allow hyphen-separated names; names with other characters are refused at recruit time (#280).
 - **`AIA_OUTPUT__FILE=false` turns the output file off.** The value was kept as the text `false`, so responses went to a file with that name in the current directory. `/config output.file false` had the same fault. `no`, `off` and `0` work too, as for on/off settings (#372).
 - **ERB or Ruby that does not compile no longer ends the chat.** A chat line such as `how do I use <% if x %> in erb?`, or `/ruby` with a syntax error, raised a `SyntaxError` that closed the session. The error is now shown and the chat goes on (#399).
 
