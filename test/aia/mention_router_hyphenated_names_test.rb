@@ -55,6 +55,26 @@ class MentionRouterHyphenatedNamesTest < Minitest::Test
     assert_includes captured, 'ask'
   end
 
+  # /learn @code-reviewer ... teaches that robot, not the chief.
+  def test_learn_targets_accept_hyphenated_names
+    reviewer = build_mock_robot('code-reviewer')
+
+    assert_equal 'code-reviewer', AIA::LearningTargets.mention('@code-reviewer', [reviewer])
+    assert_nil AIA::LearningTargets.mention('@code', [reviewer])
+    assert_equal '(no robot named @code-reviwer; taught as text)',
+                 AIA::LearningTargets.stray_mention('@code-reviwer check the tests')
+  end
+
+  # /search @code-reviewer ... searches that robot's conversation.
+  def test_search_target_accepts_hyphenated_names
+    reviewer = build_mock_robot('code-reviewer')
+    chief    = build_mock_robot('Tobor')
+    robots   = { 'Tobor' => chief, 'code-reviewer' => reviewer }
+
+    assert_equal [reviewer, %w[flaky tests]], AIA::ConversationSearch.target(%w[@code-reviewer flaky tests], robots, chief)
+    assert_equal [chief, %w[@code flaky]], AIA::ConversationSearch.target(%w[@code flaky], robots, chief)
+  end
+
   private
 
   def build_mock_robot(name)

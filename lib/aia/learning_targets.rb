@@ -32,7 +32,7 @@ module AIA
     #
     # @return [String, nil]
     def mention(word, members)
-      name = word[/\A@(\w+)\z/, 1]
+      name = word[/\A@(#{MentionRouter::MENTION_NAME})\z/, 1]
       return nil unless name
       return name if crew?([name]) || members.any? { it.name.to_s.casecmp?(name) }
 
@@ -46,7 +46,7 @@ module AIA
     # @param text [String] the text from .split
     # @return [String, nil]
     def stray_mention(text)
-      word = text[/\A@\w+(?=\s|\z)/]
+      word = text[/\A@#{MentionRouter::MENTION_NAME}(?=\s|\z)/]
       "(no robot named #{word}; taught as text)" if word
     end
 
