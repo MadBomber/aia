@@ -158,7 +158,7 @@ class CliHelpAnalyzerTool < RubyLLM::Tool
   end
 
   def suggest_class_name(tool_name)
-    tool_name.split('_').map(&:capitalize).join + 'Tool'
+    tool_name.delete_suffix('_tool').split('_').map(&:capitalize).join + 'Tool'
   end
 
   def resolve_plugins_dir(plugins_dir)
@@ -223,15 +223,15 @@ class CliHelpAnalyzerTool < RubyLLM::Tool
   def build_params_lines(positionals, options)
     lines = []
     positionals.each do |pos|
-      req = pos[:required] ? ', required: true' : ''
-      lines << "  param :#{pos[:name]}, type: :string#{req},"
-      lines << "        desc: 'Positional argument from usage: #{pos[:raw]}'"
+      description = "Positional argument from usage: #{pos[:raw]}"
+      lines << "  parameter :#{pos[:name]}, type: :string, required: #{pos[:required]},"
+      lines << "            description: #{description.inspect}"
     end
     options.each do |opt|
       next unless opt[:long]
       name = opt[:long].delete_prefix('--').tr('-', '_')
-      lines << "  param :#{name}, type: :#{ruby_param_type(opt[:inferred_type])},"
-      lines << "        desc: #{opt[:description].inspect}"
+      lines << "  parameter :#{name}, type: :#{ruby_param_type(opt[:inferred_type])}, required: false,"
+      lines << "            description: #{opt[:description].inspect}"
     end
     lines
   end
@@ -259,7 +259,7 @@ class CliHelpAnalyzerTool < RubyLLM::Tool
   end
 
   def build_method_signature(positionals, options)
-    parts  = positionals.map { |pos| "#{pos[:name]}: nil" }
+    parts  = positionals.map { |pos| pos[:required] ? "#{pos[:name]}:" : "#{pos[:name]}: nil" }
     parts += options.filter_map do |opt|
       next unless opt[:long]
       "#{opt[:long].delete_prefix('--').tr('-', '_')}: nil"
