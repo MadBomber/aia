@@ -9,6 +9,7 @@
 # Uses Async::Barrier for concurrent robot execution per round.
 
 require 'async'
+require_relative 'network_memory_manager'
 
 module AIA
   class DebateHandler
@@ -176,8 +177,7 @@ module AIA
     def write_to_memory(round, robot_name, content)
       return unless @robot.respond_to?(:memory)
 
-      @robot.memory.current_writer = robot_name
-      @robot.memory.set(:"debate_r#{round}_#{robot_name}", content)
+      NetworkMemoryManager.write_as(@robot.memory, robot_name, :"debate_r#{round}_#{robot_name}", content)
     end
 
     def format_rounds(rounds)

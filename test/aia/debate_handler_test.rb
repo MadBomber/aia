@@ -137,9 +137,7 @@ class DebateHandlerTest < Minitest::Test
   end
 
   def test_debate_writes_to_memory_when_available
-    memory = mock('memory')
-    memory.stubs(:current_writer=)
-    memory.stubs(:set)
+    memory = RobotLab::Memory.new(backend: :hash, enable_cache: false)
 
     robot_a = build_mock_robot("Alice", "Position A")
     robot_b = build_mock_robot("Bob", "CONVERGED")
@@ -153,14 +151,14 @@ class DebateHandlerTest < Minitest::Test
     network.stubs(:respond_to?).with(:memory).returns(true)
     network.stubs(:memory).returns(memory)
 
-    memory.expects(:current_writer=).at_least_once
-    memory.expects(:set).at_least_once
-
     handler = AIA::DebateHandler.new(
       robot: network, ui_presenter: @ui, tracker: @tracker
     )
 
     handler.handle(AIA::HandlerContext.new(prompt: "Topic"))
+
+    assert_equal "Position A", memory.get(:debate_r0_Alice)
+    assert_nil memory.current_writer
   end
 
   def test_failed_robot_produces_failed_response_not_exception

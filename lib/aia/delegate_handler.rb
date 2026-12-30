@@ -11,6 +11,7 @@
 
 require_relative 'task_decomposer'
 require_relative 'task_executor'
+require_relative 'network_memory_manager'
 
 module AIA
   class DelegateHandler
@@ -100,8 +101,7 @@ module AIA
     def write_to_memory(index, robot_name, task_title, content)
       return unless @robot.respond_to?(:memory)
 
-      @robot.memory.current_writer = robot_name
-      @robot.memory.set(:"delegate_step_#{index}", {
+      NetworkMemoryManager.write_as(@robot.memory, robot_name, :"delegate_step_#{index}", {
         robot: robot_name, task: task_title, content: content
       })
     end
