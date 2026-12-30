@@ -167,6 +167,40 @@ class DocumentIndexTest < Minitest::Test
     assert_equal [[File.join(@dir, 'a.md'), 'could not be embedded (RuntimeError: model download failed)']], result.skipped
   end
 
+  def test_a_partial_embedding_failure_leaves_no_passages_to_recall
+    path = write('notes.md', 'zebra ' * 600)
+    other = write('other.md', 'bread')
+    def @store.store(key, text)
+      raise 'embedding failed' if key.end_with?('#3')
+
+      super
+    end
+
+    result = AIA::DocumentIndex.index([path, other])
+
+    assert_equal [[path, 'could not be embedded (RuntimeError: embedding failed)']], result.skipped
+    assert_equal({ other => 1 }, AIA::DocumentIndex.sources)
+    assert_equal [other], AIA::DocumentIndex.recall('zebra').map(&:path)
+    assert_equal [:"#{other}#1"], @store.docs.keys
+
+    File.write(path, 'short now')
+    AIA::DocumentIndex.index([path])
+    assert_equal [:"#{other}#1", :"#{path}#1"], @store.docs.keys
+  end
+
+  def test_a_failed_replacement_reports_the_loss_of_the_previous_passages
+    path = write('notes.md', 'old')
+    AIA::DocumentIndex.index([path])
+    File.write(path, 'new')
+    @store.define_singleton_method(:store) { |*| raise 'embedding failed' }
+
+    result = AIA::DocumentIndex.index([path])
+
+    assert_includes result.skipped.first.last, 'previous passages removed'
+    assert_empty AIA::DocumentIndex.sources
+    assert_empty @store.docs
+  end
+
   def test_recall_on_an_empty_index_creates_no_store
     AIA::DocumentIndex.store_factory = -> { flunk 'no store needed' }
 
