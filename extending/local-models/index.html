@@ -2419,7 +2419,7 @@
 <p><code>--list-models</code> asks the provider's server what it has right now. <code>--available-models</code> searches RubyLLM's built-in model catalogue instead, which mostly covers hosted models (see <a href="../../everyday/models/">Choosing Models</a>).</p>
 <h3 id="provider-gems">Provider gems<a class="headerlink" href="#provider-gems" title="Permanent link">&para;</a></h3>
 <p>Some providers ship as separate gems named <code>ruby_llm-providers-&lt;name&gt;</code>. Install the gem and use its prefix: AIA loads it the first time it sees that prefix. You can also load one explicitly with <code>--require</code> (<code>--rq</code>). <code>--list-providers</code> lists every installed provider gem.</p>
-<p>This works when aia itself runs under Bundler too, from a checkout's <code>bin/aia</code> or as a gem in an application's Gemfile. A provider gem that is installed but not in that Gemfile is found on the RubyGems search path and loaded, as long as the bundle already satisfies the gem's own dependencies. If it does not, aia says which requirement is unmet and asks you to add the gem to the Gemfile.</p>
+<p>This also works when AIA runs under Bundler, from a checkout's <code>bin/aia</code> or as a gem in an application's Gemfile. AIA can load a provider gem from the RubyGems search path if the bundle already satisfies its dependencies. If a dependency is missing or incompatible, AIA skips the provider and prints <code>&lt;gem&gt; is installed but needs &lt;requirement&gt;, which this bundle does not provide</code>. Add the provider gem to the Gemfile and run <code>bundle install</code>.</p>
 <h3 id="custom-endpoints">Custom endpoints<a class="headerlink" href="#custom-endpoints" title="Permanent link">&para;</a></h3>
 <p>For every provider, an environment variable named <code>&lt;PROVIDER&gt;_API_BASE</code> overrides the provider's endpoint, as long as the provider supports a custom endpoint:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">OLLAMA_API_BASE</span><span class="o">=</span>http://gpu-box.local:11434/v1
@@ -2448,31 +2448,26 @@
 <p>Install <a href="https://lmstudio.ai">LM Studio</a>, download a model, and start its local server (it listens on <code>http://localhost:1234/v1</code> by default).</p>
 </li>
 <li>
-<p>Install the LM Studio provider gem:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>gem<span class="w"> </span>install<span class="w"> </span>ruby_llm-providers-lms
-</span></code></pre></div>
-</li>
-<li>
 <p>Use the <code>lms/</code> prefix with the model ID that LM Studio shows:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>aia<span class="w"> </span>-m<span class="w"> </span>lms/qwen/qwen3-coder-30b<span class="w"> </span>my_prompt
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>aia<span class="w"> </span>--provider<span class="w"> </span>lms<span class="w"> </span>--list-models
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>aia<span class="w"> </span>-m<span class="w"> </span>lms/qwen/qwen3-coder-30b<span class="w"> </span>my_prompt
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>aia<span class="w"> </span>--provider<span class="w"> </span>lms<span class="w"> </span>--list-models
 </span></code></pre></div>
 </li>
 </ol>
-<p>The LM Studio provider talks to <code>http://localhost:1234/v1</code> unless you set <code>LMS_API_BASE</code>. It needs no API key.</p>
+<p>The LM Studio provider (<code>ruby_llm-providers-lms</code>) is installed with AIA. <code>aia --list-providers</code> shows it as <code>lms (local)</code>. It connects to <code>http://localhost:1234/v1</code> by default. Set <code>LMS_API_BASE</code> to use another address. It needs no API key.</p>
 <h2 id="mixing-local-and-cloud-models">Mixing local and cloud models<a class="headerlink" href="#mixing-local-and-cloud-models" title="Permanent link">&para;</a></h2>
 <p>Local and hosted models can be combined in the same session:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Compare a local model with a hosted one</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>aia<span class="w"> </span>-m<span class="w"> </span>ollama/llama3.2,gpt-4o-mini<span class="w"> </span>my_prompt
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="c1"># A local chief, plus a hosted crewmate recruited during the chat</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>aia<span class="w"> </span>--chat<span class="w"> </span>-m<span class="w"> </span>ollama/llama3.2
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>&gt;<span class="w"> </span>/add_recruit<span class="w"> </span>expert<span class="w"> </span>anthropic/claude-sonnet-4-5<span class="w"> </span>You<span class="w"> </span>answer<span class="w"> </span>the<span class="w"> </span>hard<span class="w"> </span>questions.
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Compare a local model with a hosted one</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>aia<span class="w"> </span>-m<span class="w"> </span>ollama/llama3.2,gpt-4o-mini<span class="w"> </span>my_prompt
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c1"># A local chief, plus a hosted crewmate recruited during the chat</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>aia<span class="w"> </span>--chat<span class="w"> </span>-m<span class="w"> </span>ollama/llama3.2
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>&gt;<span class="w"> </span>/add_recruit<span class="w"> </span>expert<span class="w"> </span>anthropic/claude-sonnet-4-5<span class="w"> </span>You<span class="w"> </span>answer<span class="w"> </span>the<span class="w"> </span>hard<span class="w"> </span>questions.
 </span></code></pre></div>
 <p>A crewmate or <code>/spawn</code> specialist with an explicit <code>provider/model</code> uses that provider, even when the chief is local. See <a href="../crews/">Crews</a>.</p>
 <h2 id="listing-models-from-a-chat">Listing models from a chat<a class="headerlink" href="#listing-models-from-a-chat" title="Permanent link">&para;</a></h2>
 <p><code>/available_models</code> (also <code>/models</code>, <code>/am</code>, <code>/llms</code>) lists models from a chat. If your current models carry a provider prefix, it asks that provider's server for its live model list. Otherwise it searches RubyLLM's catalogue. Add words to filter the list:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>&gt; /models qwen
+<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>&gt; /models qwen
 </span></code></pre></div>
 <h2 id="tips">Tips<a class="headerlink" href="#tips" title="Permanent link">&para;</a></h2>
 <ul>

@@ -968,6 +968,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Token counts and time: --tokens">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#similarity-in-multi-model-chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Similarity in multi-model chat
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2249,6 +2266,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Token counts and time: --tokens">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#similarity-in-multi-model-chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Similarity in multi-model chat
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2506,6 +2540,9 @@
 </span></code></pre></div>
 <p>That compact table is what you see after each chat turn. When you run a prompt without <code>--chat</code>, the same figures appear under a <strong>Multi-Model Token Usage</strong> heading with a <code>TOTAL</code> row, even for one model, because one-shot runs go through AIA's robot network.</p>
 <p>Input tokens include everything sent: the role, the prompt, skills, piped text, context files and, in chat, the conversation so far. If a request is bigger than you expected, this is where you'll see it.</p>
+<h3 id="similarity-in-multi-model-chat">Similarity in multi-model chat<a class="headerlink" href="#similarity-in-multi-model-chat" title="Permanent link">&para;</a></h3>
+<p>When AIA reports token usage for two or more answers in a chat turn, the table includes a <strong>Sim</strong> column. The first answer is the reference and its row shows <code>ref</code>. Other rows show how much their wording overlaps with the reference, as a percentage. The <code>TOTAL</code> row leaves the cell empty.</p>
+<p>AIA computes cosine similarity on TF-IDF vectors of the answers. Two answers can agree and still score low if they use different words.</p>
 <h2 id="cost-cost">Cost: <code>--cost</code><a class="headerlink" href="#cost-cost" title="Permanent link">&para;</a></h2>
 <p><code>--cost</code> does everything <code>--tokens</code> does and adds what the answer cost, plus what 1,000 answers like it would cost:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>┌─────────────┬───────┬────────┬───────┬──────────┬───────┬──────┐

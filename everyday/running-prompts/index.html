@@ -2672,7 +2672,8 @@
 </tbody>
 </table>
 <h2 id="stopping-aia">Stopping AIA<a class="headerlink" href="#stopping-aia" title="Permanent link">&para;</a></h2>
-<p>Press <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-c">C</kbd></span> to interrupt AIA at any time. It prints <code>Interrupted. Exiting...</code> and exits with status 130. Configuration errors (a missing prompt, a bad file name, an unknown option) exit with status 1 and a message on stderr, so AIA behaves well in scripts.</p>
+<p>Press <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-c">C</kbd></span> during a one-shot or pipeline run to stop it. AIA prints <code>Interrupted. Exiting...</code> to stderr and exits with status 130. In an interactive session, see <a href="../chat/#ending-a-chat">Ending a chat</a>.</p>
+<p>Configuration errors such as a missing prompt, a bad file name or an unknown option produce a message on stderr and exit with status 1.</p>
 <h2 id="common-messages">Common messages<a class="headerlink" href="#common-messages" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

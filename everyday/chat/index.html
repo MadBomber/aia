@@ -2591,8 +2591,8 @@
 <li>Type <code>exit</code></li>
 <li>Press <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-d">D</kbd></span></li>
 <li>Press <span class="keys"><kbd class="key-enter">Enter</kbd></span> on an <strong>empty line</strong></li>
-<li>Press <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-c">C</kbd></span></li>
 </ul>
+<p>Press <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-c">C</kbd></span> to interrupt an active chat. AIA prints <code>Chat session ended.</code> and exits with status 0. If the input prompt catches the interrupt, AIA first prints <code>Chat session interrupted.</code></p>
 <div class="admonition warning">
 <p class="admonition-title">An empty line ends the chat</p>
 <p>Pressing <span class="keys"><kbd class="key-enter">Enter</kbd></span> without typing anything is the same as <code>exit</code>. If you hit it by accident, you'll need to start again (your input history is kept, see below).</p>
@@ -2887,7 +2887,7 @@
 <h2 id="learnings-things-the-robots-should-keep-in-mind">Learnings: things the robots should keep in mind<a class="headerlink" href="#learnings-things-the-robots-should-keep-in-mind" title="Permanent link">&para;</a></h2>
 <p>A learning is a short note you teach a robot during a chat, such as "the staging database is read-only" or "answer in metric units". robot_lab adds every learning the robot holds to the front of <strong>every</strong> message it is sent, under a <code>LEARNINGS FROM PREVIOUS RUNS:</code> heading. The heading and list are stored with each message, but AIA leaves them out wherever it shows or summarizes the conversation (<code>/review</code>, <code>/search</code>, <code>/compact</code>).</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>/learn The staging database is read-only; ask before suggesting migrations.
-</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>Learned by Tobor: "The staging database is read-only; ask before sugg..."
+</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>Learned by Tobor: "The staging database is read-only; ask before suggesting ..."
 </span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
 </span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>/learn @critic Point out missing tests first.
 </span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>/learn @crew Answer in metric units.

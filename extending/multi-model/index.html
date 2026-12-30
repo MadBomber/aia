@@ -2304,7 +2304,7 @@
 
 
 <h1 id="multiple-models-and-consensus">Multiple Models and Consensus<a class="headerlink" href="#multiple-models-and-consensus" title="Permanent link">&para;</a></h1>
-<p>AIA can send one prompt to several models at once. You can read their answers side by side, or have one model merge them into a single consensus answer. In a chat you can also switch models without losing the conversation.</p>
+<p>AIA can send one prompt to several models at once. You can read their answers in sequence or have one model merge them into a single consensus answer. In a chat you can also switch models without losing the conversation.</p>
 <h2 id="asking-several-models-at-once">Asking several models at once<a class="headerlink" href="#asking-several-models-at-once" title="Permanent link">&para;</a></h2>
 <p>Give <code>--model</code> (<code>-m</code>) a comma-separated list:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>aia<span class="w"> </span>-m<span class="w"> </span>gpt-4o-mini,claude-haiku-4-5<span class="w"> </span>explain_recursion
@@ -2352,6 +2352,7 @@
 <div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>&gt; @zen what do you think of Tobor's answer?
 </span></code></pre></div>
 <p><code>/robots</code> lists the models in the session and their names. <a href="../crews/">Crews</a> covers <code>@mentions</code> and adding more members.</p>
+<p>Use <code>--tokens</code> or <code>--cost</code> to see the <a href="../../everyday/output-and-history/#similarity-in-multi-model-chat">Sim column</a> when the table includes multiple answers.</p>
 <p>For a more structured exchange, use <code>/debate</code> (the models answer each other over several rounds) or <code>/verify</code> (two independent answers plus a reconciliation). Both are described in <a href="../advanced-modes/">Advanced Modes</a>.</p>
 <h2 id="switching-models-during-a-chat">Switching models during a chat<a class="headerlink" href="#switching-models-during-a-chat" title="Permanent link">&para;</a></h2>
 <p><code>/model</code> with no argument shows the current model or models. Give it model names to switch:</p>
