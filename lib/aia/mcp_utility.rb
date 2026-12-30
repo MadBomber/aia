@@ -51,6 +51,10 @@ module AIA
     # True when +value+ is shaped like a Ruby constant path ("Foo::Bar"),
     # the form an mcp_servers: entry takes to name a RubyLLM::MCP subclass.
     def mcp_class_name?(value)
+      MCPUtility.mcp_class_name?(value)
+    end
+
+    def self.mcp_class_name?(value)
       value.is_a?(String) && value.match?(/\A(::)?[A-Z]\w*(::[A-Z]\w*)*\z/)
     end
 

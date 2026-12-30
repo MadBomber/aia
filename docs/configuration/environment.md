@@ -17,7 +17,7 @@ Every key in the configuration can be set with an environment variable. Take the
 | `learnings.enabled` | `AIA_LEARNINGS__ENABLED` |
 | `require_libs` | `AIA_REQUIRE_LIBS` |
 
-[Configuration Keys](../reference/config-keys.md) lists the variable for every key.
+[Configuration Keys](../reference/config-keys.md) lists the supported variables.
 
 ```bash
 # for one command
@@ -41,6 +41,16 @@ Environment variables override your config file and are overridden by command-li
     A value that doesn't fit (for example `AIA_LLM__MAX_TOKENS=lots`) is kept as text, and the setting may then not work. Run `aia --dump check.yml` to see exactly what aia made of your variables.
 
 ## Variables with special handling
+
+### `AIA_MCP_SERVERS`
+
+Set `mcp_servers` to a JSON array of server objects or quoted Ruby class names. Use the same fields as [MCP server configuration](../extending/mcp.md). The array replaces the server list from your usual config files. `[]` clears the list. `-c FILE` selects its own server list, and `--mcp FILE` adds servers to the resulting list.
+
+```bash
+export AIA_MCP_SERVERS='[{"name":"catalog","command":"catalog-mcp"}]'
+```
+
+AIA exits with a configuration error if the variable contains malformed JSON, a non-array value, or an array entry other than an object or class name.
 
 ### `AIA_MODEL`
 
