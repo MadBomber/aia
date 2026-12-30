@@ -133,7 +133,7 @@ aia --chat --durable-memory
 
 It works alongside [saved learnings](../reference/config-keys.md#learnings), not instead of them: `/learn`, `/learnings` and `/forget` keep using the learnings file. The gem cannot list everything it holds or remove one entry, which `/learnings` and `/forget` need.
 
-Configure HTM and its database as robot_lab-durable's README describes. If the gem cannot load (it is not installed, or HTM cannot), AIA prints one line and carries on without it.
+Configure HTM and its database as robot_lab-durable's README describes. If the gem cannot load or AIA cannot read the HTM database at startup, AIA prints one warning and skips the durable memory integration.
 
 ## See also
 

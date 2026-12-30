@@ -9,6 +9,8 @@
 # have independent caches. Class-level convenience methods delegate to a
 # resettable default instance (reset via ToolLoader.reset_instance! or AIA.reset!).
 
+require_relative 'durable_memory'
+
 module AIA
   # :reek:TooManyMethods -- class-level delegators mirror the instance API; each loading step is its own small, testable method
   class ToolLoader
@@ -170,6 +172,7 @@ module AIA
       candidates = ObjectSpace.each_object(Class).select do |klass|
         klass < RubyLLM::Tool && !mcp_tool_class?(klass) && !ABSTRACT_TOOL_BASES.include?(klass.name)
       end
+      candidates.reject! { |klass| DurableMemory.unavailable_tool?(klass) }
       incomplete, complete = candidates.partition { |klass| !implements_execute?(klass) }
       warn_incomplete_tools(incomplete.map { |klass| klass.name || klass.inspect })
       complete.select { |klass| available_tool?(klass) }

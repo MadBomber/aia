@@ -47,6 +47,7 @@ class DurableMemoryTest < Minitest::Test
     AIA::Extensions.reset!
     AIA::Extensions.notifier = ->(line) { @lines << line }
     AIA::DurableMemory.reset!
+    AIA::DurableMemory.stubs(:check_backend!)
   end
 
   def teardown
@@ -89,6 +90,32 @@ class DurableMemoryTest < Minitest::Test
                  @lines.first)
     assert @lines.first.end_with?('Continuing without durable memory.')
     assert_empty AIA::RobotFactory.build(@config).chief.local_tools
+  end
+
+  def test_unreachable_database_leaves_durable_memory_off
+    @config.memory.durable = true
+    AIA::Extensions.detector = ->(ext) { ext == :durable }
+    AIA::DurableMemory.api_reader = -> { DurableFixtures::API }
+    AIA::DurableMemory.expects(:check_backend!).raises(IOError, "connection refused\ncheck the server address")
+
+    refute AIA::DurableMemory.start(@config)
+    refute AIA::DurableMemory.active?
+    assert_empty AIA::DurableMemory.tools
+    assert_empty AIA::Extensions.active
+    assert_empty AIA::ToolLoader.discover_tools & DurableFixtures::API.tool_classes
+    assert_equal ['memory.durable could not start (connection refused). Continuing without durable memory.'], @lines
+  end
+
+  def test_runtime_error_while_loading_the_gem_leaves_durable_memory_off
+    @config.memory.durable = true
+    AIA::Extensions.detector = ->(_ext) { false }
+    AIA::Extensions.loader = ->(_path) { raise RuntimeError, 'HTM initialization failed' }
+    AIA::DurableMemory.expects(:check_backend!).never
+
+    refute AIA::DurableMemory.start(@config)
+    refute AIA::DurableMemory.active?
+    assert_empty AIA::Extensions.active
+    assert_equal ['memory.durable could not start (HTM initialization failed). Continuing without durable memory.'], @lines
   end
 
   def test_the_chief_gets_the_tools_and_the_hook
