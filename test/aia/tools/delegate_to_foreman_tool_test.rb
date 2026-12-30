@@ -18,6 +18,14 @@ class DelegateToForemanToolTest < Minitest::Test
     AIA.unstub(:config)
   end
 
+  def test_foreman_runs_with_its_local_tools
+    foreman = mock('foreman')
+    AIA::DelegateToForemanTool.stubs(:foreman).returns(foreman)
+    foreman.expects(:run).with('List tasks', mcp: :none, tools: :inherit).returns('No tasks')
+
+    assert_equal 'No tasks', AIA::DelegateToForemanTool.new.execute(request: 'List tasks')
+  end
+
   def test_foreman_is_built_with_the_task_board_tool
     foreman = Object.new
     AIA::RobotFactory.stubs(:build_run_config).returns(:run_config)
