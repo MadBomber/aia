@@ -57,7 +57,8 @@ Any of these ends the session and prints `Chat session ended.`:
 - Type `exit`
 - Press ++ctrl+d++
 - Press ++enter++ on an **empty line**
-- Press ++ctrl+c++
+
+Press ++ctrl+c++ to interrupt an active chat. AIA prints `Chat session ended.` and exits with status 0. If the input prompt catches the interrupt, AIA first prints `Chat session interrupted.`
 
 !!! warning "An empty line ends the chat"
     Pressing ++enter++ without typing anything is the same as `exit`. If you hit it by accident, you'll need to start again (your input history is kept, see below).
