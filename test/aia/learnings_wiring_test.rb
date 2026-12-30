@@ -171,19 +171,40 @@ class LearningsWiringTest < Minitest::Test
     assert_equal ['one'], spawned.last.learnings
   end
 
-  def test_without_learnings_a_rebuild_keeps_the_cached_specialist_as_before
-    crew    = AIA::RobotFactory.build(@config)
-    rebuilt = AIA::RobotFactory.build(@config)
+  def test_without_learnings_a_rebuild_spawns_the_specialist_on_the_new_chiefs_bus
+    AIA.client = crew = AIA::RobotFactory.build(@config)
+    rebuilt = AIA::RobotFactory.rebuild(@config, history_mode: :clean)
     spawned = []
     [crew, rebuilt].each { count_spawns(it.chief, spawned) }
     handler = AIA::SpawnHandler.new(robot: crew, ui_presenter: stub_everything, tracker: stub_everything)
 
     spawn_expert(handler)
-    handler.robot = rebuilt # /model, RobotSync
+    # Even with the same model and no learnings, the cached specialist
+    # belongs to the old chief's bus and inherited resources.
+    handler.robot = rebuilt
     spawn_expert(handler)
 
-    assert_equal 1, spawned.size
-    assert_empty spawned.first.learnings
+    assert_equal 2, spawned.size
+    assert_same crew.chief.bus, spawned.first.bus
+    assert_same rebuilt.chief.bus, spawned.last.bus
+    refute_same spawned.first.bus, spawned.last.bus
+    spawned.each { assert_empty it.learnings }
+  end
+
+  def test_without_learnings_a_model_switch_spawns_the_specialist_with_the_new_model
+    AIA.client = crew = AIA::RobotFactory.build(@config)
+    count_spawns(crew.chief, spawned = [])
+    handler = AIA::SpawnHandler.new(robot: crew, ui_presenter: stub_everything, tracker: stub_everything)
+    spawn_expert(handler)
+
+    @config.models = AIA::Config::TO_MODEL_SPECS.call(['gpt-4o'])
+    rebuilt = AIA::RobotFactory.rebuild(@config, history_mode: :clean)
+    count_spawns(rebuilt.chief, spawned)
+    handler.robot = rebuilt
+    spawn_expert(handler)
+
+    assert_equal %w[gpt-4o-mini gpt-4o], spawned.map(&:model)
+    spawned.each { assert_empty it.learnings }
   end
 
   # --- rebuilds --------------------------------------------------------------------

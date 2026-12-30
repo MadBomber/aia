@@ -113,7 +113,17 @@ module AIA
 
     def retune(client)
       options = self.class.update_options(@factory.llm_params(@config))
-      HistoryTransfer.recipients(client).each { |robot| robot.update(**options) if robot.respond_to?(:update) }
+      clear_temperature = @params.key?(:temperature) && !options.key?(:temperature)
+      clear_max_tokens = @params.key?(:max_tokens) && !options.key?(:max_output_tokens)
+
+      HistoryTransfer.recipients(client).each do |robot|
+        next unless robot.respond_to?(:update)
+
+        robot.update(**options)
+        # Robot#update ignores nil values; clear removed settings on the chat.
+        robot.chat.with_temperature(nil) if clear_temperature
+        robot.chat.with_max_output_tokens(nil) if clear_max_tokens
+      end
       record(client)
     end
 
