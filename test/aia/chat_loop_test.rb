@@ -60,8 +60,6 @@ class ChatLoopREPLTest < Minitest::Test
     AIA.stubs(:speak?).returns(false)
     AIA.stubs(:turn_state).returns(AIA::TurnState.new)
 
-    Signal.stubs(:trap)
-
     @chat_loop = AIA::ChatLoop.new(
       @robot, @ui, @directive_processor, filters: {}
     )
@@ -70,6 +68,29 @@ class ChatLoopREPLTest < Minitest::Test
   # ===================================================================
   # run_loop exit conditions
   # ===================================================================
+
+  def test_chat_preserves_the_cli_interrupt_handler
+    Signal.expects(:trap).never
+    @ui.stubs(:ask_question).returns("exit")
+    @chat_loop.start
+  end
+
+  def test_interrupt_at_the_prompt_exits_130
+    @ui.stubs(:ask_question).raises(Interrupt)
+    @ui.expects(:display_chat_end).once
+
+    @chat_loop.expects(:exit).with(130)
+    @chat_loop.start
+  end
+
+  def test_unexpected_error_is_reported_once_and_exits_1
+    @ui.stubs(:ask_question).raises(IOError, "input failed")
+    @ui.expects(:display_chat_end).once
+
+    @chat_loop.expects(:exit).with(1)
+    _, err = capture_io { @chat_loop.start }
+    assert_equal "ChatLoop error: IOError: input failed\n", err
+  end
 
   def test_run_loop_exits_on_empty_input
     @ui.stubs(:ask_question).returns("")

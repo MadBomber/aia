@@ -52,8 +52,12 @@ module AIA
       process_initial_context(skip_context_files)
       persist_session
       run_loop
+    rescue Interrupt
+      puts "\nChat session interrupted."
+      exit 130
     rescue StandardError => e
       AIA.debug_warn("ChatLoop error: #{e.class}: #{e.message}", exc: e)
+      exit 1
     ensure
       @ui_presenter.display_chat_end
     end
@@ -63,7 +67,6 @@ module AIA
     def setup_session
       puts "\nEntering interactive chat mode..."
       @ui_presenter.display_chat_header
-      Signal.trap("INT") { exit }
       @ui_presenter.load_chat_history
     end
 
