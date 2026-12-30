@@ -207,7 +207,7 @@ hooks:
 
 | Key | Type | Default | Env | CLI |
 |---|---|---|---|---|
-| `mcp_servers` | list of server definitions | `[]` | — | `--mcp FILE` adds to it |
+| `mcp_servers` | list of server definitions | `[]` | `AIA_MCP_SERVERS` (JSON array) | `--mcp FILE` adds to it |
 | `mcp_use` | list of server names | unset (all) | `AIA_MCP_USE` (comma-separated) | `--mu`, `--mcp-use` |
 | `mcp_skip` | list of server names | unset | `AIA_MCP_SKIP` (comma-separated) | `--ms`, `--mcp-skip` |
 

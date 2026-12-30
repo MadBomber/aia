@@ -23,10 +23,13 @@
 require 'myway_config'
 require 'yaml'
 require 'date'
+require 'json'
 
 require_relative 'config/model_spec'
 require_relative 'config/mcp_parser'
 require_relative 'config/value_caster'
+require_relative 'errors'
+require_relative 'mcp_utility'
 
 module AIA
   # :reek:TooManyMethods -- one small, separately tested helper per config source (file, CLI, env, extra -c file)
@@ -146,6 +149,7 @@ module AIA
       require_libs: { type: :string, array: true },
       hooks: { type: :string, array: true },
       context_files: { type: :string, array: true },
+      mcp_servers: ->(value) { value }, # Leave YAML arrays and raw JSON intact.
       mcp_use: { type: :string, array: true },
       mcp_skip: { type: :string, array: true }
     )
@@ -245,12 +249,17 @@ module AIA
     }.freeze
 
     def initialize(overrides: {})
+      # Reject nested variables before Anyway tries to merge a mapping into the default list.
+      if ENV.keys.any? { |name| name.match?(/\AAIA_(?i:mcp_servers)__/) }
+        raise ConfigurationError, 'Set AIA_MCP_SERVERS to one JSON array of server definitions.'
+      end
       super()
 
       # Load extra config file AFTER base init (defaults + user config + env vars)
       # but BEFORE CLI overrides, so CLI flags take precedence.
       extra_config_path = overrides.delete(:extra_config_file)
       load_extra_config(extra_config_path) if extra_config_path
+      apply_mcp_servers_env unless extra_config_path
 
       drop_unknown_keys
       # Not a schema key, so it is set after unknown keys are dropped
@@ -315,6 +324,26 @@ module AIA
     end
 
     private
+
+    def apply_mcp_servers_env
+      # Keep an array supplied by a higher-priority configuration source.
+      return if mcp_servers.is_a?(Array)
+
+      raw = mcp_servers
+      return unless raw.is_a?(String) && ENV.any? { |name, value| name.match?(/\AAIA_(?i:mcp_servers)\z/) && value == raw }
+
+      servers = JSON.parse(raw)
+      raise ConfigurationError, 'AIA_MCP_SERVERS must be a JSON array.' unless servers.is_a?(Array)
+
+      servers.each_with_index do |server, index|
+        next if server.is_a?(Hash) || MCPUtility.mcp_class_name?(server)
+
+        raise ConfigurationError, "AIA_MCP_SERVERS entry #{index + 1} must be a server object or a Ruby class name."
+      end
+      self.mcp_servers = servers
+    rescue JSON::ParserError
+      raise ConfigurationError, 'AIA_MCP_SERVERS contains invalid JSON. Set it to a JSON array of server definitions.', cause: nil
+    end
 
     # Keys that defaults.yml doesn't define — removed settings in an old
     # config file, or AIA_* variables for them — are ignored, so they

@@ -2,6 +2,7 @@
 
 require_relative '../test_helper'
 require 'ostruct'
+require 'tmpdir'
 
 # Load MywayConfig and AIA config
 require 'myway_config'
@@ -24,6 +25,52 @@ class ConfigTest < Minitest::Test
     # Test that Config can be instantiated
     config = AIA::Config.new
     assert_instance_of AIA::Config, config
+  end
+
+  def test_mcp_servers_environment_array_replaces_yaml_and_appears_in_dump
+    Dir.mktmpdir do |dir|
+      ENV['XDG_CONFIG_HOME'] = dir
+      FileUtils.mkdir_p(File.join(dir, 'aia'))
+      File.write(File.join(dir, 'aia', 'aia.yml'), "mcp_servers:\n  - name: yaml-server\n    command: yaml-command\n")
+      ENV.delete('AIA_MCP_SERVERS')
+      assert_equal [{ name: 'yaml-server', command: 'yaml-command' }], AIA::Config.new.mcp_servers
+
+      ENV['AIA_MCP_SERVERS'] = '[{"name":"env-server","command":"env-command","env":{"UPPER_CASE":"one"}},"Plugins::Server"]'
+      config = AIA::Config.new(overrides: { dump_file: File.join(dir, 'dump.yml') })
+      capture_io { AIA::ConfigValidator.handle_dump_config(config) }
+      assert_equal [
+        { 'name' => 'env-server', 'command' => 'env-command', 'env' => { 'UPPER_CASE' => 'one' } }, 'Plugins::Server'
+      ], YAML.safe_load_file(config.dump_file, permitted_classes: [Symbol])['mcp_servers']
+
+      ENV['AIA_MCP_SERVERS'] = '[]'
+      assert_empty AIA::Config.new.mcp_servers
+
+      ENV['AIA_MCP_SERVERS'] = 'invalid-json'
+      assert_equal [{ name: 'yaml-server', command: 'yaml-command' }],
+                   AIA::Config.new(overrides: { extra_config_file: File.join(dir, 'aia', 'aia.yml') }).mcp_servers
+    end
+  end
+
+  def test_mcp_servers_environment_rejects_invalid_json_and_entry_types
+    {
+      '' => 'contains invalid JSON',
+      'malformed-private-text' => 'contains invalid JSON',
+      '{}' => 'must be a JSON array',
+      'null' => 'must be a JSON array',
+      '"Plugins::Server"' => 'must be a JSON array',
+      '[true]' => 'entry 1 must be a server object or a Ruby class name',
+      '[{},"bad class name"]' => 'entry 2 must be a server object or a Ruby class name'
+    }.each do |raw, expected|
+      ENV['AIA_MCP_SERVERS'] = raw
+      error = assert_raises(AIA::ConfigurationError) { AIA::Config.new }
+      assert_includes error.message, "AIA_MCP_SERVERS #{expected}"
+      refute_includes error.message, 'malformed-private-text'
+    end
+
+    ENV.delete('AIA_MCP_SERVERS')
+    ENV['AIA_MCP_SERVERS__NAME'] = 'invalid'
+    error = assert_raises(AIA::ConfigurationError) { AIA::Config.new }
+    assert_equal 'Set AIA_MCP_SERVERS to one JSON array of server definitions.', error.message
   end
 
   def test_config_has_llm_section
