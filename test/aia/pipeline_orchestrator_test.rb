@@ -267,6 +267,15 @@ class PipelineOrchestratorTest < Minitest::Test
     build_orchestrator.send(:run_step, 'prompt1', @config, nil)
   end
 
+  def test_execute_prompt_runs_the_concurrent_network_with_tools_and_mcp_servers
+    network = mock('network')
+    network.expects(:run).with('prompt text', mcp: :inherit, tools: :inherit)
+    orchestrator = build_orchestrator
+    orchestrator.stubs(:maybe_use_concurrent_mcp).returns(network)
+
+    orchestrator.send(:execute_prompt, 'prompt text', @config)
+  end
+
   def test_run_step_ignores_special_modes_when_painting
     stub_prompt
     AIA.turn_state.request(:debate)

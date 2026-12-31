@@ -218,7 +218,7 @@ module AIA
 
       if concurrent_network
         @ui.with_spinner("Processing (concurrent)") do
-          concurrent_network.run(prompt_text)
+          concurrent_network.run(prompt_text, mcp: :inherit, tools: :inherit)
         end
       else
         @ui.with_spinner("Processing") do
