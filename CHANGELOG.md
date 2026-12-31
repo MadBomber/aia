@@ -8,6 +8,7 @@
 - **`AIA_OUTPUT__FILE=false` turns the output file off.** The value was kept as the text `false`, so responses went to a file with that name in the current directory. `/config output.file false` had the same fault. `no`, `off` and `0` work too, as for on/off settings (#372).
 - **ERB or Ruby that does not compile no longer ends the chat.** A chat line such as `how do I use <% if x %> in erb?`, or `/ruby` with a syntax error, raised a `SyntaxError` that closed the session. The error is now shown and the chat goes on (#399).
 - **`memory.durable` no longer gives a robot its tools twice.** The tool classes of `robot_lab-durable` were also picked up as ordinary loaded tools, so a run failed with `more than one tool named ...` (#394).
+- **`/verify` and `/concurrent` use the tools and MCP servers.** The verifiers and the concurrent MCP workers were built with them but ran with none, so concurrent MCP mode never called an MCP tool (#378).
 
 ## [2.6.4] - 2026-12-17
 
