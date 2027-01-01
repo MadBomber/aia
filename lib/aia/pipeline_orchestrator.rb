@@ -196,7 +196,7 @@ module AIA
         RubyLLM.paint(
           prompt_text,
           model: img_cfg.model || 'gpt-image-1',
-          size:  img_cfg.size  || '1024x1024',
+          size:  img_cfg[:size] || '1024x1024',
           provider_options:
         )
       end

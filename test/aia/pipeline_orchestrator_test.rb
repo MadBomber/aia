@@ -368,6 +368,23 @@ class PipelineOrchestratorTest < Minitest::Test
     assert_equal '(image returned no URL)', build_orchestrator.send(:generate_image, 'a cat', @config)
   end
 
+  # #299: ConfigSection#size counts the section's keys, so the size must be read by key.
+  def test_generate_image_sends_the_configured_image_size
+    require 'myway_config'
+    require_relative '../../lib/aia/config'
+    image_cfg = AIA::Config.new.image
+    assert_instance_of MywayConfig::ConfigSection, image_cfg
+    image_cfg[:size] = '512x512'
+    @config.image = image_cfg
+    image = stub(url: 'https://img/1.png')
+    @ui.stubs(:with_spinner).yields.returns(image)
+    RubyLLM.expects(:paint)
+           .with('a cat', model: image_cfg[:model] || 'gpt-image-1', size: '512x512', provider_options: anything)
+           .returns(image)
+
+    build_orchestrator.send(:generate_image, 'a cat', @config)
+  end
+
   def test_generate_image_saves_to_the_output_file_as_png
     @config.image = OpenStruct.new(model: nil, size: nil, quality: nil, style: nil)
     @config.output.file = '/tmp/out.md'
