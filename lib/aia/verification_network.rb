@@ -14,6 +14,7 @@
 # after the verifiers and the reconciler only when the gate activates it:
 # when the two answers already agree, no reconciliation is requested.
 
+require_relative 'fan_in'
 require_relative 'verification_gate'
 
 module AIA
@@ -71,11 +72,12 @@ module AIA
             system_prompt: RECONCILER_PROMPT,
             config:        run_config
           )
+          fan_in = FanIn.new(reconciler, sources: ANSWERS)
           if gate
             task :gate, gate, depends_on: %i[verify_a verify_b]
-            task RECONCILE, reconciler, depends_on: :optional
+            task RECONCILE, fan_in, depends_on: :optional
           else
-            task RECONCILE, reconciler, depends_on: %i[verify_a verify_b]
+            task RECONCILE, fan_in, depends_on: %i[verify_a verify_b]
           end
         end
       end
