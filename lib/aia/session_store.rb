@@ -154,6 +154,7 @@ module AIA
       PrivateFile.prepare_dir(@dir, enforce: @own_dir)
       PrivateFile.locked(path) do
         guard_unchanged!(name, path, expected) unless expected == :any
+        PrivateFile.remove_orphans(path)
         PrivateFile.write_atomically(path, JSON.pretty_generate(data))
         stamp(name)
       end
