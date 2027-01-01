@@ -169,7 +169,7 @@ class DurableMemoryTest < Minitest::Test
     @config.models = AIA::Config::TO_MODEL_SPECS.call(%w[gpt-4o-mini claude-haiku-4-5])
     @config.flags.consensus = true
 
-    weaver = AIA::RobotFactory.build(@config).crew.find { it.name == 'Weaver' }
+    weaver = AIA::RobotFactory.build(@config).robot(:consensus)
 
     assert_empty weaver.local_tools
     assert_empty weaver.hooks.registrations

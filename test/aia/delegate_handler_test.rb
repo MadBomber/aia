@@ -67,8 +67,7 @@ class DelegateHandlerTest < Minitest::Test
     network = mock('network')
     network.stubs(:is_a?).with(RobotLab::Network).returns(true)
     network.stubs(:network?).returns(true)
-    network.stubs(:robots).returns({ alice: lead, bob: robot_b })
-    network.robots.stubs(:values).returns([lead, robot_b])
+    network.stubs(:crew).returns([lead, robot_b])
 
     handler = AIA::DelegateHandler.new(
       robot: network, ui_presenter: @ui,
@@ -97,8 +96,7 @@ class DelegateHandlerTest < Minitest::Test
     network = mock('network')
     network.stubs(:is_a?).with(RobotLab::Network).returns(true)
     network.stubs(:network?).returns(true)
-    network.stubs(:robots).returns({ alice: lead, bob: robot_b })
-    network.robots.stubs(:values).returns([lead, robot_b])
+    network.stubs(:crew).returns([lead, robot_b])
     network.stubs(:respond_to?).with(:memory).returns(false)
 
     step1 = OpenStruct.new(id: "tf-s1")
@@ -138,8 +136,7 @@ class DelegateHandlerTest < Minitest::Test
     network = mock('network')
     network.stubs(:is_a?).with(RobotLab::Network).returns(true)
     network.stubs(:network?).returns(true)
-    network.stubs(:robots).returns({ alice: lead })
-    network.robots.stubs(:values).returns([lead])
+    network.stubs(:crew).returns([lead])
     network.stubs(:respond_to?).with(:memory).returns(false)
 
     step1 = OpenStruct.new(id: "tf-s1")
@@ -175,8 +172,7 @@ class DelegateHandlerTest < Minitest::Test
     network = mock('network')
     network.stubs(:is_a?).with(RobotLab::Network).returns(true)
     network.stubs(:network?).returns(true)
-    network.stubs(:robots).returns({ alice: robot })
-    network.robots.stubs(:values).returns([robot])
+    network.stubs(:crew).returns([robot])
     network
   end
 end

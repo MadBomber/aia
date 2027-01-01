@@ -37,9 +37,9 @@ module AIA
       return nil unless @robot.network?
       return nil unless @task_coordinator&.available?
 
-      robots      = @robot.robots
-      robot_names = robots.values.map(&:name)
-      lead        = robots.values.first
+      robots      = @robot.crew
+      robot_names = robots.map(&:name)
+      lead        = robots.first
 
       # Step 1: Decompose the work
       decomposer = TaskDecomposer.new(lead_robot: lead, ui_presenter: @ui_presenter)
@@ -82,8 +82,8 @@ module AIA
 
       plan[:steps].each_with_index do |task, i|
         step_def = steps[i]
-        assignee = robots.values.find { |r| r.name == step_def[:assignee] }
-        assignee ||= robots.values.first
+        assignee = robots.find { |r| r.name == step_def[:assignee] }
+        assignee ||= robots.first
         name  = assignee.name
         title = step_def[:title]
 

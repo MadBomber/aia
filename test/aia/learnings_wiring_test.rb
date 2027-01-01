@@ -85,9 +85,10 @@ class LearningsWiringTest < Minitest::Test
     @config.models = AIA::Config::TO_MODEL_SPECS.call(%w[gpt-4o-mini claude-haiku-4-5])
     @config.flags.consensus = true
 
-    crew = AIA::RobotFactory.build(@config).crew
-    assert_equal 3, crew.size
-    crew.each { assert_equal ['one'], it.learnings, it.name }
+    network = AIA::RobotFactory.build(@config)
+    assert_equal 2, network.crew.size
+    network.crew.each { assert_equal ['one'], it.learnings, it.name }
+    assert_equal ['one'], network.robot(:consensus).learnings
   end
 
   def test_a_recruit

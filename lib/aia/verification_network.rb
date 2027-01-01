@@ -15,6 +15,7 @@
 # when the two answers already agree, no reconciliation is requested.
 
 require_relative 'verification_gate'
+require_relative 'participants'
 
 module AIA
   class VerificationNetwork
@@ -59,6 +60,10 @@ module AIA
 
         # The block runs with the network as self, so name this class explicitly.
         RobotLab.create_network(name: "aia-verification") do
+          extend Participants::Roster
+          helper_task RECONCILE
+          helper_task :gate if gate
+
           worker_a = VerificationNetwork.verifier_robot(model_a, "verifier-a", VERIFIER_A_PROMPT, config_a, shared)
           task :verify_a, worker_a, depends_on: :none
 
