@@ -15,7 +15,7 @@ class RobotSyncTest < Minitest::Test
       @rebuilds = []
     end
 
-    def llm_params(config)
+    def llm_params(config, _model_spec = nil)
       config.llm.to_h.compact
     end
 
@@ -31,7 +31,7 @@ class RobotSyncTest < Minitest::Test
       llm: OpenStruct.new(temperature: 0.7),
       model_switch_history: 'clean'
     )
-    @robot   = mock('robot')
+    @robot   = stub('robot', model: 'gpt-4o-mini', provider: nil)
     @factory = FakeFactory.new
     @sync    = AIA::RobotSync.new(@config, @robot, factory: @factory)
     AIA.stubs(:client=)
@@ -56,9 +56,46 @@ class RobotSyncTest < Minitest::Test
     @sync.call(@robot)
   end
 
+  def test_retune_respects_temperature_support_in_either_model_order
+    fixed = RobotLab.build(name: 'fixed', model: 'fixed', provider: 'claude_code')
+    tunable = RobotLab.build(name: 'tunable', model: 'tunable', provider: 'claude_code')
+    RubyLLM.models.stubs(:find).with('fixed').returns(OpenStruct.new(metadata: { temperature: false }))
+    RubyLLM.models.stubs(:find).with('tunable').returns(OpenStruct.new(metadata: {}))
+
+    [tunable, fixed].permutation do |robots|
+      @config.models = AIA::Config::TO_MODEL_SPECS.call(robots.map(&:model))
+      @config.llm.temperature = 0.7
+      tunable.update(temperature: 0.7)
+      crew = OpenStruct.new(crew: robots)
+      sync = AIA::RobotSync.new(@config, crew)
+
+      @config.llm.temperature = 0.2
+      sync.call(crew)
+
+      assert_equal 0.2, tunable.chat.temperature
+      assert_nil fixed.chat.temperature
+    end
+  end
+
+  def test_retune_drops_the_cloud_default_on_a_recruited_local_robot
+    @config.llm.max_tokens = 1000
+    crew = OpenStruct.new(crew: [@robot])
+    sync = AIA::RobotSync.new(@config, crew)
+    local = RobotLab.build(name: 'local', model: 'sonnet', provider: 'claude_code')
+    local.update(max_output_tokens: 1000)
+    crew.crew << local
+
+    limit = AIA::RobotFactory::DEFAULT_LOCAL_MAX_TOKENS
+    @robot.expects(:update).with(temperature: 0.7, max_output_tokens: limit, provider_options: {})
+    @config.llm.max_tokens = limit
+    sync.call(crew)
+
+    assert_nil local.chat.max_output_tokens
+  end
+
   def test_retune_clears_temperature_and_max_tokens_on_every_crew_member
     @config.llm.max_tokens = 1000
-    crew = OpenStruct.new(crew: [@robot, mock('second robot')])
+    crew = OpenStruct.new(crew: [@robot, stub('second robot', model: 'other', provider: nil)])
     sync = AIA::RobotSync.new(@config, crew, factory: @factory)
     crew.crew.each do |robot|
       chat = mock('chat')
@@ -98,8 +135,8 @@ class RobotSyncTest < Minitest::Test
   end
 
   def test_retune_updates_every_crew_member
-    first  = mock('first')
-    second = mock('second')
+    first  = stub('first', model: 'first', provider: nil)
+    second = stub('second', model: 'second', provider: nil)
     crew   = OpenStruct.new(crew: [first, second])
     sync   = AIA::RobotSync.new(@config, crew, factory: @factory)
     @config.llm.temperature = 0.1

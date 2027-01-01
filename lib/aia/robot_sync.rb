@@ -108,21 +108,23 @@ module AIA
     end
 
     def retune_if_changed(client)
-      @factory.llm_params(@config) == @params ? client : retune(client)
-    end
+      # A change filtered out by the first model can still apply to another robot.
+      params = @factory.llm_params(@config, nil)
+      return client if params == @params
 
-    def retune(client)
-      options = self.class.update_options(@factory.llm_params(@config))
-      clear_temperature = @params.key?(:temperature) && !options.key?(:temperature)
-      clear_max_tokens = @params.key?(:max_tokens) && !options.key?(:max_output_tokens)
+      clear_temperature = @params.key?(:temperature) && !params.key?(:temperature)
+      limit_changed = @params.key?(:max_tokens) && @params[:max_tokens] != params[:max_tokens]
 
       HistoryTransfer.recipients(client).each do |robot|
         next unless robot.respond_to?(:update)
 
+        spec = ModelSpec.new(name: robot.model, provider: robot.provider)
+        options = self.class.update_options(@factory.llm_params(@config, spec))
         robot.update(**options)
-        # Robot#update ignores nil values; clear removed settings on the chat.
+        # Robot#update ignores nil values. Local models also lose their limit
+        # when max_tokens returns to the cloud default.
         robot.chat.with_temperature(nil) if clear_temperature
-        robot.chat.with_max_output_tokens(nil) if clear_max_tokens
+        robot.chat.with_max_output_tokens(nil) if limit_changed && !options.key?(:max_output_tokens)
       end
       record(client)
     end
@@ -130,7 +132,7 @@ module AIA
     def record(client)
       @client = client
       @models = model_signature
-      @params = @factory.llm_params(@config)
+      @params = @factory.llm_params(@config, nil)
       @guards = RobotSettings.values(@config)
       @crew_size = HistoryTransfer.recipients(client).size
       client
