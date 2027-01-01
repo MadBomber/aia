@@ -69,6 +69,47 @@ class SessionStoreTest < Minitest::Test
     end
   end
 
+  # #296: a save interrupted by SIGKILL leaves NAME.json.PID.tmp behind.
+  def test_save_removes_temp_files_left_by_a_dead_process
+    with_tmpdir do |dir|
+      sessions = File.join(dir, 'sessions')
+      store = AIA::SessionStore.new(dir: sessions)
+      store.save('work', doc)
+      dead = Process.spawn('true')
+      Process.wait(dead)
+      orphan = File.join(sessions, "work.json.#{dead}.tmp")
+      File.write(orphan, 'partial')
+
+      store.save('work', doc)
+
+      refute File.exist?(orphan), 'temp file of a dead process should be removed'
+      assert_equal doc, store.load('work')
+    end
+  end
+
+  def test_save_keeps_temp_files_of_a_running_process_and_other_sessions
+    with_tmpdir do |dir|
+      sessions = File.join(dir, 'sessions')
+      store = AIA::SessionStore.new(dir: sessions)
+      store.save('work', doc)
+      live = Process.spawn('sleep', '30')
+      begin
+        live_temp = File.join(sessions, "work.json.#{live}.tmp")
+        other = File.join(sessions, 'other.json.999999.tmp')
+        File.write(live_temp, 'in progress')
+        File.write(other, 'partial')
+
+        store.save('work', doc)
+
+        assert File.exist?(live_temp), 'temp file of a running process should be kept'
+        assert File.exist?(other), 'temp file of another session should be kept'
+      ensure
+        Process.kill('TERM', live)
+        Process.wait(live)
+      end
+    end
+  end
+
   def test_save_returns_the_new_stamp
     with_tmpdir do |dir|
       store = AIA::SessionStore.new(dir: dir)

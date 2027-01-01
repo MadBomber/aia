@@ -62,6 +62,32 @@ module AIA
       FileUtils.rm_f(temp) if temp && File.exist?(temp)
     end
 
+    # Remove temp files left by writes of +path+ that never finished:
+    # PATH.PID.tmp for a process that is gone, or this one (no write of ours
+    # is running while the caller holds the lock).
+    #
+    # @param path [String]
+    def remove_orphans(path)
+      Dir.glob("#{path}.*.tmp").each do |temp|
+        pid = temp.delete_prefix("#{path}.").delete_suffix('.tmp')
+        FileUtils.rm_f(temp) if pid.match?(/\A\d+\z/) && gone?(pid.to_i)
+      end
+    rescue SystemCallError
+      nil # best effort: a leftover temp file harms nothing
+    end
+
+    # True when no process +pid+ is running (or it is this one).
+    def gone?(pid)
+      return true if pid == Process.pid
+
+      Process.kill(0, pid)
+      false
+    rescue Errno::ESRCH
+      true
+    rescue Errno::EPERM
+      false
+    end
+
     # fsync a directory so a rename in it is durable.
     def sync_dir(dir)
       File.open(dir, &:fsync)
