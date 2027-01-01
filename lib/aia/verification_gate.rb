@@ -78,6 +78,13 @@ module AIA
         text_b = answer_text(second)
         return Outcome.not_compared unless text_a && text_b
 
+        # The scorer returns 0.0 for texts shorter than MIN_TEXT_LENGTH, so
+        # short answers are compared as normalized text instead.
+        if [text_a, text_b].map(&:length).min < RobotLab::Convergence::MIN_TEXT_LENGTH
+          same = normalize(text_a) == normalize(text_b)
+          return Outcome.compared(same ? 1.0 : 0.0, same)
+        end
+
         score = scorer.similarity(text_a, text_b)
         Outcome.compared(score, score >= threshold && same_words?(text_a, text_b))
       rescue StandardError => e
@@ -94,6 +101,11 @@ module AIA
 
         text = result.reply.to_s.strip
         text.empty? ? nil : text
+      end
+
+      # Downcased text with runs of whitespace collapsed.
+      def normalize(text)
+        text.downcase.split.join(' ')
       end
 
       # True when each text uses only words (and numbers) the other uses.

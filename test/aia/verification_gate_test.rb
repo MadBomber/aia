@@ -37,6 +37,25 @@ class VerificationGateTest < Minitest::Test
     assert_in_delta 1.0, outcome.score, 1e-9
   end
 
+  # #282: the scorer returns 0.0 for texts shorter than 30 characters.
+  def test_identical_short_answers_agree
+    ['4', 'Canberra', 'Yes.'].each do |text|
+      outcome = compare(text, text)
+
+      assert outcome.agreed, "expected #{text.inspect} to agree with itself"
+      assert_in_delta 1.0, outcome.score, 1e-9
+    end
+  end
+
+  def test_short_answers_ignore_case_and_spacing
+    assert compare('Yes.', '  yes.  ').agreed
+  end
+
+  def test_different_short_answers_do_not_agree
+    refute compare('Yes.', 'No.').agreed
+    refute compare('yes no', 'no yes').agreed
+  end
+
   def test_the_same_words_reordered_agree
     reordered = 'It was chosen in 1908 as a compromise between Sydney and Melbourne, and Parliament first sat ' \
                 'there in 1927. Canberra is the capital of Australia.'
