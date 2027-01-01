@@ -19,6 +19,7 @@
 
 require_relative 'learning_recorder'
 require_relative 'history_transfer'
+require_relative 'participants'
 require_relative 'learning_text'
 
 module AIA
@@ -44,7 +45,7 @@ module AIA
     # @param texts [Array<String>] the stored learnings
     # @return [RobotLab::Robot, RobotLab::Network] runnable
     def load(runnable, texts = Learnings.stored)
-      teach(HistoryTransfer.recipients(runnable), texts)
+      teach(Participants.configured(runnable), texts)
       runnable
     end
 

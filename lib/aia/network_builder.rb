@@ -78,6 +78,9 @@ module AIA
       build_robot = ->(entry) { build_roster_robot(entry, roster, tools, mcp, aia_config) }
 
       RobotLab.create_network(name: "aia-consensus") do
+        extend Participants::Roster
+        helper_task :consensus
+
         roster.each do |entry|
           task entry[:spec].internal_id.to_sym, build_robot.call(entry), depends_on: :none
         end
@@ -130,6 +133,9 @@ module AIA
       group_servers = server_groups.map { RobotFactory.mcp_servers(config, it) }
 
       network = RobotLab.create_network(name: "aia-concurrent-mcp") do
+        extend Participants::Roster
+        helper_task :synthesize
+
         group_servers.each_with_index do |servers, i|
           robot = RobotFactory.build_robot(
             model_spec,

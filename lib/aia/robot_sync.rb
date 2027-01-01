@@ -25,6 +25,8 @@
 #
 # A client replaced elsewhere (e.g. by /model) becomes the new baseline.
 
+require_relative 'participants'
+
 module AIA
   class RobotSync
     # @param config [AIA::Config] the live configuration
@@ -116,7 +118,7 @@ module AIA
       clear_temperature = @params.key?(:temperature) && !options.key?(:temperature)
       clear_max_tokens = @params.key?(:max_tokens) && !options.key?(:max_output_tokens)
 
-      HistoryTransfer.recipients(client).each do |robot|
+      Participants.configured(client).each do |robot|
         next unless robot.respond_to?(:update)
 
         robot.update(**options)
