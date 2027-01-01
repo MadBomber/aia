@@ -6,6 +6,8 @@
 # Extracted from RobotFactory to reduce its size and isolate
 # the network-specific construction logic.
 
+require_relative 'fan_in'
+
 module AIA
   module NetworkBuilder
     module_function
@@ -90,7 +92,7 @@ module AIA
                          "insights from each.",
           config:        run_config
         )
-        task :consensus, synthesizer,
+        task :consensus, FanIn.new(synthesizer, sources: roster.map { |entry| entry[:name] }),
              depends_on: models.map { |s| s.internal_id.to_sym }
       end
     end
@@ -128,12 +130,13 @@ module AIA
       model_spec = config.models.first
       system_prompt = SystemPromptAssembler.resolve_system_prompt(config, model_spec)
       group_servers = server_groups.map { RobotFactory.mcp_servers(config, it) }
+      worker_names = group_servers.each_index.map { |i| "#{namer.name_for(model_spec.name)}-w#{i}" }
 
       network = RobotLab.create_network(name: "aia-concurrent-mcp") do
         group_servers.each_with_index do |servers, i|
           robot = RobotFactory.build_robot(
             model_spec,
-            name:          "#{namer.name_for(model_spec.name)}-w#{i}",
+            name:          worker_names[i],
             system_prompt: system_prompt,
             local_tools:   tools,
             mcp:           servers,
@@ -150,7 +153,7 @@ module AIA
                          "Preserve all relevant information. Resolve contradictions.",
           config:        run_config
         )
-        task :synthesize, synthesizer,
+        task :synthesize, FanIn.new(synthesizer, sources: worker_names),
              depends_on: server_groups.each_index.map { |i| :"mcp_worker_#{i}" }
       end
 
